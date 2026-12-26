@@ -55,6 +55,13 @@ linters:
           deny:
             - pkg: github.com/arielcr/costa-rica-mcp
               desc: territory imports only domain
+        tools:
+          files: ["**/internal/tools/**"]
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp/internal/cache
+              desc: tools don't know about the cache
+            - pkg: github.com/arielcr/costa-rica-mcp/internal/upstream
+              desc: tools don't know about upstream
         # Covers tools, and every other package outside the two below.
         adapters:
           files: ["!**/internal/cli/**", "!**/internal/adapter/**"]
