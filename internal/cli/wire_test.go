@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -171,4 +172,38 @@ func TestAttackThroughTheTools(t *testing.T) {
 		// Seven requests: a burst of 4, then 2 per second.
 		assert.Equal(t, 1500*time.Millisecond, time.Since(start))
 	})
+}
+
+// The adapter has the same methods as the caches, so only this notices if the
+// tools are wired past them, and then every repeat costs Hacienda a request.
+func TestRepeatedCallsAskHaciendaOnce(t *testing.T) {
+	requests := map[string]int{}
+	var mu sync.Mutex
+	recorded := fixtures(t)
+	cs, _ := connect(t, roundTripper(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		requests[r.URL.RequestURI()]++
+		mu.Unlock()
+		return recorded.RoundTrip(r)
+	}))
+
+	for name, args := range map[string]map[string]any{
+		"lookup_taxpayer": {"id": "4000004017"},
+		"search_cabys":    {"query": "desarrollo web"},
+		"get_cabys":       {"code": "8314100000200"},
+	} {
+		for range 2 {
+			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+			require.NoError(t, err)
+			require.False(t, res.IsError, name)
+		}
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, map[string]int{
+		"/fe/ae?identificacion=4000004017":  1,
+		"/fe/cabys?q=desarrollo+web&top=25": 1,
+		"/fe/cabys?codigo=8314100000200":    1,
+	}, requests)
 }
