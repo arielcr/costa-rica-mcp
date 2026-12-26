@@ -12,7 +12,7 @@ import (
 const existsNote = "A valid format doesn't prove that the ID exists."
 
 type validateIDInput struct {
-	ID   string        `json:"id" jsonschema:"The ID as written, with or without dashes and spaces, such as 4-000-004017"`
+	ID   string        `json:"id" jsonschema:"The ID as written, with or without dashes and spaces, such as 4-000-004017. At most 40 characters"`
 	Type domain.IDType `json:"type,omitempty" jsonschema:"Check this type only: fisica, juridica, dimex or nite, such as juridica. Omit it to get every type that fits"`
 }
 
