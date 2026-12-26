@@ -169,7 +169,7 @@ The token stays in that client's config file, in plain text. The `claude` comman
 
 ## Why costa-rica-mcp
 
-The author asked three questions to an agent that only had web search, and then to an agent with this server.
+The author asked three questions to an agent that only had web search (Claude Opus 5.5 in claude.ai, in December 2026), and then to an agent with this server.
 
 ### The official rate of March 16, 2026
 

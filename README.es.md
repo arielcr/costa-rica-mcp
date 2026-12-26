@@ -169,7 +169,7 @@ El token queda en el archivo de configuración de ese cliente, como texto sin ci
 
 ## Por qué costa-rica-mcp
 
-El autor le hizo tres preguntas a un agente que solo tenía búsqueda web, y después a un agente con este servidor.
+El autor le hizo tres preguntas a un agente que solo tenía búsqueda web (Claude Opus 5.5 en claude.ai, en diciembre de 2026), y después a un agente con este servidor.
 
 ### El tipo de cambio oficial del 16 de marzo de 2026
 
