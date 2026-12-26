@@ -18,9 +18,7 @@ const (
 	IDNITE     IDType = "nite"
 )
 
-// idFormats comes from Hacienda's "Anexos y Estructuras" v4.4. The order is the
-// order of IDCheck.Types.
-var idFormats = []struct {
+type idFormat struct {
 	typ            IDType
 	code           string
 	name           string // in Spanish, as people call it
@@ -32,7 +30,11 @@ var idFormats = []struct {
 	letters       bool // letters are allowed, not only digits
 	noLeadingZero bool
 	shape         string // the length rule, in words
-}{
+}
+
+// idFormats comes from Hacienda's "Anexos y Estructuras" v4.4. The order is the
+// order of IDCheck.Types.
+var idFormats = []idFormat{
 	{
 		typ: IDFisica, code: "01", name: "Cédula física", minLen: 9, maxLen: 9, breaks: []int{1, 5}, noLeadingZero: true,
 		shape: "Cédula física: 9 digits, not starting with 0.",
@@ -52,23 +54,19 @@ var idFormats = []struct {
 }
 
 // Code returns Hacienda's code for the type, or "" for an unknown type.
-func (t IDType) Code() string {
-	for _, f := range idFormats {
-		if f.typ == t {
-			return f.code
-		}
-	}
-	return ""
-}
+func (t IDType) Code() string { return t.format().code }
 
 // Name returns the Spanish name of the type, or "" for an unknown type.
-func (t IDType) Name() string {
+func (t IDType) Name() string { return t.format().name }
+
+// format returns the format of t, which is empty for an unknown type.
+func (t IDType) format() idFormat {
 	for _, f := range idFormats {
 		if f.typ == t {
-			return f.name
+			return f
 		}
 	}
-	return ""
+	return idFormat{}
 }
 
 // IDCheck is what the format of an ID says about it. It doesn't say that the ID
@@ -105,7 +103,7 @@ func CheckID(raw string) IDCheck {
 
 	c := IDCheck{Normalized: id, Types: idTypes(id, breaks)}
 	// A common way to write a cédula física is with a zero in front.
-	if len(id) == 10 && id[0] == '0' && slices.Contains(idTypes(id[1:], shift(breaks, -1)), IDFisica) {
+	if len(id) == 10 && id[0] == '0' && slices.Contains(idTypes(id[1:], shift(breaks)), IDFisica) {
 		c.Normalized, c.Written = id[1:], id
 		c.Types = append([]IDType{IDFisica}, c.Types...)
 	}
@@ -216,10 +214,11 @@ func separatorBreaks(groups []string) []int {
 	return breaks
 }
 
-func shift(breaks []int, by int) []int {
+// shift moves the separators to where they are without the first character.
+func shift(breaks []int) []int {
 	shifted := make([]int, len(breaks))
 	for i, b := range breaks {
-		shifted[i] = b + by
+		shifted[i] = b - 1
 	}
 	return shifted
 }
