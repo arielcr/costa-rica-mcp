@@ -44,21 +44,21 @@ func (r *searchRecord) UnmarshalJSON(b []byte) error {
 func (c *Client) SearchCabys(ctx context.Context, query string) (domain.CabysPage, error) {
 	var r searchRecord
 	q := url.Values{"q": {query}, "top": {strconv.Itoa(searchSize)}}
-	if err := c.get(ctx, "cabys-search", "/fe/cabys", q, &r); err != nil {
+	if err := c.get(ctx, searchOp, "/fe/cabys", q, &r); err != nil {
 		return domain.CabysPage{}, err
 	}
 	// A missing total or list would read as "nothing matches".
 	// More items than were asked for isn't an answer to this request.
 	if r.Total == nil || r.Items == nil || len(r.Items) > searchSize ||
 		*r.Total < len(r.Items) || *r.Total > 0 && len(r.Items) == 0 {
-		return domain.CabysPage{}, c.incomplete(ctx, "cabys-search")
+		return domain.CabysPage{}, c.incomplete(ctx, searchOp)
 	}
 
 	items := make([]domain.CabysItem, len(r.Items))
 	for i, record := range r.Items {
 		item, ok := record.item()
 		if !ok {
-			return domain.CabysPage{}, c.incomplete(ctx, "cabys-search")
+			return domain.CabysPage{}, c.incomplete(ctx, searchOp)
 		}
 		items[i] = item
 	}

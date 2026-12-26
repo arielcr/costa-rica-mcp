@@ -186,7 +186,9 @@ func TestAttackThroughTheTools(t *testing.T) {
 			if i == 5 {
 				want = "has paused these requests"
 			}
-			assert.Contains(t, res.Content[0].(*mcp.TextContent).Text, want, query)
+			got := res.Content[0].(*mcp.TextContent).Text
+			assert.Contains(t, got, want, query)
+			assert.Equal(t, i < 5, strings.Contains(got, "simpler words may work"), query)
 		}
 		assert.Equal(t, 5, searches, "a paused search is not sent")
 

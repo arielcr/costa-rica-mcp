@@ -46,9 +46,11 @@ type Config struct {
 	Header    http.Header       // Authorization for the BCCR
 	Transport http.RoundTripper // when nil, one that sends each request only once
 	Log       *slog.Logger
-	// PauseHint is what a paused request adds to its message, given the status
-	// of the failure that started the pause. It may be nil, or return "".
-	PauseHint func(status int) string
+	// Hint is what the source adds to the message of a refusal or of a pause,
+	// or "". status is 403 for a refusal. For a pause it is that of the failure
+	// that started it, and 0 if nothing answered or if refusals did. It may be
+	// nil.
+	Hint func(op string, status int) string
 }
 
 // Client makes the requests to one source. Its limit and its pauses hold for
@@ -61,7 +63,7 @@ type Client struct {
 	// and the Authorization header never travels to another host.
 	transport http.RoundTripper
 	log       *slog.Logger
-	pauseHint func(status int) string
+	hint      func(op string, status int) string
 	limiter   *rate.Limiter
 
 	// mu guards the pauses, and makes reserving a turn and giving it back one
@@ -88,7 +90,7 @@ func New(c Config) *Client {
 		header:    header,
 		transport: transport,
 		log:       c.Log,
-		pauseHint: c.PauseHint,
+		hint:      c.Hint,
 		limiter:   rate.NewLimiter(rate.Limit(c.PerSecond), c.Burst),
 		endpoints: map[string]endpoint{},
 	}

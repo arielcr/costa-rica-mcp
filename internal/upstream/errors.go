@@ -56,13 +56,19 @@ func (c *Client) unavailable(what string, retryAfter time.Duration) *domain.Erro
 
 func (c *Client) paused(op string, left time.Duration) *domain.Error {
 	e := c.unavailable("this server has paused these requests to "+c.source+" after errors from it", left)
-	if c.pauseHint == nil {
-		return e
-	}
-	if hint := c.pauseHint(c.startedBy(op)); hint != "" {
-		e.Message += ". " + hint
-	}
+	e.Message = c.hinted(e.Message, op, c.startedBy(op))
 	return e
+}
+
+// hinted adds to message what the source says of op and status.
+func (c *Client) hinted(message, op string, status int) string {
+	if c.hint == nil {
+		return message
+	}
+	if hint := c.hint(op, status); hint != "" {
+		return message + ". " + hint
+	}
+	return message
 }
 
 func (c *Client) busy(wait time.Duration) *domain.Error {

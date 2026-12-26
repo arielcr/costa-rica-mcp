@@ -25,6 +25,19 @@ func New(c *upstream.Client) *Client {
 	return &Client{upstream: c}
 }
 
+// searchOp is the one operation with words of the user, which Hacienda's
+// firewall can dislike.
+const searchOp = "cabys-search"
+
+// Hint is what the upstream client of Hacienda adds to the message of a refusal
+// or of a pause.
+func Hint(op string, status int) string {
+	if op == searchOp && status == http.StatusForbidden {
+		return "In a search, simpler words may work"
+	}
+	return ""
+}
+
 // get is GetJSON without a StatusError: a status that reaches it means that the
 // source failed. A caller for which a status means more has to look first.
 func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any) error {

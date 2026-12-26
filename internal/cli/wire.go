@@ -61,6 +61,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond 
 		UserAgent: userAgent,
 		Transport: transport,
 		Log:       log,
+		Hint:      hacienda.Hint,
 	}))
 	taxpayers := cache.NewTaxpayers(source.Taxpayer, log)
 	cabys := cache.NewCabys(source.SearchCabys, source.CabysItem, log)
@@ -79,7 +80,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond 
 			Header:    http.Header{"Authorization": {"Bearer " + bccrToken}},
 			Transport: transport,
 			Log:       log,
-			PauseHint: bccr.PauseHint,
+			Hint:      bccr.Hint,
 		}))
 		rateSources = append(rateSources, cache.NewRates(central, time.Now, log))
 		indicators := cache.NewIndicators(central.Indicator, log)

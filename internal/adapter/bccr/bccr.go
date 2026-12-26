@@ -63,10 +63,10 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 // renewHint is what the user can do about a token that doesn't work.
 const renewHint = "Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired"
 
-// PauseHint is what a paused request adds to its message, for the upstream
-// client of the BCCR. A pause lasts long enough to read, and without this the
-// one thing that the user can fix would disappear for all of it.
-func PauseHint(status int) string {
+// Hint is for the upstream client of the BCCR. A pause lasts long enough to
+// read, and without this the one thing that the user can fix would disappear for
+// all of it.
+func Hint(_ string, status int) string {
 	switch status {
 	case http.StatusUnauthorized, http.StatusInternalServerError:
 		return renewHint

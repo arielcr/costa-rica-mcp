@@ -219,8 +219,7 @@ func TestAttackerCannotSwitchTheServerOff(t *testing.T) {
 		for round := 1; round <= 2; round++ {
 			for i := range 5 {
 				e := requireError(t, attack(), domain.KindSourceUnavailable)
-				assert.Equal(t, "Hacienda refused this request, and would probably refuse it again. "+
-					"In a search, simpler words may work", e.Message)
+				assert.Equal(t, "Hacienda refused this request, and would probably refuse it again", e.Message)
 				if i < 4 {
 					assert.Zero(t, e.RetryAfter)
 				} else {
@@ -435,7 +434,7 @@ func TestTooManyRequestsCountsWithoutItsCaller(t *testing.T) {
 }
 
 // hintOf500 is a hint for the pauses that a status 500 started.
-func hintOf500(status int) string {
+func hintOf500(_ string, status int) string {
 	if status == http.StatusInternalServerError {
 		return "Check the token"
 	}
@@ -460,7 +459,7 @@ func TestAPauseSaysWhatStartedIt(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				s := answers(tt.statuses...)
 				cfg := config(s)
-				cfg.PauseHint = hintOf500
+				cfg.Hint = hintOf500
 				c := upstream.New(cfg)
 				for s.count() < len(tt.statuses) {
 					require.Error(t, get(t.Context(), c, "taxpayer"))
@@ -475,12 +474,31 @@ func TestAPauseSaysWhatStartedIt(t *testing.T) {
 	}
 }
 
+// The hint hears of the operation, and of a 403 only for the request that got
+// it: the pause that follows says nothing of one request.
+func TestTheHintOfARefusalAndOfItsPause(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := config(answers(403))
+		cfg.Hint = func(op string, status int) string { return op + " " + strconv.Itoa(status) }
+		c := upstream.New(cfg)
+		for range 5 {
+			e := requireError(t, get(t.Context(), c, "search"), domain.KindSourceUnavailable)
+			assert.Equal(t, "Hacienda refused this request, and would probably refuse it again. search 403", e.Message)
+		}
+
+		e := requireError(t, get(t.Context(), c, "search"), domain.KindSourceUnavailable)
+
+		assert.Equal(t, "this server has paused these requests to Hacienda after errors from it. "+
+			"Try again in about 60 seconds. search 0", e.Message)
+	})
+}
+
 // After a 429 the whole host waits, and nothing that the user can fix ends it.
 func TestAPauseOfTheHostHasNoHint(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := answers(500, 500, 500, 429)
 		cfg := config(s)
-		cfg.PauseHint = hintOf500
+		cfg.Hint = hintOf500
 		c := upstream.New(cfg)
 		for range 3 {
 			require.Error(t, get(t.Context(), c, "taxpayer"))
