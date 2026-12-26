@@ -74,7 +74,8 @@ func ConvertCurrency(s RateService, now func() time.Time) Tool {
 			"An amount already in the target currency passes through unchanged and counts in the total. " +
 			"An item that can't be converted has an error and doesn't stop the others: " +
 			"the total leaves it out, and failed_items says how many, so tell the user which ones failed. " +
-			"A date without a rate isn't replaced by another one. " +
+			"A past date without a rate is an error. Only today can use an earlier day's rate, " +
+			"and then note and rate_date say so: tell the user. " +
 			"It isn't the rate of a bank's window (ventanilla), and there is no other currency.",
 	}
 	return defineLogging(def, func(log *slog.Logger) func(context.Context, convertCurrencyInput) (convertCurrencyResult, error) {
