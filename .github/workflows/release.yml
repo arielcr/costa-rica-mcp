@@ -85,6 +85,9 @@ jobs:
           version: v2.20.7
           args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
         env:
+          # A release and its candidate can be tags of one commit, and then
+          # GoReleaser may pick the candidate. This is the tag that was pushed.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
       # GoReleaser writes the cask before it publishes anything. If the push
