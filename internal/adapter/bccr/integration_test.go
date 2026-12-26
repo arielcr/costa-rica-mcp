@@ -73,3 +73,17 @@ func TestIntegrationRateHistory(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, got)
 }
+
+// The range ends in the middle of a month, which shows that the BCCR leaves out
+// that month's value: it is dated on its last day.
+func TestIntegrationIndicator(t *testing.T) {
+	client := live(t)
+	from := domain.Date{Year: 2026, Month: time.March, Day: 1}
+	to := domain.Date{Year: 2026, Month: time.April, Day: 15}
+
+	got, err := client.Indicator(oneRequest(t), domain.InflacionInteranual, from, to)
+
+	require.NoError(t, err)
+	require.Len(t, got.Observations, 1)
+	assert.Equal(t, "2026-03-31", got.Observations[0].Date.String())
+}

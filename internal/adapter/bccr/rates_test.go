@@ -75,6 +75,21 @@ func TestHistory(t *testing.T) {
 	}
 }
 
+// Christmas has a rate of its own, and the weekend after it too.
+func TestHistoryOfTheYearsEnd(t *testing.T) {
+	f := always(t, ok(fixture(t, "cuadro-1-2026-12-26.json")))
+
+	got, err := f.History(context.Background(), date(time.December, 17), date(time.December, 26))
+
+	require.NoError(t, err)
+	require.Len(t, got, 10)
+	assert.Equal(t, []string{
+		"2026-12-24 445.01 449",
+		"2026-12-25 444.6 451.81",
+		"2026-12-26 444.6 451.81",
+	}, days(got[7:]))
+}
+
 func TestHistoryLeavesOutDaysWithANull(t *testing.T) {
 	f := always(t, ok(fixture(t, "cuadro-1-with-tomorrow-and-nulls.json")))
 

@@ -3,7 +3,6 @@ package bccr
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -19,10 +18,7 @@ const (
 )
 
 type tableRecord struct {
-	OK   *bool `json:"estado"`
-	Data []struct {
-		Indicators []indicatorRecord `json:"indicadores"`
-	} `json:"datos"`
+	Indicators []indicatorRecord `json:"indicadores"`
 }
 
 type indicatorRecord struct {
@@ -33,19 +29,6 @@ type indicatorRecord struct {
 type dayRecord struct {
 	Date  string          `json:"fecha"`
 	Value json.RawMessage `json:"valorDatoPorPeriodo"` // as sent: a rate is never a float
-}
-
-// UnmarshalJSON refuses the answer that says it failed, which comes with a 200,
-// so that the upstream client counts it as a failure of the source.
-func (r *tableRecord) UnmarshalJSON(b []byte) error {
-	type plain tableRecord // without this method
-	if err := json.Unmarshal(b, (*plain)(r)); err != nil {
-		return err
-	}
-	if r.OK != nil && !*r.OK {
-		return errors.New("estado is false")
-	}
-	return nil
 }
 
 // Name returns the institution that answers.
@@ -78,7 +61,7 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 }
 
 func (c *Client) rates(ctx context.Context, op string, from, to domain.Date) ([]domain.Quote, error) {
-	var r tableRecord
+	var r envelope[tableRecord]
 	q := url.Values{"fechaInicio": {queryDate(from)}, "fechaFin": {queryDate(to)}, "idioma": {"ES"}}
 	if err := c.get(ctx, op, "/cuadro/1/series", q, &r); err != nil {
 		return nil, err

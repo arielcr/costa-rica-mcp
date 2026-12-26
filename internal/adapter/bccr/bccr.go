@@ -5,6 +5,7 @@ package bccr
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -24,6 +25,25 @@ type Client struct {
 // Authorization header.
 func New(c *upstream.Client) *Client {
 	return &Client{upstream: c}
+}
+
+// envelope is what every answer of the BCCR comes in.
+type envelope[T any] struct {
+	OK   *bool `json:"estado"`
+	Data []T   `json:"datos"`
+}
+
+// UnmarshalJSON refuses the answer that says it failed, which comes with a 200,
+// so that the upstream client counts it as a failure of the source.
+func (e *envelope[T]) UnmarshalJSON(b []byte) error {
+	type plain envelope[T] // without this method
+	if err := json.Unmarshal(b, (*plain)(e)); err != nil {
+		return err
+	}
+	if e.OK != nil && !*e.OK {
+		return errors.New("estado is false")
+	}
+	return nil
 }
 
 // get is GetJSON without a StatusError, which gets its meaning here.
