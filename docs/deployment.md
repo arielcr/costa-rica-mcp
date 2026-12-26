@@ -32,7 +32,7 @@ It builds for amd64 and arm64. If your server's architecture isn't that of the c
 docker run -d --name costa-rica-mcp \
   --restart unless-stopped --stop-timeout 30 --memory 256m \
   --read-only --cap-drop ALL \
-  --log-opt max-size=10m --log-opt max-file=3 \
+  --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:8080:8080 \
   costa-rica-mcp
 ```
@@ -66,9 +66,9 @@ So does a limit on open connections, which the server doesn't have. It ends a re
 
 ### Count the proxies
 
-The server takes 10 requests per second from each client address (a /64 for IPv6), with bursts of 40, and 50 per second in all. Above that it answers 429. To know the client's address behind a proxy, set `COSTA_RICA_MCP_TRUSTED_PROXIES` to the number of proxies in front. A load balancer and a reverse proxy behind it, for example, are 2.
+The server takes 10 requests per second from each client address (a /64 for IPv6), with bursts of 40, and 50 per second in all. Above that it answers 429. To know the client's address behind a proxy, set `COSTA_RICA_MCP_TRUSTED_PROXIES` to the number of proxies in front that add an address to `X-Forwarded-For`. A load balancer and a reverse proxy behind it, for example, are 2.
 
-**Each proxy must add to `X-Forwarded-For`** the address it got the request from. One that replaces the header instead makes every number wrong. Caddy does that by default with the header of a proxy it hasn't been told to trust: see its `trusted_proxies`.
+**Each proxy after the first must add to `X-Forwarded-For`** the address it got the request from. One that replaces the header there makes every number wrong. Caddy does that by default with the header of a proxy it hasn't been told to trust: see its `trusted_proxies`.
 
 **With a number above 0, nothing but the proxies may reach the server's port.** A client that reaches it directly can invent an address for each request and get a new limit each time, and a check through the proxy can't see that. Publish the port on loopback or on a private network, and on a platform, close any address that goes around the proxy.
 
@@ -82,11 +82,11 @@ The server takes 10 requests per second from each client address (a /64 for IPv6
 docker logs costa-rica-mcp 2>&1 | grep 'trusted proxies'
 ```
 
-No line is what you want, but it doesn't prove the number: a number that is too low never warns. A request that you send straight to the port, past the proxy, logs the warning too. After such a test, remove the container and run it again: that empties the log, and it can warn you again.
+No line doesn't prove the number: one that is too low never warns. A request sent past the proxy logs it too. Remove the container and run it again to clear it.
 
 ### The public host
 
-Set `COSTA_RICA_MCP_PUBLIC_HOST` to the name that clients use, such as `mcp.example.com`, without scheme, port or path. Requests with another `Host` then get a 403, except the loopback names and `/healthz`. The proxy must pass on the `Host` that the client sent: some replace it with the address of the server behind them, and then every request gets a 403.
+Set `COSTA_RICA_MCP_PUBLIC_HOST` to the name that clients use, such as `mcp.example.com`, without scheme, port or path. Requests with another `Host` then get a 403, except the loopback names and `/healthz`. The proxy must pass on the `Host` that the client sent: some replace it with the address of the server behind them. Then every request gets a 403, or, if that address is a loopback one, every name passes. With nginx, set `proxy_set_header Host $host;`.
 
 Without it, this image answers to any `Host`. It is required when the proxy reaches the server over loopback, such as a proxy on the same machine as a binary run directly, or a sidecar that shares the container's network. Without it, those requests get a 403.
 
@@ -96,7 +96,7 @@ For a name of `mcp.example.com` and one proxy, the command is:
 docker run -d --name costa-rica-mcp \
   --restart unless-stopped --stop-timeout 30 --memory 256m \
   --read-only --cap-drop ALL \
-  --log-opt max-size=10m --log-opt max-file=3 \
+  --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:8080:8080 \
   -e COSTA_RICA_MCP_PUBLIC_HOST=mcp.example.com \
   -e COSTA_RICA_MCP_TRUSTED_PROXIES=1 \
@@ -225,15 +225,7 @@ Stop the loop with Ctrl+C. Then look for [the warning](#count-the-proxies) in th
 
 Claude connects from Anthropic's servers, not from your computer, so the server needs a public HTTPS address on port 443. The URL ends in `/mcp`, such as `https://mcp.example.com/mcp`.
 
-On claude.ai, on a Free, Pro or Max plan:
-
-1. Open [Customize > Connectors](https://claude.ai/customize/connectors).
-2. Select **Add**, then **Add custom connector**.
-3. Enter the URL and select **Continue**.
-4. Choose **No sign-in** and select **Add**.
-5. If the connector shows **Connect**, select it.
-
-On Team and Enterprise plans an Owner adds it, in Organization settings > Connectors. Then each member opens their own connectors, finds it labeled as custom and selects **Connect**. Labels can change: Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current ones.
+On claude.ai, open [Customize > Connectors](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**, enter the URL and choose **No sign-in**. On Team and Enterprise plans an Owner adds it, and then each member connects. Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
 In Claude Code:
 
