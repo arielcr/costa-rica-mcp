@@ -11,7 +11,7 @@ import (
 
 type findTerritoryInput struct {
 	Query  string          `json:"query,omitempty" jsonschema:"A name alone, such as Barva, or a code of 1 (province), 3 (canton) or 5 (district) digits, such as 402. At most 100 characters"`
-	Level  territory.Level `json:"level,omitempty" jsonschema:"The kind of place returned, not what it contains: query Barva with level district gives only the district named Barva, not the districts of the canton. province, canton or district, such as canton"`
+	Level  territory.Level `json:"level,omitempty" jsonschema:"The kind of place returned, not what it contains: query Barva with level district gives only the district named Barva, not the districts of the canton"`
 	Within string          `json:"within,omitempty" jsonschema:"The province or canton that contains the places, by name or code, such as Heredia or 4. At most 100 characters"`
 }
 

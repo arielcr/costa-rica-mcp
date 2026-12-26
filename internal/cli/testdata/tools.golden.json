@@ -10,7 +10,7 @@
       "additionalProperties": false,
       "properties": {
         "level": {
-          "description": "The kind of place returned, not what it contains: query Barva with level district gives only the district named Barva, not the districts of the canton. province, canton or district, such as canton",
+          "description": "The kind of place returned, not what it contains: query Barva with level district gives only the district named Barva, not the districts of the canton",
           "enum": [
             "province",
             "canton",
@@ -205,7 +205,7 @@
           "type": "string"
         },
         "type": {
-          "description": "Check this type only: fisica, juridica, dimex or nite, such as juridica. Omit it to get every type that fits",
+          "description": "Check this type only. Omit it to get every type that fits",
           "enum": [
             "fisica",
             "juridica",
