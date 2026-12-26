@@ -289,7 +289,7 @@ All requests go through one small HTTP client that owns timeouts, retries, the l
 
 - BCCR rates come from `GET /cuadro/1/series?fechaInicio=yyyy%2Fmm%2Fdd&fechaFin=yyyy%2Fmm%2Fdd&idioma=ES`, which has buy (indicator 317) and sell (318) in one call. A day with a `null` value in either is treated as missing, not as a failure of the response. `estado: false` with a 200 is `source_unavailable`.
 - Hosts are constants. Input reaches a URL only as an encoded query value or a formatted date, after validation. Redirects aren't followed, so a token can't travel to another host.
-- 8 seconds per attempt, 14 per source and 20 per tool call. The 14 cover the longest wait for a turn (7.2) and one whole attempt, so this server's own limit never cuts a request that the source could still answer in time. Running out of time is `source_unavailable`. CABYS searches took up to 3.4 seconds when tested. Responses are read up to 2 MB.
+- 8 seconds per attempt, 14 per source and 20 per tool call. The 14 cover the longest wait for a turn (7.2) and one whole attempt, so this server's own limit never cuts a first attempt that the source could still answer in time. Running out of time is `source_unavailable`. CABYS searches took up to 3.4 seconds when tested. Responses are read up to 2 MB.
 - One retry, after a short random wait, for connection errors and 502, 503 and 504. Timeouts aren't retried, because the time is needed for the next source.
 - A response that isn't the expected JSON, or lacks a required field, is `source_unavailable`, not a zero value.
 - The User-Agent names the project, its version and its repository.

@@ -537,7 +537,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 
 - [ ] **Step 2: Failing test `TestRange`:** 93 days, `from` after `to` and a future `to` are `invalid_input`. A range that ends today joins history and today's rate. **With history down it fails, and today's rate alone isn't returned.** Days missing in Hacienda are filled from the BCCR, each with its own source. If the BCCR is down, a range with a gap fails, because the BCCR might have the day. Days that every source answered without are left out of the result.
 - [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates up to 366 days apart share one. No window is longer than 366 days. The order and repetition of the input don't matter.
-- [ ] **Step 4: Implement.** Each source has the 14 seconds of the cache, within the 20 of the call, and windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered.
+- [ ] **Step 4: Implement.** Every request to a source goes through `Store.Do`, which gives each source its own 14 seconds. With the context of the call instead, the second source would get only what is left of the 20, and its timeout would count as a failure. Windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered.
 - [ ] **Step 5: Failing test `TestCachedRates`:**
   - a published past rate is never requested again, and a missing one is requested again after 1 hour;
   - a window with some cached days requests only the span that isn't;
