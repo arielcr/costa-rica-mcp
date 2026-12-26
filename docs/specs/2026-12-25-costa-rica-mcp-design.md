@@ -255,12 +255,12 @@ The BCCR codes aren't in this document because they haven't been verified. That 
 
 These are done before this section is final:
 
-1. Whether Hacienda's history endpoint recovers. More tries are scheduled for the evening of 2026-12-25 and for 2026-12-26.
+1. Whether Hacienda's history endpoint recovers. It still returned 503 on 2026-12-25 at 21:47. More tries are scheduled for 2026-12-26.
 2. If it does: the shape of its response, whether it includes weekends, holidays and today, and the longest range it accepts.
-3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does.
+3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. With a token: how the BCCR publishes holidays, and the indicator codes.
 
-If the endpoint stays down, its adapter is written from the parameters Hacienda documents and a fixture labeled as synthetic, and is replaced with a real one when the weekly test first gets an answer. The rest of the design doesn't change. The remote server launches with today's rate only, returns `source_unavailable` for other dates, and the README says so.
+If the endpoint stays down, its adapter is written from the parameters that Hacienda documents and the shape that public projects read from it, because Hacienda doesn't document the answer: a list of `{"fecha", "compra", "venta"}`, with `fecha` as `2019-12-01 00:00:00` or `2019-12-01`. Anything else is `source_unavailable`. Its fixture is labeled as synthetic, and is replaced with a real one when the weekly test first gets an answer. The rest of the design doesn't change. The remote server launches with today's rate only, returns `source_unavailable` for other dates, and the README says so.
 
 ## 6. Territorial data
 
