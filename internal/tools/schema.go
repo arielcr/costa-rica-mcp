@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/shopspring/decimal"
 
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/territory"
@@ -13,6 +14,8 @@ import (
 // typeSchemas describes the types that reflection would get wrong or leave
 // open.
 var typeSchemas = map[reflect.Type]*jsonschema.Schema{
+	// An exact number that marshals as text, so that no reader makes it a float.
+	reflect.TypeFor[decimal.Decimal](): {Type: "string"},
 	// A struct that marshals as text.
 	reflect.TypeFor[domain.Date](): {Type: "string", Format: "date"},
 	// Fixed lists of a whole call.

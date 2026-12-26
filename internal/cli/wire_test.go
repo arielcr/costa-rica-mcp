@@ -2,10 +2,16 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
+	"io"
 	"log/slog"
+	"net/http"
 	"os"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,11 +21,49 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden files")
 
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func respond(status int, body string) (*http.Response, error) {
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+// fixtures answers as Hacienda did when the adapter's fixtures were recorded.
+// Any other request fails the test, and none reaches the network.
+func fixtures(t *testing.T) http.RoundTripper {
+	t.Helper()
+	recorded := map[string]string{
+		"/fe/ae?identificacion=4000004017":  "taxpayer.json",
+		"/fe/cabys?q=desarrollo+web&top=25": "cabys-search.json",
+		"/fe/cabys?q=zzzqqq&top=25":         "cabys-search-empty.json",
+		"/fe/cabys?codigo=8314100000200":    "cabys-code.json",
+	}
+	return roundTripper(func(r *http.Request) (*http.Response, error) {
+		assert.Equal(t, "https://api.hacienda.go.cr", r.URL.Scheme+"://"+r.URL.Host)
+		assert.Equal(t, "costa-rica-mcp/"+version()+" (+https://github.com/arielcr/costa-rica-mcp)", r.UserAgent())
+		name, found := recorded[r.URL.RequestURI()]
+		if !found {
+			t.Errorf("no fixture answers %s", r.URL.RequestURI())
+			return nil, errors.New("no fixture")
+		}
+		body, err := os.ReadFile("../adapter/hacienda/testdata/" + name)
+		assert.NoError(t, err)
+		return respond(http.StatusOK, string(body))
+	})
+}
+
 // served connects a client to the server as it is really wired, so that a new
 // tool can't be left out of these tests.
 func served(t *testing.T) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	srv, err := newServer(slog.New(slog.DiscardHandler))
+	return connect(t, fixtures(t))
+}
+
+// connect is served with the answers of transport.
+func connect(t *testing.T, transport http.RoundTripper) (*mcp.ClientSession, []*mcp.Tool) {
+	t.Helper()
+	srv, err := newServer(slog.New(slog.DiscardHandler), transport)
 	require.NoError(t, err)
 	clientSide, serverSide := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(t.Context(), serverSide, nil)
@@ -64,7 +108,10 @@ func TestResultsFitTheirSchema(t *testing.T) {
 	samples := map[string][]map[string]any{
 		"validate_id": {{"id": "0102340567"}, {"id": "123"}},
 		// A district created by a later law has the date of the law.
-		"find_territory": {{"query": "Barva"}, {"query": "Puerto Jiménez"}, {}},
+		"find_territory":  {{"query": "Barva"}, {"query": "Puerto Jiménez"}, {}},
+		"lookup_taxpayer": {{"id": "4-000-004017"}},
+		"search_cabys":    {{"query": "desarrollo web"}, {"query": "zzzqqq", "limit": 25}},
+		"get_cabys":       {{"code": "83141 0000 0200"}},
 	}
 	cs, listed := served(t)
 	require.Len(t, samples, len(listed), "give every tool a sample call, and only those")
@@ -85,4 +132,43 @@ func TestResultsFitTheirSchema(t *testing.T) {
 			assert.NoError(t, resolved.Validate(res.StructuredContent), "%s %v", tool.Name, args)
 		}
 	}
+}
+
+// Anyone can make Hacienda's firewall answer 403 with an odd search. That stops
+// the searches, and nothing else.
+func TestAttackThroughTheTools(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var searches int
+		recorded := fixtures(t)
+		cs, _ := connect(t, roundTripper(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Query().Has("q") {
+				searches++
+				return respond(http.StatusForbidden, "<html>Forbidden</html>")
+			}
+			return recorded.RoundTrip(r)
+		}))
+		call := func(name string, args map[string]any) *mcp.CallToolResult {
+			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+			require.NoError(t, err)
+			return res
+		}
+		start := time.Now()
+
+		for i, query := range []string{"uno", "dos", "tres", "cuatro", "cinco", "seis"} {
+			res := call("search_cabys", map[string]any{"query": query})
+
+			require.True(t, res.IsError)
+			want := "refused this request"
+			if i == 5 {
+				want = "has paused these requests"
+			}
+			assert.Contains(t, res.Content[0].(*mcp.TextContent).Text, want, query)
+		}
+		assert.Equal(t, 5, searches, "a paused search is not sent")
+
+		assert.False(t, call("lookup_taxpayer", map[string]any{"id": "4000004017"}).IsError)
+		assert.False(t, call("get_cabys", map[string]any{"code": "8314100000200"}).IsError)
+		// Seven requests: a burst of 4, then 2 per second.
+		assert.Equal(t, 1500*time.Millisecond, time.Since(start))
+	})
 }

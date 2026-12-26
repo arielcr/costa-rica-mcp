@@ -193,6 +193,399 @@
   {
     "annotations": {
       "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Gets one good or service of CABYS (Catálogo de Bienes y Servicios), Costa Rica's catalog, by its 13-digit code (código CABYS): description, IVA rate and whole category path. Use it to check a code that is already known, or its IVA. It doesn't search by words: to find a code, search the catalog by description.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "The 13-digit CABYS code, such as 8314100000200. Spaces, dots and dashes are ignored",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "type": "object"
+    },
+    "name": "get_cabys",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "description": "From the widest to the narrowest",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "vat_percent": {
+          "description": "IVA rate in percent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "description",
+        "vat_percent",
+        "categories",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Get a CABYS code"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Looks up a taxpayer (contribuyente) in the registry of Costa Rica's Ministerio de Hacienda by ID number: cédula física, cédula jurídica, DIMEX or NITE. It returns the name (nombre or razón social), ID type, tax regime, registration status, whether it is delinquent (moroso) or a non-filer (omiso), tax office and economic activities (actividades económicas) with their codes. Use it to learn who an ID belongs to or to check the tax status of a supplier or customer. It looks up by ID only, not by name. IDs with letters can't be looked up yet. not_found means that Hacienda has no taxpayer with that ID, not that the ID or the person doesn't exist.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The ID number as written, with or without dashes and spaces, such as 4-000-004017. At most 40 characters",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "lookup_taxpayer",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activities": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "active": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "primary": {
+                "description": "Whether it is the main activity",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "description",
+              "active",
+              "primary"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "delinquent": {
+          "description": "moroso: has overdue tax debts",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "id": {
+          "description": "The number that was looked up",
+          "type": "string"
+        },
+        "id_type": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "fisica",
+                "juridica",
+                "dimex",
+                "nite"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "code",
+            "name"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "non_filer": {
+          "description": "omiso: has tax returns that were not filed",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "notes": {
+          "description": "Why a field is null",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "regime": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "status": {
+          "description": "The registration status, as Hacienda writes it",
+          "type": "string"
+        },
+        "tax_office": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "id_type",
+        "regime",
+        "status",
+        "delinquent",
+        "non_filer",
+        "tax_office",
+        "activities",
+        "notes",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Look up a Costa Rican taxpayer by ID"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Searches CABYS (Catálogo de Bienes y Servicios), Costa Rica's catalog of goods and services, by description. Each match has its 13-digit code (código CABYS), IVA rate and top category. Use it to find the code or the IVA of a product or service, for example for an electronic invoice (factura electrónica). Use specific words in Spanish and compare several matches: the order is Hacienda's and the first may not be the right one. total counts every match, but at most 25 can be seen, so use more specific words to reach the rest.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "How many matches to show, from 1 to 25. 10 if omitted",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "query": {
+          "description": "Words in Spanish that describe the good or service, such as desarrollo de páginas web. 3 to 100 characters: letters, digits, spaces and . , - / % ( )",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_cabys",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "In Hacienda's order",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "top_category": {
+                "type": "string"
+              },
+              "vat_percent": {
+                "description": "IVA rate in percent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "description",
+              "vat_percent",
+              "top_category"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "total": {
+          "description": "Every match, also those not shown",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "items",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Search the CABYS catalog by description"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": true
     },

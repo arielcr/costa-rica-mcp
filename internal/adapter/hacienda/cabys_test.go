@@ -37,7 +37,6 @@ func assertWeb(t *testing.T, got domain.CabysItem) {
 	assert.Equal(t, "Servicios de diseño y desarrollo de tecnologías de información para páginas web", got.Description)
 	assert.Equal(t, "13", got.VATPercent.String())
 	assert.Equal(t, webCategories, got.Categories)
-	assert.Empty(t, got.State)
 }
 
 func TestSearchCabys(t *testing.T) {
@@ -108,7 +107,6 @@ func TestCabysItemKeepsTheRateAndTheTexts(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tax, got.VATPercent.String())
 			assert.Equal(t, []string{"a", "b", "a"}, got.Categories, "only consecutive repeats go")
-			assert.Equal(t, "Activo", got.State)
 		})
 	}
 }

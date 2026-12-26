@@ -29,7 +29,6 @@ type itemRecord struct {
 	Description string          `json:"descripcion"`
 	Categories  []string        `json:"categorias"`
 	Tax         json.RawMessage `json:"impuesto"` // as sent: a rate is never a float
-	State       string          `json:"estado"`
 }
 
 func (r *searchRecord) UnmarshalJSON(b []byte) error {
@@ -95,7 +94,6 @@ func (r itemRecord) item() (domain.CabysItem, error) {
 		// Hacienda repeats a level to fill the depth of the tree. This has to
 		// happen before the item is cached and shared.
 		Categories: slices.Compact(r.Categories),
-		State:      r.State,
 	}, nil
 }
 

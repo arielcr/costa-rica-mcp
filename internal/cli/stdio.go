@@ -21,7 +21,7 @@ const terminalHint = "costa-rica-mcp: serving MCP on stdin. To add it to Claude 
 // to stop. Only the protocol writes to stdout.
 func serveStdio(cmd *cobra.Command, _ []string) error {
 	stdin, stderr := cmd.InOrStdin(), cmd.ErrOrStderr()
-	s, err := newServer(slog.New(slog.NewTextHandler(stderr, nil)))
+	s, err := newServer(slog.New(slog.NewTextHandler(stderr, nil)), nil)
 	if err != nil {
 		return err
 	}
