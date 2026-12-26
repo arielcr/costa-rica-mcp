@@ -569,7 +569,7 @@
       "additionalProperties": false,
       "properties": {
         "missing_dates": {
-          "description": "Days of the range that have no rate",
+          "description": "Days of the range for which no rate was found",
           "items": {
             "format": "date",
             "type": "string"

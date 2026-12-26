@@ -18,7 +18,7 @@ type getExchangeRateInput struct {
 
 type getExchangeRateResult struct {
 	Rates        []dayRates    `json:"rates" jsonschema:"In the order of their dates"`
-	MissingDates []domain.Date `json:"missing_dates" jsonschema:"Days of the range that have no rate"`
+	MissingDates []domain.Date `json:"missing_dates" jsonschema:"Days of the range for which no rate was found"`
 	Sources      citations     `json:"sources"`
 }
 
@@ -100,7 +100,7 @@ func ratesOfRange(ctx context.Context, s RateService, first, last string) (getEx
 	if len(quotes) == 0 {
 		return getExchangeRateResult{}, &domain.Error{
 			Kind: domain.KindNotFound,
-			Message: "there is no rate for any day from " + from.String() + " to " + to.String() +
+			Message: "no rate was found for any day from " + from.String() + " to " + to.String() +
 				". Ask for one of them with date to learn which published rates are close",
 		}
 	}
