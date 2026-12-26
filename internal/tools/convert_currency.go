@@ -139,8 +139,8 @@ func (in convertItem) read(out *convertedItem, today domain.Date) (rates.Item, e
 	// Never converted: the SDK has already rewritten a whole one, so 85.000 is
 	// 85 by now.
 	if in.Amount.number {
-		return rates.Item{}, invalidInput("send the amount as text, in quotes, exactly as the user wrote it " +
-			"without thousands separators: a number can lose its zeros on the way")
+		return rates.Item{}, invalidInput("send the amount as text, in quotes, with only digits and a dot " +
+			`for decimals, such as "1500.75": a number can lose its zeros on the way`)
 	}
 	amount, err := domain.ParseAmount(in.Amount.text)
 	if err != nil {

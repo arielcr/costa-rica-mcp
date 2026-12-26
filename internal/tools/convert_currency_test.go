@@ -376,9 +376,9 @@ func TestConvertCurrencySchema(t *testing.T) {
 // 85. So a number is never converted, and the message doesn't show it: a model
 // could send what it reads there.
 func TestConvertCurrencyNumberAmount(t *testing.T) {
-	const message = "send the amount as text, in quotes, exactly as the user wrote it without thousands separators: " +
+	const message = `send the amount as text, in quotes, with only digits and a dot for decimals, such as "1500.75": ` +
 		"a number can lose its zeros on the way"
-	for _, amount := range []string{`85.000`, `1500`, `1.5`, `1.500`, `-0`} {
+	for _, amount := range []string{`85.000`, `1500`, `1.5`, `1.500`, `-5`} {
 		t.Run(amount, func(t *testing.T) {
 			// Raw, so that the client sends the number as it is written here.
 			res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":`+amount+`,"currency":"CRC","ref":"a"},`+
@@ -393,6 +393,16 @@ func TestConvertCurrencyNumberAmount(t *testing.T) {
 			assert.Equal(t, "2.00", got["total"])
 		})
 	}
+
+	// The SDK rejects a number this large by itself, with the whole call.
+	t.Run("1e999999999", func(t *testing.T) {
+		res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":1e999999999,"currency":"CRC"},`+
+			`{"amount":"2","currency":"CRC"}]}`)
+
+		assert.True(t, res.IsError)
+		assert.Nil(t, res.StructuredContent)
+		assert.Contains(t, text(t, res), "cannot be represented")
+	})
 }
 
 // The total is the sum of what the items show.
