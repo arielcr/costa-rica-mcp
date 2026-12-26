@@ -5,8 +5,11 @@ import (
 	"time"
 )
 
-// Hacienda is the name of the Ministry of Finance as a source.
-const Hacienda = "Ministerio de Hacienda"
+// The names of the institutions that are sources.
+const (
+	Hacienda = "Ministerio de Hacienda"
+	BCCR     = "Banco Central de Costa Rica"
+)
 
 // Source says where a result comes from. Every successful result has one.
 type Source struct {
