@@ -433,3 +433,62 @@ func TestTooManyRequestsCountsWithoutItsCaller(t *testing.T) {
 		requirePaused(t, c, s, "cabys-code", 10*time.Minute)
 	})
 }
+
+// hintOf500 is a hint for the pauses that a status 500 started.
+func hintOf500(status int) string {
+	if status == http.StatusInternalServerError {
+		return "Check the token"
+	}
+	return ""
+}
+
+// A pause hides the answer that started it, and with it what the user can do.
+func TestAPauseSaysWhatStartedIt(t *testing.T) {
+	const paused = "this server has paused these requests to Hacienda after errors from it. Try again in about 60 seconds"
+	tests := map[string]struct {
+		statuses []int
+		want     string
+	}{
+		"the status of the hint":    {[]int{500, 500, 500}, paused + ". Check the token"},
+		"another status":            {[]int{503, 503, 503, 503, 503, 503}, paused},
+		"the hint's was not last":   {[]int{500, 500, 503, 503}, paused},
+		"the hint's came last":      {[]int{503, 503, 503, 503, 500}, paused + ". Check the token"},
+		"refusals, after a failure": {[]int{500, 403, 403, 403, 403, 403}, paused},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := answers(tt.statuses...)
+				cfg := config(s)
+				cfg.PauseHint = hintOf500
+				c := upstream.New(cfg)
+				for s.count() < len(tt.statuses) {
+					require.Error(t, get(t.Context(), c, "taxpayer"))
+				}
+
+				e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
+
+				assert.Equal(t, tt.want, e.Message)
+				assert.Equal(t, len(tt.statuses), s.count())
+			})
+		})
+	}
+}
+
+// After a 429 the whole host waits, and nothing that the user can fix ends it.
+func TestAPauseOfTheHostHasNoHint(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := answers(500, 500, 500, 429)
+		cfg := config(s)
+		cfg.PauseHint = hintOf500
+		c := upstream.New(cfg)
+		for range 3 {
+			require.Error(t, get(t.Context(), c, "taxpayer"))
+		}
+		require.Error(t, get(t.Context(), c, "rate-today"))
+
+		e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
+
+		assert.NotContains(t, e.Message, "token")
+	})
+}

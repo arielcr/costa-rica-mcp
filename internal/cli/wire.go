@@ -79,6 +79,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond 
 			Header:    http.Header{"Authorization": {"Bearer " + bccrToken}},
 			Transport: transport,
 			Log:       log,
+			PauseHint: bccr.PauseHint,
 		}))
 		rateSources = append(rateSources, cache.NewRates(central, time.Now, log))
 		indicators := cache.NewIndicators(central.Indicator, log)

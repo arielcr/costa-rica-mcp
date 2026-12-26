@@ -60,17 +60,29 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 	return err
 }
 
+// renewHint is what the user can do about a token that doesn't work.
+const renewHint = "Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired"
+
+// PauseHint is what a paused request adds to its message, for the upstream
+// client of the BCCR. A pause lasts long enough to read, and without this the
+// one thing that the user can fix would disappear for all of it.
+func PauseHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized, http.StatusInternalServerError:
+		return renewHint
+	}
+	return ""
+}
+
 // statusFailure says what the user can do. The BCCR answers 500 to a token it
 // can't read, so that status has two causes.
 func statusFailure(code int) *domain.Error {
 	switch code {
 	case http.StatusUnauthorized:
-		return unavailable("refused the request: the token is missing, invalid or expired. " +
-			"Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired")
+		return unavailable("refused the request: the token is missing, invalid or expired. " + renewHint)
 	case http.StatusInternalServerError:
 		return unavailable("answered with status 500. It does that when the token is invalid, and also when " +
-			"the service fails. Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired. " +
-			"Otherwise try again later")
+			"the service fails. " + renewHint + ". Otherwise try again later")
 	}
 	return unavailable(fmt.Sprintf("answered with an unexpected status (%d). Try again later", code))
 }

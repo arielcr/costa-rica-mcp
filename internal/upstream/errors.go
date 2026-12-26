@@ -54,8 +54,15 @@ func (c *Client) unavailable(what string, retryAfter time.Duration) *domain.Erro
 	}
 }
 
-func (c *Client) paused(left time.Duration) *domain.Error {
-	return c.unavailable("this server has paused these requests to "+c.source+" after errors from it", left)
+func (c *Client) paused(op string, left time.Duration) *domain.Error {
+	e := c.unavailable("this server has paused these requests to "+c.source+" after errors from it", left)
+	if c.pauseHint == nil {
+		return e
+	}
+	if hint := c.pauseHint(c.startedBy(op)); hint != "" {
+		e.Message += ". " + hint
+	}
+	return e
 }
 
 func (c *Client) busy(wait time.Duration) *domain.Error {

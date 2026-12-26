@@ -38,6 +38,8 @@ const (
 type endpoint struct {
 	failures, refusals int
 	until              time.Time // paused before this time
+	// Of the failure that started the pause, and 0 if nothing answered.
+	status int
 }
 
 // pauseLeft says how long op stays paused, by itself or with the whole host.
@@ -61,10 +63,10 @@ func (c *Client) succeeded(op string) {
 	c.endpoints[op] = e
 }
 
-// failed counts a failure of the source.
-func (c *Client) failed(ctx context.Context, op, cause string) error {
+// failed counts a failure of the source, which answered with status.
+func (c *Client) failed(ctx context.Context, op string, status int, cause string) error {
 	c.warnFailed(ctx, op, cause)
-	c.count(ctx, op, aFailure)
+	c.count(ctx, op, aFailure, status)
 
 	what := c.source + " didn't give a usable answer"
 	if cause == causeTimeout {
@@ -76,7 +78,7 @@ func (c *Client) failed(ctx context.Context, op, cause string) error {
 // refused counts a 403.
 func (c *Client) refused(ctx context.Context, op string) error {
 	c.warnFailed(ctx, op, "status 403")
-	c.count(ctx, op, aRefusal)
+	c.count(ctx, op, aRefusal, http.StatusForbidden)
 	// Not unavailable, which ends in "Try again": the same request would most
 	// likely be refused again.
 	message := c.source + " refused this request, and would probably refuse it again"
@@ -92,14 +94,14 @@ func (c *Client) refused(ctx context.Context, op string) error {
 }
 
 // count adds a failure or a refusal to op, and pauses it when there are enough.
-func (c *Client) count(ctx context.Context, op string, k kind) {
-	if c.add(op, k) {
+func (c *Client) count(ctx context.Context, op string, k kind, status int) {
+	if c.add(op, k, status) {
 		c.log.WarnContext(ctx, "pausing an endpoint", "source", c.source, "op", op, "for", endpointPause)
 	}
 }
 
 // add reports whether this one started a pause.
-func (c *Client) add(op string, k kind) bool {
+func (c *Client) add(op string, k kind, status int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -113,12 +115,12 @@ func (c *Client) add(op string, k kind) bool {
 	case aFailure:
 		e.failures++
 		if e.failures == maxFailures {
-			e.failures, e.until = 0, now.Add(endpointPause)
+			e.failures, e.until, e.status = 0, now.Add(endpointPause), status
 		}
 	case aRefusal:
 		e.refusals++
 		if e.refusals == maxRefusals {
-			e.refusals, e.until = 0, now.Add(endpointPause)
+			e.refusals, e.until, e.status = 0, now.Add(endpointPause), status
 		}
 	}
 	c.endpoints[op] = e
@@ -148,6 +150,19 @@ func (c *Client) pauseHost(d time.Duration) bool {
 	added := until.Sub(c.hostUntil) // Sub saturates when there was no pause
 	c.hostUntil = until
 	return added >= time.Second
+}
+
+// startedBy is the status that started the pause of op, or 0 if what holds it
+// is the pause of the host, which has nothing to do with that status.
+func (c *Client) startedBy(op string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	e := c.endpoints[op]
+	if c.hostUntil.After(e.until) {
+		return 0
+	}
+	return e.status
 }
 
 // pauseAfter is how long a 429 pauses the host. Its Retry-After, in seconds or

@@ -304,3 +304,29 @@ func TestTheBCCRIsAskedOncePerSecond(t *testing.T) {
 		assert.Equal(t, time.Second, time.Since(start))
 	})
 }
+
+// The token is the one thing that the user can fix, so a pause that it may have
+// caused still names it. A 401 starts no pause, and its own message does.
+func TestAPausedBCCRStillNamesTheToken(t *testing.T) {
+	for status, pauses := range map[int]bool{http.StatusUnauthorized: false, http.StatusInternalServerError: true} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cs, _ := stdio(t, token, roundTripper(func(r *http.Request) (*http.Response, error) {
+					if r.URL.Host == bccrHost {
+						return respond(status, "")
+					}
+					return respond(http.StatusOK, `[]`)
+				}))
+				// The clock of the test is in 2000.
+				for range 3 {
+					rateOf(t, cs, "1999-06-01")
+				}
+
+				_, got := rateOf(t, cs, "1999-06-01")
+
+				assert.Contains(t, got, "BCCR_TOKEN")
+				assert.Equal(t, pauses, strings.Contains(got, "has paused these requests"), got)
+			})
+		})
+	}
+}
