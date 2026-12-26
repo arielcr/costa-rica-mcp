@@ -146,6 +146,12 @@ func TestTheTokenIsInNoLogAndNoError(t *testing.T) {
 
 			assert.True(t, res.IsError)
 			assert.Contains(t, got, `"kind":"source_unavailable"`)
+			// Hacienda's part comes first. What follows is the BCCR's own error,
+			// which has to name it and not another institution.
+			_, central, found := strings.Cut(got, "; ")
+			require.True(t, found, got)
+			assert.Contains(t, central, domain.BCCR)
+			assert.NotContains(t, central, domain.Hacienda)
 			assert.NotContains(t, got, token)
 			assert.Contains(t, log.String(), "tool call")
 			assert.NotContains(t, log.String(), token)
