@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
 )
 
 const (
@@ -71,8 +73,14 @@ func (c *Client) failed(ctx context.Context, op, cause string) error {
 func (c *Client) refused(ctx context.Context, op string) error {
 	c.warnFailed(ctx, op, "status 403")
 	c.count(ctx, op, aRefusal)
-	return c.unavailable(c.source+" refused this request, and would probably refuse it again. In a search, simpler words may work",
-		c.pauseLeft(op))
+	// Not unavailable, which ends in "Try again": the same request would most
+	// likely be refused again.
+	return &domain.Error{
+		Kind:       domain.KindSourceUnavailable,
+		Message:    c.source + " refused this request, and would probably refuse it again. In a search, simpler words may work",
+		Source:     c.source,
+		RetryAfter: c.pauseLeft(op),
+	}
 }
 
 // count adds a failure or a refusal to op, and pauses it when there are enough.
