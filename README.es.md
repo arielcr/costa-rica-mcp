@@ -17,9 +17,9 @@
   </p>
 </div>
 
-![Se le pide a Claude Code el código CABYS para desarrollo de páginas web. Llama dos veces a search_cabys y responde 8314100000200, con IVA del 13% y su fuente](docs/demo.gif)
+![Se le pide a Claude Code el código CABYS para desarrollo de páginas web. Llama dos veces a este servidor y responde 8314100000200, con IVA del 13% y su fuente](docs/demo.gif)
 
-<sub>Una sesión real de Claude Code con este servidor como única herramienta, mostrada por [`docs/demo.sh`](docs/demo.sh). Grabada con [VHS](https://github.com/charmbracelet/vhs) a partir de [`docs/demo.tape`](docs/demo.tape).</sub>
+<sub>Una sesión real de Claude Code con este servidor como única herramienta, grabada con [VHS](https://github.com/charmbracelet/vhs) a partir de [`docs/demo.tape`](docs/demo.tape).</sub>
 
 costa-rica-mcp es un servidor [MCP](https://modelcontextprotocol.io) de código abierto, escrito en Go, que le da a un agente de IA datos públicos oficiales de Costa Rica: el tipo de cambio del dólar, los contribuyentes inscritos en Hacienda, el CABYS (el catálogo oficial de bienes y servicios, con la tarifa de IVA de cada uno), la división territorial y los formatos de identificación. Un agente los necesita para preparar una factura, revisar a un proveedor o convertir un precio.
 
@@ -181,13 +181,13 @@ El autor le hizo tres preguntas a un agente que solo tenía búsqueda web, y des
 
 **Solo con búsqueda web:** explicaciones generales y códigos de otros servicios, nunca el código que se pidió.
 
-**Con este servidor**, ante la pregunta "¿Cuál es el código CABYS para desarrollo de páginas web?", el agente buscó dos veces en el catálogo y respondió:
+**Con este servidor**, ante la pregunta "¿Cuál es el código CABYS para desarrollo de páginas web?", el agente llamó dos veces al servidor y respondió:
 
-> El código CABYS es 8314100000200: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", con IVA del 13%.
+> El código CABYS es **8314100000200**: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", con **IVA del 13 %**.
 >
-> Si también cobra el hospedaje del sitio, ese va aparte con el 8315100000000: "Servicios de hospedaje (hosting) de sitios web", también con IVA del 13%.
+> Si también cobra el alojamiento del sitio, ese servicio tiene su propio código: **8315100000000**, "Servicios de hospedaje (hosting) de sitios web", también con IVA del 13 %.
 >
-> Fuente: catálogo CABYS del Ministerio de Hacienda, consultado el 26 de diciembre de 2026 (la fuente no publica fecha de actualización).
+> Fuente: catálogo CABYS del Ministerio de Hacienda (https://api.hacienda.go.cr/docs/), consultado el 26 de diciembre de 2026. La fuente no publica la fecha de actualización del catálogo.
 
 ### El contribuyente detrás de la cédula jurídica de una institución pública
 

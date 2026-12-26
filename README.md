@@ -17,9 +17,9 @@
   </p>
 </div>
 
-![Claude Code is asked, in Spanish, for the CABYS code of web page development. It calls search_cabys twice, and answers 8314100000200, with 13% IVA and its source](docs/demo.gif)
+![Claude Code is asked, in Spanish, for the CABYS code of web page development. It calls this server twice, and answers 8314100000200, with 13% IVA and its source](docs/demo.gif)
 
-<sub>A real session of Claude Code with this server as its only tool, printed by [`docs/demo.sh`](docs/demo.sh). Recorded with [VHS](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape). The question is "What is the CABYS code for web page development?"</sub>
+<sub>A real session of Claude Code with this server as its only tool, recorded with [VHS](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape). The question is "What is the CABYS code for web page development?"</sub>
 
 costa-rica-mcp is an open-source [MCP](https://modelcontextprotocol.io) server, written in Go, that gives an AI agent Costa Rica's official public data: the exchange rate of the US dollar, the taxpayers registered with Hacienda (the finance ministry and tax authority), CABYS (the official catalog of goods and services, with the VAT rate, or IVA, of each one), the territorial division and ID formats. An agent needs them to prepare an invoice, check a supplier or convert a price.
 

@@ -46,7 +46,7 @@ snapshot: bin/goreleaser
 banner:
 	scripts/banner.sh
 
-# Records docs/demo.gif from docs/demo.tape. It needs vhs, jq and claude, signed
-# in. Each run asks the model once and Hacienda two or three times.
+# Records docs/demo.gif from docs/demo.tape. It needs vhs, and claude signed in.
+# Each run asks the model once and Hacienda two or three times.
 demo-gif:
 	vhs docs/demo.tape

@@ -84,7 +84,7 @@ The program adds districts, and renames any place, a canton or a province too. A
 
 `make banner` renders [`docs/assets/banner.html`](docs/assets/banner.html) with Chrome, once in each language: `banner.png` for README.md and `banner.es.png` for README.es.md. It downloads the fonts. `banner.png` is also the repository's social preview, which is uploaded by hand in its settings.
 
-`make demo-gif` records [`docs/demo.tape`](docs/demo.tape) with [VHS](https://github.com/charmbracelet/vhs). It runs a real session of Claude Code, so it needs `claude`, signed in, and `jq`, and it sends two or three requests to Hacienda. The model's words change each time: check the answer before you commit the GIF.
+`make demo-gif` records [`docs/demo.tape`](docs/demo.tape) with [VHS](https://github.com/charmbracelet/vhs). It types into a real session of Claude Code, so it needs `claude`, signed in, and it sends two or three requests to Hacienda. The tape hides your email, organization, plan and path. Before you commit the GIF, look at every frame for anything else about you, and check the answer: the model's words change each time.
 
 The banner quotes that session. If the GIF changes, change `banner.html` too, the alt texts of both READMEs, and the answer that README.es.md quotes.
 
