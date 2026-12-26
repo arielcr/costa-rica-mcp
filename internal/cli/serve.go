@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -65,7 +66,7 @@ func serveHTTP(cmd *cobra.Command, transport http.RoundTripper) error {
 	defer stop()
 
 	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", c.Addr)
-	if ctx.Err() != nil && err != nil {
+	if errors.Is(err, context.Canceled) {
 		return nil // asked to stop while it looked the address up
 	}
 	if err != nil {

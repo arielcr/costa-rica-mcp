@@ -53,6 +53,11 @@ func stopping(t *testing.T, message string) (client net.Conn, stop func(), ended
 	go func() {
 		done <- serveUntil(ctx, stop, server.NewHTTPServer(s, server.HTTPConfig{Log: logger}), l, logger)
 	}()
+	t.Cleanup(func() { // so that a test that fails says why, and not that this was left running
+		stop()
+		_ = client.Close()
+		time.Sleep(time.Minute)
+	})
 	_, err = fmt.Fprintf(client, "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"+
 		"Accept: application/json, text/event-stream\r\nContent-Length: %d\r\n\r\n%s", len(message), message)
 	require.NoError(t, err)
@@ -112,4 +117,20 @@ func TestAStopDuringTheStart(t *testing.T) {
 			assert.NoError(t, cmd.ExecuteContext(ctx), log.String())
 		})
 	}
+}
+
+// A stop doesn't hide what was wrong before it.
+func TestAStopDuringTheStartKeepsAnError(t *testing.T) {
+	noSettings(t)
+	taken, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, taken.Close()) }()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	cmd := newServeCmd(nil)
+	cmd.SetArgs([]string{"--addr", taken.Addr().String()})
+	cmd.SetErr(io.Discard)
+	cmd.SetOut(io.Discard)
+
+	assert.ErrorContains(t, cmd.ExecuteContext(ctx), "serve: listen tcp")
 }
