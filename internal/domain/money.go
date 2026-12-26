@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"strings"
@@ -44,7 +45,8 @@ func ParseAmount(s string) (decimal.Decimal, error) {
 // dot separates thousands for many people in Costa Rica. A guess would be off by
 // a thousand, so both readings are given.
 func ambiguousAmount(s string) *Error {
-	thousands := strings.Replace(s, ".", "", 1)
+	// Without the zeros at the start, so that 0.500 reads as 500.
+	thousands := cmp.Or(strings.TrimLeft(strings.Replace(s, ".", "", 1), "0"), "0")
 	// The same value with two or four decimals, so that it can be sent again.
 	decimals, zero := strings.CutSuffix(s, "0")
 	if !zero {

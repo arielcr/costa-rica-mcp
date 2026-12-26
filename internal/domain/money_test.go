@@ -53,9 +53,10 @@ func TestParseAmountWithThreeDecimals(t *testing.T) {
 	tests := []struct{ name, in, whole, decimal string }{
 		{"a thousands dot", "1.500", "1500", "1.50"},
 		{"three real decimals", "12.345", "12345", "12.3450"},
-		{"no doubt for a person", "0.500", "0500", "0.50"},
+		{"no doubt for a person", "0.500", "500", "0.50"},
+		{"a zero after the dot", "0.050", "50", "0.05"},
 		{"four integer digits", "1234.567", "1234567", "1234.5670"},
-		{"all zeros", "0.000", "0000", "0.00"},
+		{"all zeros", "0.000", "0", "0.00"},
 		{"largest amount", "9999999999999.999", "9999999999999999", "9999999999999.9990"},
 	}
 	for _, tt := range tests {
