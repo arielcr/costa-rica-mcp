@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -34,10 +36,15 @@ func serveStdio(cmd *cobra.Command, _ []string) error {
 	}
 
 	err = s.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopWriteCloser{cmd.OutOrStdout()}})
-	if ctx.Err() != nil {
-		return nil // it was asked to stop
+	var ioError *fs.PathError
+	switch {
+	case err == nil || ctx.Err() != nil: // a clean end, or it was asked to stop
+		return nil
+	case errors.As(err, &ioError):
+		return err
 	}
-	return err
+	// The SDK's text quotes what it couldn't read, and that can be an ID.
+	return errors.New("the client sent an invalid message")
 }
 
 // nopWriteCloser keeps the transport from closing a stream it didn't open.

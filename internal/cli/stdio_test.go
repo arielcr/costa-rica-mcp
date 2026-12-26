@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -47,7 +50,7 @@ func checkProtocol(t *testing.T, stdout string) []int {
 func TestServeUntilStdinCloses(t *testing.T) {
 	var out, errOut bytes.Buffer
 
-	code := run(t.Context(), nil, strings.NewReader(""), &out, &errOut)
+	code := run(t.Context(), []string{}, strings.NewReader(""), &out, &errOut)
 
 	assert.Equal(t, 0, code)
 	assert.Empty(t, out.String())
@@ -60,9 +63,32 @@ func TestServeUntilCancelled(t *testing.T) {
 	defer func() { _ = open.Close() }() // stdin stays open while it runs
 	cancel()
 
-	code := run(ctx, nil, stdin, io.Discard, io.Discard)
+	code := run(ctx, []string{}, stdin, io.Discard, io.Discard)
 
 	assert.Equal(t, 0, code)
+}
+
+// The SDK quotes what it can't read, and that can be an ID.
+func TestStreamErrors(t *testing.T) {
+	broken := &fs.PathError{Op: "read", Path: "/dev/stdin", Err: errors.New("input/output error")}
+	tests := map[string]struct {
+		stdin io.Reader
+		want  string
+	}{
+		"invalid message": {strings.NewReader(`"112340567"` + "\n"), "costa-rica-mcp: the client sent an invalid message\n"},
+		"input failure":   {iotest.ErrReader(broken), "costa-rica-mcp: read /dev/stdin: input/output error\n"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+
+			code := run(t.Context(), []string{}, tt.stdin, &out, &errOut)
+
+			assert.Equal(t, 1, code)
+			assert.Empty(t, out.String())
+			assert.Equal(t, tt.want, errOut.String())
+		})
+	}
 }
 
 func TestStdioProcess(t *testing.T) {
@@ -76,8 +102,7 @@ func TestStdioProcess(t *testing.T) {
 	out, err := exec.CommandContext(ctx, "go", "build", "-o", binary, "../../cmd/costa-rica-mcp").CombinedOutput() //nolint:gosec // the output path is a temporary directory
 	require.NoError(t, err, string(out))
 
-	// start runs the binary, sends the messages and returns once the first
-	// answers to them have been read.
+	// start runs the binary and sends the messages.
 	start := func(t *testing.T, messages ...string) (*exec.Cmd, io.WriteCloser, *bufio.Reader, *strings.Builder) {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, binary)
@@ -124,7 +149,9 @@ func TestStdioProcess(t *testing.T) {
 		})
 	}
 
-	// A client that closes stdin without waiting must not hang the server.
+	// A client that closes stdin without waiting gets no answer at all, and the
+	// exit code is still 0. That is how the SDK behaves. What matters here is
+	// that it neither hangs nor writes half a message.
 	t.Run("stdin closed at once", func(t *testing.T) {
 		cmd, stdin, reader, seen := start(t, initialize, listTools, goodCall)
 		require.NoError(t, stdin.Close())
@@ -133,13 +160,17 @@ func TestStdioProcess(t *testing.T) {
 		checkProtocol(t, seen.String())
 	})
 
-	t.Run("invalid JSON", func(t *testing.T) {
-		cmd, stdin, reader, seen := start(t, initialize, `{"jsonrpc": nonsense`)
-		require.NoError(t, stdin.Close())
+	for name, message := range map[string]string{"invalid JSON": `{"jsonrpc": nonsense`, "not a message": `"112340567"`} {
+		t.Run(name, func(t *testing.T) {
+			cmd, stdin, reader, seen := start(t, initialize, message)
+			require.NoError(t, stdin.Close())
 
-		_ = finish(t, cmd, reader, seen)
-		checkProtocol(t, seen.String())
-	})
+			_ = finish(t, cmd, reader, seen)
+
+			checkProtocol(t, seen.String())
+			assert.NotContains(t, cmd.Stderr.(*bytes.Buffer).String(), "112340567")
+		})
+	}
 
 	for _, signal := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
 		t.Run(signal.String(), func(t *testing.T) {

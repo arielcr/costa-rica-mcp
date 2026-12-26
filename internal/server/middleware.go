@@ -17,7 +17,11 @@ import (
 // callTimeout bounds everything one tool call does, its requests included.
 const callTimeout = 20 * time.Second
 
-const invalidArguments = "invalid_arguments" // the SDK rejected the call
+// Outcomes of a call that are not the kind of an error.
+const (
+	invalidArguments = "invalid_arguments" // the SDK rejected the call
+	canceled         = "canceled"          // the client gave up on it
+)
 
 // observe limits the time of each tool call, contains its panics and logs it.
 // Parameters and results are never logged, because they can hold an ID.
@@ -44,6 +48,10 @@ func observe(log *slog.Logger) mcp.Middleware {
 				}
 
 				outcome := outcomeOf(res, err)
+				// Whatever failed, it failed because nobody was waiting any more.
+				if outcome != "ok" && errors.Is(ctx.Err(), context.Canceled) {
+					outcome = canceled
+				}
 				attrs := []any{"tool", name, "duration", time.Since(start), "outcome", outcome}
 				switch {
 				case err == nil:
@@ -53,6 +61,7 @@ func observe(log *slog.Logger) mcp.Middleware {
 				// The SDK couldn't build the result. Its text can quote the result,
 				// so it goes neither to the client nor to the log.
 				default:
+					log.ErrorContext(ctx, "the SDK couldn't encode a result", "tool", name)
 					res, err = tools.ErrorResult(tools.InternalError()), nil
 				}
 				log.InfoContext(ctx, "tool call", attrs...)

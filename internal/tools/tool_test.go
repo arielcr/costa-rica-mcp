@@ -137,6 +137,35 @@ func TestDeadline(t *testing.T) {
 	})
 }
 
+// A call that the client gave up on says nothing about a source.
+func TestCanceled(t *testing.T) {
+	tests := map[string]func(context.Context) error{
+		"the context's error": func(ctx context.Context) error { return fmt.Errorf("get the page: %w", ctx.Err()) },
+		"an adapter's error": func(context.Context) error {
+			return &domain.Error{Kind: domain.KindSourceUnavailable, Message: "the request failed"}
+		},
+	}
+	for name, failure := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cs, log := connect(t, failing(func(ctx context.Context) error {
+					<-ctx.Done()
+					return failure(ctx)
+				}))
+				ctx, cancel := context.WithCancel(t.Context())
+				time.AfterFunc(time.Second, cancel)
+
+				_, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "fail"})
+				require.ErrorIs(t, err, context.Canceled)
+				synctest.Wait()
+
+				assert.Contains(t, log.String(), "outcome=canceled")
+				assert.NotContains(t, log.String(), "level=ERROR")
+			})
+		})
+	}
+}
+
 type badOutput struct {
 	Name badName `json:"name"`
 }
@@ -157,6 +186,7 @@ func TestResultThatFitsNoSchema(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, text(t, res), `"kind":"internal"`)
 	assert.NotContains(t, text(t, res), "123456789")
+	assert.Contains(t, log.String(), `level=ERROR msg="the SDK couldn't encode a result" tool=bad`)
 	assert.Contains(t, log.String(), "outcome=internal")
 	assert.NotContains(t, log.String(), "123456789")
 }

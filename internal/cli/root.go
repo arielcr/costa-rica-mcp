@@ -26,8 +26,7 @@ func Execute() int {
 // run runs one command line and returns its exit code.
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root := newRootCmd()
-	// Cobra reads the process's arguments instead of a nil slice.
-	root.SetArgs(append([]string{}, args...))
+	root.SetArgs(args)
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)

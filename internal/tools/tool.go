@@ -50,7 +50,9 @@ func asDomainError(ctx context.Context, err error) *domain.Error {
 	switch {
 	case errors.As(err, &e):
 		return e
-	// The time of the call ran out, which only waiting for a source can do.
+	// The time of the call ran out, which only waiting for a source can do. A
+	// canceled call ends here too: its result reaches nobody, and the server
+	// logs it as canceled.
 	case ctx.Err() != nil && errors.Is(err, ctx.Err()):
 		return &domain.Error{Kind: domain.KindSourceUnavailable, Message: "the source didn't answer in time. Try again later"}
 	}
