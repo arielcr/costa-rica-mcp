@@ -59,6 +59,16 @@ func (t IDType) Code() string { return t.format().code }
 // Name returns the Spanish name of the type, or "" for an unknown type.
 func (t IDType) Name() string { return t.format().name }
 
+// IDTypeOf returns the type that has Hacienda's code, or "" for an unknown code.
+func IDTypeOf(code string) IDType {
+	for _, f := range idFormats {
+		if f.code == code {
+			return f.typ
+		}
+	}
+	return ""
+}
+
 // format returns the format of t, which is empty for an unknown type.
 func (t IDType) format() idFormat {
 	for _, f := range idFormats {

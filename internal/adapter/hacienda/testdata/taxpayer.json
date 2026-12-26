@@ -1,0 +1,22 @@
+{
+  "nombre": "BANCO CENTRAL DE COSTA RICA",
+  "tipoIdentificacion": "02",
+  "regimen": {
+    "codigo": 1,
+    "descripcion": "Régimen general"
+  },
+  "situacion": {
+    "moroso": "NO",
+    "omiso": "NO",
+    "estado": "Inscrito",
+    "administracionTributaria": "Dirección de Grandes Contribuyentes Nacionales"
+  },
+  "actividades": [
+    {
+      "estado": "A",
+      "tipo": "P",
+      "codigo": "6411.0",
+      "descripcion": "Banca central"
+    }
+  ]
+}

@@ -14,6 +14,12 @@ linters:
     - unparam
 
   settings:
+    misspell:
+      # Spanish words in the names that Hacienda's API uses.
+      ignore-rules:
+        - descripcion
+        - identificacion
+
     # Who may import what inside the module. In lax mode the longer match wins,
     # so an allow entry ending in $ is an exception to a denied prefix.
     depguard:

@@ -198,3 +198,12 @@ func TestIDTypeName(t *testing.T) {
 	assert.Equal(t, "Cédula jurídica", IDJuridica.Name())
 	assert.Empty(t, IDType("passport").Name())
 }
+
+func TestIDTypeOf(t *testing.T) {
+	for _, typ := range []IDType{IDFisica, IDJuridica, IDDIMEX, IDNITE} {
+		assert.Equal(t, typ, IDTypeOf(typ.Code()))
+	}
+	for _, code := range []string{"", "00", "05", "1", "fisica"} {
+		assert.Empty(t, IDTypeOf(code), code)
+	}
+}

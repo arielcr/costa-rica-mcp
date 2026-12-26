@@ -1,0 +1,431 @@
+{
+  "total": 36,
+  "cantidad": 25,
+  "cabys": [
+    {
+      "codigo": "8314100000200",
+      "descripcion": "Servicios de diseño y desarrollo de tecnologías de información para páginas web",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de diseño y desarrollo de tecnología de la información (TI)",
+        "Servicios de diseño y desarrollo de aplicaciones informáticas",
+        "Servicios de diseño y desarrollo de aplicaciones informáticas",
+        "Servicios de diseño y desarrollo de aplicaciones informáticas",
+        "Servicios de diseño y desarrollo de tecnologías de información para páginas web"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8314100000200",
+      "estado": ""
+    },
+    {
+      "codigo": "8315100000000",
+      "descripcion": "Servicios de hospedaje (hosting) de sitios web",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de suministro de infraestructura informática para servicios de hospedaje (hosting)",
+        "Servicios de hospedaje (hosting) de sitios web",
+        "Servicios de hospedaje (hosting) de sitios web",
+        "Servicios de hospedaje (hosting) de sitios web",
+        "Servicios de hospedaje (hosting) de sitios web"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8315100000000",
+      "estado": ""
+    },
+    {
+      "codigo": "9310205030501",
+      "descripcion": "Evaluación del crecimiento y desarrollo",
+      "categorias": [
+        "Servicios para la comunidad, sociales y personales",
+        "Servicios de salud y atención social",
+        "Servicios de salud social",
+        "Consultas a médicos, intervenciones en la salud y servicios relacionados con intervenciones",
+        "Intervenciones en la salud",
+        "Intervenciones sobre el sistema endocrino",
+        "Funciones metabólicas y endocrinas",
+        "Funciones de mantenimiento del crecimiento"
+      ],
+      "impuesto": 4,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=9310205030501",
+      "estado": ""
+    },
+    {
+      "codigo": "9310205030502",
+      "descripcion": "Educación sobre crecimiento y desarrollo",
+      "categorias": [
+        "Servicios para la comunidad, sociales y personales",
+        "Servicios de salud y atención social",
+        "Servicios de salud social",
+        "Consultas a médicos, intervenciones en la salud y servicios relacionados con intervenciones",
+        "Intervenciones en la salud",
+        "Intervenciones sobre el sistema endocrino",
+        "Funciones metabólicas y endocrinas",
+        "Funciones de mantenimiento del crecimiento"
+      ],
+      "impuesto": 4,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=9310205030502",
+      "estado": ""
+    },
+    {
+      "codigo": "0199099000200",
+      "descripcion": "Esporas para estimulación del desarrollo de las plantas",
+      "categorias": [
+        "Productos de la agricultura, silvicultura y pesca",
+        "Productos de la agricultura, horticultura y jardinería comercial",
+        "Productos de forraje; cultivos de fibra; plantas utilizadas en perfumería, farmacia; pesticidas o para fines similares; semillas de remolacha, forrajeras y para flores; caucho natural; plantas vivas, flores cortadas y capullos de flores; tabaco sin elaborar y otros materiales vegetales, en bruto",
+        "Materias primas vegetales (en bruto), n.c.p.",
+        "Materias primas vegetales (en bruto), n.c.p.",
+        "Materias primas vegetales (en bruto), n.c.p.",
+        "Materias primas vegetales (en bruto), n.c.p.",
+        "Esporas para estimulación del desarrollo de las plantas"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=0199099000200",
+      "estado": ""
+    },
+    {
+      "codigo": "8113300000000",
+      "descripcion": "Servicios de desarrollo experimental en biotecnología",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en biotecnología",
+        "Servicios de desarrollo experimental en biotecnología",
+        "Servicios de desarrollo experimental en biotecnología",
+        "Servicios de desarrollo experimental en biotecnología"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113300000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8123100000000",
+      "descripcion": "Servicios de desarrollo experimental en psicología",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en psicología",
+        "Servicios de desarrollo experimental en psicología",
+        "Servicios de desarrollo experimental en psicología",
+        "Servicios de desarrollo experimental en psicología"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8123100000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8123200000000",
+      "descripcion": "Servicios de desarrollo experimental en economía",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en economía",
+        "Servicios de desarrollo experimental en economía",
+        "Servicios de desarrollo experimental en economía",
+        "Servicios de desarrollo experimental en economía"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8123200000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8123300000000",
+      "descripcion": "Servicios de desarrollo experimental en derecho",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en derecho",
+        "Servicios de desarrollo experimental en derecho",
+        "Servicios de desarrollo experimental en derecho",
+        "Servicios de desarrollo experimental en derecho"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8123300000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8130300000000",
+      "descripcion": "Servicios interdisciplinarios de desarrollo experimental",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios interdisciplinarios de investigación y desarrollo experimental",
+        "Servicios interdisciplinarios de investigación y desarrollo experimental",
+        "Servicios interdisciplinarios de desarrollo experimental",
+        "Servicios interdisciplinarios de desarrollo experimental",
+        "Servicios interdisciplinarios de desarrollo experimental",
+        "Servicios interdisciplinarios de desarrollo experimental"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8130300000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8314200000100",
+      "descripcion": "Servicios de diseño y de desarrollo de Intranet",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de diseño y desarrollo de tecnología de la información (TI)",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y de desarrollo de Intranet"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8314200000100",
+      "estado": ""
+    },
+    {
+      "codigo": "8314200000200",
+      "descripcion": "Servicios de diseño y de desarrollo de Extranet",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de diseño y desarrollo de tecnología de la información (TI)",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y de desarrollo de Extranet"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8314200000200",
+      "estado": ""
+    },
+    {
+      "codigo": "8393100000700",
+      "descripcion": "Consultoría de desarrollo de políticas ambientales",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios profesionales, técnicos y empresariales, n.c.p.",
+        "Servicios de consultoría científica y técnica, n.c.p.",
+        "Servicios de consultoría ambiental",
+        "Servicios de consultoría ambiental",
+        "Servicios de consultoría ambiental",
+        "Consultoría de desarrollo de políticas ambientales"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8393100000700",
+      "estado": ""
+    },
+    {
+      "codigo": "9111400000000",
+      "descripcion": "Servicios gubernamentales para la investigación y el desarrollo",
+      "categorias": [
+        "Servicios para la comunidad, sociales y personales",
+        "Servicios de administración pública y demás servicios prestados a la comunidad en general; servicios de seguridad social obligatoria",
+        "Servicios administrativos del gobierno",
+        "Servicios públicos generales del gobierno",
+        "Servicios gubernamentales para la investigación y el desarrollo",
+        "Servicios gubernamentales para la investigación y el desarrollo",
+        "Servicios gubernamentales para la investigación y el desarrollo",
+        "Servicios gubernamentales para la investigación y el desarrollo"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=9111400000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113100000000",
+      "descripcion": "Servicios de desarrollo experimental en ciencias físicas",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias físicas",
+        "Servicios de desarrollo experimental en ciencias físicas",
+        "Servicios de desarrollo experimental en ciencias físicas",
+        "Servicios de desarrollo experimental en ciencias físicas"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113100000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113200000000",
+      "descripcion": "Servicios de desarrollo experimental en química y biología",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en química y biología",
+        "Servicios de desarrollo experimental en química y biología",
+        "Servicios de desarrollo experimental en química y biología",
+        "Servicios de desarrollo experimental en química y biología"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113200000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113400000000",
+      "descripcion": "Servicios de desarrollo experimental en ingeniería y tecnología",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ingeniería y tecnología",
+        "Servicios de desarrollo experimental en ingeniería y tecnología",
+        "Servicios de desarrollo experimental en ingeniería y tecnología",
+        "Servicios de desarrollo experimental en ingeniería y tecnología"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113400000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113600000000",
+      "descripcion": "Servicios de desarrollo experimental en ciencias agrícolas",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias agrícolas",
+        "Servicios de desarrollo experimental en ciencias agrícolas",
+        "Servicios de desarrollo experimental en ciencias agrícolas",
+        "Servicios de desarrollo experimental en ciencias agrícolas"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113600000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113900000000",
+      "descripcion": "Servicios de desarrollo experimental en otras ciencias naturales",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en otras ciencias naturales",
+        "Servicios de desarrollo experimental en otras ciencias naturales",
+        "Servicios de desarrollo experimental en otras ciencias naturales",
+        "Servicios de desarrollo experimental en otras ciencias naturales"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113900000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8123400000000",
+      "descripcion": "Servicios de desarrollo experimental en lenguas y literatura",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en lenguas y literatura",
+        "Servicios de desarrollo experimental en lenguas y literatura",
+        "Servicios de desarrollo experimental en lenguas y literatura",
+        "Servicios de desarrollo experimental en lenguas y literatura"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8123400000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8314200000400",
+      "descripcion": "Servicios de diseño y de desarrollo de seguridad de red",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de diseño y desarrollo de tecnología de la información (TI)",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y desarrollo de redes y sistemas informáticos",
+        "Servicios de diseño y de desarrollo de seguridad de red"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8314200000400",
+      "estado": ""
+    },
+    {
+      "codigo": "8314300000000",
+      "descripcion": "Servicios de diseño y desarrollo de software originales",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios profesionales, científicos y técnicos (excepto servicios de investigación, desarrollo, legales y contables)",
+        "Servicios de consultoría en administración y servicios de gestión; servicios de tecnología de la información",
+        "Servicios de diseño y desarrollo de tecnología de la información (TI)",
+        "Servicios de diseño y desarrollo de software originales",
+        "Servicios de diseño y desarrollo de software originales",
+        "Servicios de diseño y desarrollo de software originales",
+        "Servicios de diseño y desarrollo de software originales"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8314300000000",
+      "estado": ""
+    },
+    {
+      "codigo": "4781400000000",
+      "descripcion": "Paquete de software de herramientas de desarrollo y lenguajes de programación",
+      "categorias": [
+        "Productos metálicos, maquinaria y equipo",
+        "Equipo y aparatos de radio, televisión y comunicaciones",
+        "Paquete de software",
+        "Paquete de sistemas de software",
+        "Paquete de software de herramientas de desarrollo y lenguajes de programación",
+        "Paquete de software de herramientas de desarrollo y lenguajes de programación",
+        "Paquete de software de herramientas de desarrollo y lenguajes de programación",
+        "Paquete de software de herramientas de desarrollo y lenguajes de programación"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=4781400000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8113500000000",
+      "descripcion": "Servicios de desarrollo experimental en ciencias médicas y farmacia",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias naturales e ingeniería",
+        "Servicios de desarrollo experimental en ciencias médicas y farmacia",
+        "Servicios de desarrollo experimental en ciencias médicas y farmacia",
+        "Servicios de desarrollo experimental en ciencias médicas y farmacia",
+        "Servicios de desarrollo experimental en ciencias médicas y farmacia"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8113500000000",
+      "estado": ""
+    },
+    {
+      "codigo": "8123900000000",
+      "descripcion": "Servicios de desarrollo experimental en otras ciencias sociales y humanidades",
+      "categorias": [
+        "Servicios prestados a las empresas y servicios de producción",
+        "Servicios de investigación y desarrollo",
+        "Servicios de investigación y desarrollo experimental, en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en otras ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en otras ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en otras ciencias sociales y humanidades",
+        "Servicios de desarrollo experimental en otras ciencias sociales y humanidades"
+      ],
+      "impuesto": 13,
+      "uri": "https://api.hacienda.go.cr/fe/cabys?codigo=8123900000000",
+      "estado": ""
+    }
+  ]
+}
