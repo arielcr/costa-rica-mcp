@@ -141,7 +141,7 @@ func (d *Dataset) parent(within string) (Place, string, error) {
 // match returns the entries that text names: by code if it is all digits, else
 // by name or alias. Partial names count only when no name is exact.
 func match(entries []entry, text string) []entry {
-	key := normalize(text)
+	key := domain.Fold(text)
 	if isCode(key) {
 		return filter(entries, func(e entry) bool { return e.place.Code == key })
 	}
@@ -168,17 +168,6 @@ func filter(entries []entry, keep func(entry) bool) []entry {
 		}
 	}
 	return kept
-}
-
-// normalize makes names comparable: no accents, one case, single spaces.
-func normalize(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
-			return -1
-		}
-		return unicode.ToLower(r)
-	}, norm.NFD.String(s))
-	return strings.Join(strings.Fields(s), " ")
 }
 
 // check rejects a text that was given but can't name anything.
@@ -211,7 +200,7 @@ func notFound(q Query, parent *Place) error {
 		hint = "Give the name alone and use level for the kind of place"
 	default:
 		hint = "Matching ignores case and accents: check the spelling or try part of the name"
-		if isCode(normalize(q.Text)) {
+		if isCode(domain.Fold(q.Text)) {
 			hint = "A code has 1 digit for a province, 3 for a canton and 5 for a district"
 		}
 		if q.Level != "" || parent != nil {
@@ -235,7 +224,7 @@ func withinHint(within string) string {
 // namesItsKind reports whether text is written like "cantón de Barva" or
 // "distrito Carmen".
 func namesItsKind(text string) bool {
-	first, _, _ := strings.Cut(normalize(text), " ")
+	first, _, _ := strings.Cut(domain.Fold(text), " ")
 	return first == "provincia" || first == "canton" || first == "distrito"
 }
 

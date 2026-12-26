@@ -157,7 +157,7 @@ func load(data []byte) (*Dataset, error) {
 func matchKeys(p Place) []string {
 	var keys []string
 	for _, name := range append([]string{p.Name}, p.Aliases...) {
-		key := normalize(name)
+		key := domain.Fold(name)
 		keys = append(keys, key)
 		// "Guadalupe o Arenilla" is two names, and either one is enough.
 		if first, second, ok := strings.Cut(key, " o "); ok {
