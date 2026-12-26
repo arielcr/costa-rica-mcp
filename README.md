@@ -77,7 +77,7 @@ Then ask something, such as "¿A cuánto está el dólar hoy en Costa Rica?" (wh
 
 ### BCCR token (optional)
 
-Without a token, exchange rates come from the Ministerio de Hacienda, and [past dates don't work for now](#past-dates). With `BCCR_TOKEN` set, the server also asks the BCCR when Hacienda can't answer or doesn't show today's rate yet. To get a free token, sign in to the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), open My profile and choose Generate token.
+Without a token, exchange rates come from the Ministerio de Hacienda, and [past dates don't work for now](#past-dates). With `BCCR_TOKEN` set, the server also asks the BCCR when Hacienda can't answer or doesn't show today's rate yet, and it has one more tool, [`get_indicator`](#economic-indicators). To get a free token, sign in to the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), open My profile and choose Generate token.
 
 In Claude Code (if you already added the server, run `claude mcp remove costa-rica` first):
 
@@ -110,13 +110,14 @@ Ask in English or in Spanish. The client picks the tool.
 |---|---|---|
 | `get_exchange_rate` | Buy and sell reference rate of the US dollar: today, one date or up to 92 days | "What is the dollar rate today?" |
 | `convert_currency` | Converts up to 100 amounts between USD and CRC, each with its own date | "What do these five dollar invoices add up to in colones?" |
+| `get_indicator` | Basic passive rate, monetary policy rate, effective dollar rate or year-on-year inflation. Needs a [BCCR token](#bccr-token-optional) | "What is the tasa básica pasiva today?" |
 | `lookup_taxpayer` | Name, regime, tax status and economic activities of an ID in Hacienda's registry | "What are the economic activities of cédula jurídica 4-000-042149?" |
 | `search_cabys` | Searches the CABYS catalog of goods and services by description | "Which CABYS code is web development?" |
 | `get_cabys` | Description, IVA rate and category path of a 13-digit CABYS code | "What IVA does code 8314100000200 have?" |
 | `find_territory` | Provinces, cantons and districts, with their codes | "Which districts does the canton of Barva have?" |
 | `validate_id` | Whether an ID has a valid format, and which types it fits | "Is 4-000-042149 a valid cédula?" |
 
-`validate_id` and `find_territory` work offline. The other tools ask Hacienda, and the exchange rate tools can also ask the BCCR.
+`validate_id` and `find_territory` work offline. `get_indicator` asks the BCCR. The other tools ask Hacienda, and the exchange rate tools can also ask the BCCR.
 
 ### Examples
 
@@ -171,17 +172,34 @@ Hacienda's endpoint for historical rates has answered 503 every time it was trie
 
 With a token, the server asks the BCCR for those dates. That source is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
 
+## Economic indicators
+
+With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of the BCCR:
+
+| `indicator` | What it is | Frequency |
+|---|---|---|
+| `tasa_basica_pasiva` | Tasa básica pasiva (TBP), in percent | daily |
+| `tasa_politica_monetaria` | Tasa de política monetaria (TPM), in percent | daily |
+| `tasa_efectiva_dolares` | Tasa efectiva en dólares (TED), in percent | daily |
+| `inflacion_interanual` | Change of the consumer price index (IPC) over twelve months, in percent | monthly |
+
+- **A date means the latest value dated that day or before.** A month's value of inflation is dated on its last day. When the value isn't of the day asked, or of its month, the result says so.
+- **An old value is never given as the latest.** It looks 7 days back for a daily series and 75 for inflation, and then answers `not_found`. The BCCR replaces a series with another one from time to time, and the former one keeps answering.
+- A range has up to 366 days. Values are shown as published, and can be negative. A future date is an error.
+- The server with a token is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
+
 ## Sources and dates
 
 | Data | Source |
 |---|---|
 | Exchange rates | BCCR reference rate, as published by the [Ministerio de Hacienda API](https://api.hacienda.go.cr/docs/), or by the BCCR with your token |
+| Economic indicators | The [BCCR indicators service](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), with your token |
 | Taxpayers and CABYS | [Ministerio de Hacienda API](https://api.hacienda.go.cr/docs/) |
 | ID formats | Hacienda's [Anexos y Estructuras v4.4](https://www.hacienda.go.cr/docs/ANEXOS_Y_ESTRUCTURAS_V4.4.pdf), updated 2026-04-22 |
 | Territorial division | [Decreto Ejecutivo 44882-MGP](https://www.imprentanacional.go.cr/pub/2025/01/28/ALCA12_28_01_2025.pdf) (2025-01-28) and the [laws published on 2025-05-30](https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf), checked on 2026-12-25: 7 provinces, 84 cantons and 494 districts |
 
 - Every result names its source and says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so. A conversion that uses no rate, because everything is already in the target currency, has no source to name.
-- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24. A cached answer keeps its original retrieval time.
+- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time.
 - A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
 - Logs go to stderr. They never hold parameters, results, IDs, names, IP addresses or tokens.
 
@@ -195,7 +213,8 @@ With a token, the server asks the BCCR for those dates. That source is new: it i
 - The territorial division is built into the binary. A later law needs a new version.
 - Past exchange rates need a BCCR token for now: see [Past dates](#past-dates).
 - Each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
-- There is no remote connector yet, and no tool for other BCCR indicators.
+- There is no remote connector yet.
+- `get_indicator` has four series only. Another of the BCCR's indicators can't be asked for.
 
 ## How it is built
 
@@ -220,6 +239,7 @@ costa-rica-mcp is one MIT binary that adds the territorial division and ID valid
 
 costa-rica-mcp es un servidor MCP de código abierto que le da a un asistente de IA datos públicos oficiales de Costa Rica.
 Responde el tipo de cambio de referencia del dólar y convierte montos entre dólares y colones.
+Con un token gratuito del BCCR, también da la tasa básica pasiva, la tasa de política monetaria, la tasa efectiva en dólares y la inflación interanual.
 Consulta contribuyentes por cédula, códigos CABYS y su IVA, provincias, cantones y distritos, y revisa el formato de una cédula.
 Se instala en su computadora y funciona con Claude Code o Claude Desktop.
 Para instalarlo se necesitan Go y una terminal.
