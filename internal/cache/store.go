@@ -119,13 +119,20 @@ func (s *Store[V]) remove(el *list.Element) {
 // once, and the load goes on for the others, with the values of the context of
 // the caller that started it and a time limit of its own.
 func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, error) {
+	v, _, err := s.do(ctx, key, load)
+	return v, err
+}
+
+// do is Do, and also reports whether the call got anywhere: it read a value, or
+// it started or joined a load.
+func (s *Store[V]) do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, bool, error) {
 	var zero V
 	if v, ok := s.Get(key); ok {
-		return v, nil
+		return v, true, nil
 	}
 	// Nothing is asked of a source for a caller that is already gone.
 	if err := ctx.Err(); err != nil {
-		return zero, err
+		return zero, false, err
 	}
 	done := s.loads.DoChan(key, func() (any, error) {
 		// A load may have ended since the lookup above.
@@ -141,13 +148,13 @@ func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context
 	})
 	select {
 	case <-ctx.Done():
-		return zero, ctx.Err()
+		return zero, true, ctx.Err()
 	case r := <-done:
 		if r.Err != nil {
-			return zero, r.Err
+			return zero, true, r.Err
 		}
 		v, _ := r.Val.(V) // fails only for a nil interface, which is zero
-		return v, nil
+		return v, true, nil
 	}
 }
 

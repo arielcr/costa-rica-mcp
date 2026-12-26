@@ -115,17 +115,21 @@ func answered[T any](value T, err error, ttl time.Duration) (answer[T], time.Dur
 	return answer[T]{}, 0, err
 }
 
-// logged is s.Do with a line that says whether this call made the request. The
-// line never has the key, which can be an ID.
+// logged is s.Do with a line that says whether this call made the request. A
+// call that ended before it asked or joined anything has no line. The line never
+// has the key, which can be an ID.
 func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, op, key string,
 	load func(context.Context) (V, time.Duration, error),
 ) (V, error) {
 	// Atomic, because a caller that gives up reads it while its load goes on.
 	var asked atomic.Bool
-	v, err := s.Do(ctx, key, func(ctx context.Context) (V, time.Duration, error) {
+	v, reached, err := s.do(ctx, key, func(ctx context.Context) (V, time.Duration, error) {
 		asked.Store(true)
 		return load(ctx)
 	})
+	if !reached {
+		return v, err
+	}
 	cache := "hit"
 	if asked.Load() {
 		cache = "miss"

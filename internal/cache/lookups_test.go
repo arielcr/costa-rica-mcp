@@ -269,3 +269,29 @@ func TestACallerThatLeavesDuringItsRequestIsAMiss(t *testing.T) {
 		assert.Len(t, f.requests(), 1)
 	})
 }
+
+func TestACallerThatIsAlreadyGoneLogsNothing(t *testing.T) {
+	for op, tt := range operations {
+		t.Run(op, func(t *testing.T) {
+			var log bytes.Buffer
+			f := &fakeHacienda{}
+			l := newLookups(f, slog.New(slog.NewJSONHandler(&log, nil)))
+			gone, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			_, _, err := tt.call(gone, l)
+
+			require.ErrorIs(t, err, context.Canceled)
+			assert.Empty(t, log.String())
+			assert.Empty(t, f.requests())
+
+			// What is in memory is still served to it, and that is a hit.
+			_, _, err = tt.call(t.Context(), l)
+			require.NoError(t, err)
+			log.Reset()
+			_, _, err = tt.call(gone, l)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"Hacienda " + op + " hit"}, loggedLines(t, &log))
+		})
+	}
+}
