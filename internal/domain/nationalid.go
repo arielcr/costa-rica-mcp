@@ -23,15 +23,30 @@ var idFormats = []struct {
 	typ            IDType
 	code           string
 	minLen, maxLen int
-	groups         []int // group lengths when written in three groups, nil if any
-	letters        bool  // letters are allowed, not only digits
-	noLeadingZero  bool
-	shape          string // the length rule, in words
+	// breaks are the digit counts after which a separator may fall. Without
+	// them, a mistyped ID could pass as another one. nil is the DIMEX, which
+	// has no usual grouping.
+	breaks        []int
+	letters       bool // letters are allowed, not only digits
+	noLeadingZero bool
+	shape         string // the length rule, in words
 }{
-	{IDFisica, "01", 9, 9, []int{1, 4, 4}, false, true, "Cédula física: 9 digits, not starting with 0."},
-	{IDJuridica, "02", 10, 10, []int{1, 3, 6}, true, false, "Cédula jurídica: 10 letters or digits."},
-	{IDDIMEX, "03", 11, 12, nil, false, true, "DIMEX: 11 or 12 digits, not starting with 0."},
-	{IDNITE, "04", 10, 10, []int{1, 3, 6}, false, false, "NITE: 10 digits."},
+	{
+		typ: IDFisica, code: "01", minLen: 9, maxLen: 9, breaks: []int{1, 5}, noLeadingZero: true,
+		shape: "Cédula física: 9 digits, not starting with 0.",
+	},
+	{
+		typ: IDJuridica, code: "02", minLen: 10, maxLen: 10, breaks: []int{1, 4}, letters: true,
+		shape: "Cédula jurídica: 10 letters or digits.",
+	},
+	{
+		typ: IDDIMEX, code: "03", minLen: 11, maxLen: 12, noLeadingZero: true,
+		shape: "DIMEX: 11 or 12 digits, not starting with 0.",
+	},
+	{
+		typ: IDNITE, code: "04", minLen: 10, maxLen: 10, breaks: []int{1, 4},
+		shape: "NITE: 10 digits.",
+	},
 }
 
 // Code returns Hacienda's code for the type, or "" for an unknown type.
@@ -47,7 +62,7 @@ func (t IDType) Code() string {
 // IDCheck is what the format of an ID says about it. It doesn't say that the ID
 // exists.
 type IDCheck struct {
-	Normalized string   // upper-cased, without separators
+	Normalized string   // upper-cased, without separators, empty if it fits no type
 	Written    string   // the ID as written without separators, only when it differs from Normalized
 	Types      []IDType // every type the format fits, física first
 	Notes      []string
@@ -57,22 +72,28 @@ type IDCheck struct {
 // maxIDInput is far more than any ID with its separators needs.
 const maxIDInput = 40
 
+const lettersNote = "Only new cédulas jurídicas have letters. Check that no letter here is a label or an O typed for a 0."
+
 // CheckID checks an ID, written as people write it, against the known formats.
 func CheckID(raw string) IDCheck {
 	// Long or odd input is never echoed back.
 	if len(raw) > maxIDInput {
-		return IDCheck{Reason: "The input is longer than 40 bytes, too long to be an ID. Send only the ID."}
+		return IDCheck{Reason: "The input is too long to be an ID. Send only the ID."}
 	}
 	groups := strings.FieldsFunc(raw, isIDSeparator)
 	id := strings.Join(groups, "")
 	if strings.ContainsFunc(id, func(r rune) bool { return !isASCIIDigit(r) && !isASCIILetter(r) }) {
 		return IDCheck{Reason: "An ID has only the letters A to Z and digits, which may be separated by spaces or dashes."}
 	}
+	if id == "" {
+		return IDCheck{Reason: "The ID is empty."}
+	}
 	id = strings.ToUpper(id)
+	breaks := separatorBreaks(groups)
 
-	c := IDCheck{Normalized: id, Types: withGroups(idTypes(id), groups)}
+	c := IDCheck{Normalized: id, Types: idTypes(id, breaks)}
 	// A common way to write a cédula física is with a zero in front.
-	if len(id) == 10 && id[0] == '0' && slices.Contains(withGroups(idTypes(id[1:]), dropZero(groups)), IDFisica) {
+	if len(id) == 10 && id[0] == '0' && slices.Contains(idTypes(id[1:], shift(breaks, -1)), IDFisica) {
 		c.Normalized, c.Written = id[1:], id
 		c.Notes = append(c.Notes,
 			"Ten digits that start with 0 are read as a cédula física written with its leading zero, which is dropped.")
@@ -82,11 +103,16 @@ func CheckID(raw string) IDCheck {
 		}
 		c.Types = append([]IDType{IDFisica}, c.Types...)
 	}
+	// An ID that fits no type is not echoed: its digits alone may be another
+	// person's ID.
+	if len(c.Types) == 0 {
+		return IDCheck{Reason: noIDReason(id, groups)}
+	}
 	if slices.Contains(c.Types, IDJuridica) && slices.Contains(c.Types, IDNITE) {
 		c.Notes = append(c.Notes, "The format can't tell a cédula jurídica from a NITE: both can be 10 digits.")
 	}
-	if len(c.Types) == 0 {
-		c.Reason = noIDReason(id, groups)
+	if !isDigits(c.Normalized) {
+		c.Notes = append(c.Notes, lettersNote)
 	}
 	return c
 }
@@ -102,21 +128,22 @@ func LookupNumber(raw string) (string, error) {
 	if !isDigits(c.Normalized) {
 		return "", &Error{
 			Kind:    KindNotSupported,
-			Message: "Not supported by Hacienda's lookup yet",
+			Message: "Not supported by Hacienda's lookup yet. " + lettersNote,
 			Source:  "Ministerio de Hacienda",
 		}
 	}
 	return c.Normalized, nil
 }
 
-// idTypes returns the types whose format id fits. id holds only ASCII digits and
-// upper-case letters.
-func idTypes(id string) []IDType {
+// idTypes returns the types whose format id fits, with separators after the
+// digit counts in breaks. id holds only ASCII digits and upper-case letters.
+func idTypes(id string, breaks []int) []IDType {
 	var types []IDType
 	for _, f := range idFormats {
 		if len(id) < f.minLen || len(id) > f.maxLen ||
 			!f.letters && !isDigits(id) ||
-			f.noLeadingZero && id[0] == '0' {
+			f.noLeadingZero && id[0] == '0' ||
+			!fitsBreaks(f.breaks, breaks) {
 			continue
 		}
 		types = append(types, f.typ)
@@ -124,28 +151,31 @@ func idTypes(id string) []IDType {
 	return types
 }
 
-// withGroups drops the types that are not written in these groups. Without it, a
-// cédula jurídica that lost a digit would pass as a cédula física. Only an ID in
-// three groups says which type was meant.
-func withGroups(types []IDType, groups []string) []IDType {
-	if len(groups) != 3 {
-		return types
+func fitsBreaks(allowed, breaks []int) bool {
+	if allowed == nil {
+		// One digit and a separator is how a cédula is written, not a DIMEX.
+		return len(breaks) == 0 || breaks[0] != 1
 	}
-	lengths := []int{len(groups[0]), len(groups[1]), len(groups[2])}
-	var fit []IDType
-	for _, f := range idFormats {
-		if slices.Contains(types, f.typ) && (f.groups == nil || slices.Equal(f.groups, lengths)) {
-			fit = append(fit, f.typ)
-		}
-	}
-	return fit
+	return !slices.ContainsFunc(breaks, func(b int) bool { return !slices.Contains(allowed, b) })
 }
 
-// dropZero returns the groups without the first character, the leading zero.
-func dropZero(groups []string) []string {
-	g := slices.Clone(groups)
-	g[0] = g[0][1:]
-	return g
+// separatorBreaks returns how many characters come before each separator.
+func separatorBreaks(groups []string) []int {
+	var breaks []int
+	n := 0
+	for _, g := range groups[:len(groups)-1] {
+		n += len(g)
+		breaks = append(breaks, n)
+	}
+	return breaks
+}
+
+func shift(breaks []int, by int) []int {
+	shifted := make([]int, len(breaks))
+	for i, b := range breaks {
+		shifted[i] = b + by
+	}
+	return shifted
 }
 
 // noIDReason helps the reader fix an ID that fits no format. Missing digits are
@@ -153,14 +183,22 @@ func dropZero(groups []string) []string {
 // only how to write it, and the reader is sent back to the document.
 func noIDReason(id string, groups []string) string {
 	if full, ok := fullFisica(groups); ok {
-		return "It fits no ID type, and missing digits are never filled in. Check the document. " +
-			"A cédula física is written 1-4-4 with its zeros, like " + full + " if that is what the document says. " +
-			"A cédula jurídica has 10 characters, written 1-3-6."
+		fisica := "A cédula física is written 1-4-4 with its zeros, which would make this " + full +
+			": don't look that up unless the document shows it."
+		juridica := "A cédula jurídica has 10 characters, written 1-3-6."
+		forms := fisica + " " + juridica
+		if len(groups[0]) == 1 && len(groups[1]) == 3 {
+			forms = juridica + " " + fisica
+		}
+		return "It fits no ID type: digits are missing, and they are never filled in. " +
+			"Ask for the number as the document shows it. " + forms
 	}
-	// The length is right for some type, so the groups are what is wrong.
-	if len(groups) == 3 && len(idTypes(id)) > 0 {
-		return "The groups fit no ID type. A cédula física is written 1-4-4, and a cédula jurídica or a NITE 1-3-6. " +
-			"Check the number against the document, since a digit may be missing, extra or misplaced."
+	// Some type has this length, so the separators are what is wrong.
+	if len(groups) > 1 && len(idTypes(id, nil)) > 0 {
+		return "The separators fit no ID type, so a digit may be missing, extra or misplaced. " +
+			"Don't retry without them, because the digits alone can be another person's ID. " +
+			"Ask for the number as the document shows it. " +
+			"A cédula física is written 1-4-4, and a cédula jurídica or a NITE 1-3-6."
 	}
 	reason := "It fits no ID type."
 	for _, f := range idFormats {
