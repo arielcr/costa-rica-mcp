@@ -66,6 +66,7 @@ func TestCheckID(t *testing.T) {
 			name: "leading zero grouped as a jurídica", raw: "0-102-340567",
 			normalized: "0102340567", types: juridicaOrNITE, notes: []string{bothNote},
 		},
+		{name: "known gap: jurídica with a digit too many", raw: "2100-0042005", normalized: "21000042005", types: []IDType{IDDIMEX}},
 		{name: "40 characters", raw: "1-1234-0567" + strings.Repeat(" ", 29), normalized: "112340567", types: []IDType{IDFisica}},
 
 		{name: "jurídica that lost a digit", raw: "3-101-12345", reason: misplaced},

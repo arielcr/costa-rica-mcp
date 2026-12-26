@@ -164,6 +164,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 - **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-0234-0567` is `102340567`. The response says so. Without separators, `0102340567` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
 - **Missing digits are never filled in.** `3-101-1234` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
 - **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-042005`, a cédula jurídica without its `2-`, would be the cédula física `100042005`, and a lookup could name a stranger. This rule is the server's own, not Hacienda's, and the reason of a rejection says so. **(call)**
+- **Known gap:** `2100-0042005`, a cédula jurídica with a digit too many, passes as a DIMEX, because 11 digits fit one. No official source says how a DIMEX is grouped, so a stricter rule could reject real ones. The README says so.
 - The response shows the normalized value of an ID that fits a type. For one that doesn't, it shows none, and the message says not to retry with the digits alone.
 - An ID that fits no format is a success with `valid: false` and the reason. It isn't an error: the question was answered.
 - Every response says that a valid format doesn't prove that the ID exists.
@@ -441,7 +442,7 @@ In English, with a short "En español" section. Besides the usual content (heade
 
 - **Why:** the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
 - **What the remote connector doesn't have**, stated before the instructions to add it: BCCR indicators, and historical rates while Hacienda's endpoint is down. Next to it, how to get both locally: create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set `BCCR_TOKEN`.
-- **Limitations:** ID checks are format only, IDs with letters can't be looked up yet, CABYS results follow Hacienda's order, the date of the territorial data, and USD and CRC only.
+- **Limitations:** ID checks are format only, a cédula jurídica with a digit too many can pass as a DIMEX, IDs with letters can't be looked up yet, CABYS results follow Hacienda's order, the date of the territorial data, and USD and CRC only.
 - **Independence:** not affiliated with the BCCR, Hacienda or any government body.
 - **Related projects:** the table in section 3.
 
