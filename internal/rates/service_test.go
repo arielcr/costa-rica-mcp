@@ -426,8 +426,11 @@ func TestOn(t *testing.T) {
 		"missing, with nothing around": {
 			date:    "2026-10-03",
 			sources: []*fake{{name: hacienda}},
-			want:    want{kind: domain.KindNotFound, source: hacienda, message: []string{"2026-10-03", "none around it"}},
-			asked:   [][]string{{"history 2026-09-26 2026-10-05"}},
+			want: want{kind: domain.KindNotFound, source: hacienda, message: []string{
+				"2026-10-03",
+				"None within 7 days of it came back, so the answer may be incomplete: if other dates were asked too, ask for this one alone",
+			}},
+			asked: [][]string{{"history 2026-09-26 2026-10-05"}},
 		},
 		"Hacienda down, the BCCR has it": {
 			date:    "2026-10-03",
@@ -826,6 +829,35 @@ func TestLookup(t *testing.T) {
 	assert.Equal(t, domain.KindInvalidInput, domain.KindOf(got[date(t, "2026-10-07")].err))
 	assert.Equal(t, domain.KindInvalidInput, domain.KindOf(got[date(t, "1899-12-31")].err))
 	assert.Equal(t, []string{"history 2025-01-03 2025-01-17", "history 2026-09-24 2026-10-05", "today"}, f.requests())
+}
+
+// A source that cuts a long range short must not have a rate from far away
+// offered as the closest one.
+func TestLookupOffersOnlyRatesNearby(t *testing.T) {
+	const none = "None within 7 days of it came back"
+	tests := map[string]struct {
+		day       string // the only one that the source has
+		says, not string
+	}{
+		"7 days before": {day: "2026-09-13", says: "before it: buy 455, sell 460, dated 2026-09-13", not: none},
+		"8 days before": {day: "2026-09-12", says: none, not: "2026-09-12"},
+		"7 days after":  {day: "2026-09-27", says: "after it: buy 455, sell 460, dated 2026-09-27", not: none},
+		"8 days after":  {day: "2026-09-28", says: none, not: "2026-09-28"},
+		"months before": {day: "2026-04-04", says: none, not: "2026-04-04"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := &fake{name: hacienda, days: []domain.Quote{quote(t, hacienda, tt.day, "460")}}
+			// The other dates make one range that holds every day above.
+			got := lookup(t, service(f), []domain.Date{date(t, "2026-04-01"), date(t, "2026-09-20"), date(t, "2026-09-30")})
+
+			require.Len(t, f.requests(), 1)
+			err := got[date(t, "2026-09-20")].err
+			assert.Equal(t, domain.KindNotFound, domain.KindOf(err))
+			assert.ErrorContains(t, err, tt.says)
+			assert.NotContains(t, err.Error(), tt.not)
+		})
+	}
 }
 
 // A date is answered by the window that has its margins, not by an earlier one

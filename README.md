@@ -161,7 +161,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 - **Sell by default.** Conversions use the sell rate unless you ask for buy. [Article 15 of the Ley del IVA](https://www.asamblea.go.cr/sd/Documents/BIBLIOTECADIGITAL/DOCUMENTOS/LEYES/LEY%206826-LEY%20DEL%20IMPUESTO%20SOBRE%20EL%20VALOR%20AGREGADO.pdf) asks for the sell rate in force at the taxable event (hecho generador), which may not be the day of the invoice. The server uses the date you give it. This is not tax advice.
 - **Weekends and holidays** have their own rate. The server never moves a date to a business day.
 - **Today.** "Today" is the date in Costa Rica. If no source shows today's rate yet, you get the latest one found, at most 7 days old, with a note that says its date. A future date is an error.
-- **A past date without a rate is an error**, never another day's rate. The error names the closest published rates, so that you can choose one. In a range, that date is listed as missing.
+- **A past date without a rate is an error**, never another day's rate. The error names the closest published rates up to 7 days away, if there are any, so that you can choose one. In a range, that date is listed as missing.
 - **Rounding.** Converted amounts are rounded half-up to 2 decimals, and a total adds the rounded amounts. The rate is never rounded. Invoicing software should take the rate and compute its own lines.
 - **Amounts** use a dot for decimals and no thousands separator: `1.500` is one and a half. The model is told to write your "1.500,75" as `1500.75`. Check the amounts in the answer.
 
@@ -182,7 +182,7 @@ With a token, the server asks the BCCR for those dates. That source is new: it i
 
 - Every result names its source and says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so.
 - Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24. A cached answer keeps its original retrieval time.
-- A failure has a kind, such as `not_found` (the source has no such record) or `source_unavailable` (the source failed). The two are never mixed up. A call that doesn't match a tool's schema is rejected with a plain text message instead.
+- A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
 - Logs go to stderr. They never hold parameters, results, IDs, names, IP addresses or tokens.
 
 ## Known limitations

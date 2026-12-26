@@ -47,11 +47,14 @@ func (s *Service) hinted(err error) error {
 }
 
 // notFound says that no source has the rate of d, and which are the closest
-// ones in seen, so that the user can choose one.
+// ones in seen, so that the user can choose one. A rate more than margin days
+// away isn't close: a source that cuts a long range short can leave the date
+// out and still have rates from months before.
 func (s *Service) notFound(d domain.Date, seen []domain.Quote) error {
 	var before, after *domain.Quote
 	for _, q := range seen {
 		switch day := q.Sell.Date; {
+		case day.DaysUntil(d) > margin || d.DaysUntil(day) > margin:
 		case day.Compare(d) < 0 && (before == nil || day.Compare(before.Sell.Date) > 0):
 			before = &q
 		case day.Compare(d) > 0 && (after == nil || day.Compare(after.Sell.Date) < 0):
@@ -73,7 +76,9 @@ func (s *Service) notFound(d domain.Date, seen []domain.Quote) error {
 	case before != nil || after != nil:
 		message += ". To use it, ask for its date"
 	default:
-		message += ". There is none around it either"
+		// Every day seems to have a rate, so this says what helps.
+		message += fmt.Sprintf(". None within %d days of it came back, so the answer may be incomplete: "+
+			"if other dates were asked too, ask for this one alone", margin)
 	}
 	e := &domain.Error{Kind: domain.KindNotFound, Message: message}
 	if len(s.sources) == 1 {
