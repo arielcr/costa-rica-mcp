@@ -167,6 +167,8 @@ func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid
 | `012345678901` | same | none |
 | `1-234-567` | `1234567` | none. The reason shows `1-0234-0567` |
 | `3-101-1234` | `31011234` | none. The reason shows `3-0101-1234` and says that a cédula jurídica has 10 characters |
+| `3-101-12345`, `3-10-123456`, `1-12345-0567` | the digits | none, because the groups fit no type. The reason shows 1-4-4 and 1-3-6 |
+| `1 1234 0567`, `4 - 000 - 004017`, `1558 1234 5678` | the digits | as without separators |
 | `112340567; DROP`, `١٢٣٤٥٦٧٨٩`, empty, 200 digits | | none |
 
 - [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-0234-0567` gives `102340567`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-1234` and `abc` give `invalid_input`.
