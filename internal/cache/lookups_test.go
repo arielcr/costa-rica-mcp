@@ -295,3 +295,11 @@ func TestACallerThatIsAlreadyGoneLogsNothing(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreSizes(t *testing.T) {
+	l := newLookups(&fakeHacienda{}, slog.New(slog.DiscardHandler))
+
+	assert.Equal(t, 5000, l.taxpayers.store.size)
+	assert.Equal(t, 2000, l.cabys.searches.size)
+	assert.Equal(t, 2000, l.cabys.codes.size)
+}
