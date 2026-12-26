@@ -30,6 +30,11 @@ func TestCheckID(t *testing.T) {
 		{
 			name: "física with its leading zero", raw: "01-0234-0567",
 			normalized: "102340567", written: "0102340567",
+			types: []IDType{IDFisica}, notes: []string{zeroNote},
+		},
+		{
+			name: "leading zero without separators", raw: "0102340567",
+			normalized: "102340567", written: "0102340567",
 			types: []IDType{IDFisica, IDJuridica, IDNITE},
 			notes: []string{zeroNote, asWritten, bothNote},
 		},

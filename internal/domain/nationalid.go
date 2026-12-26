@@ -70,18 +70,17 @@ func CheckID(raw string) IDCheck {
 	}
 	id = strings.ToUpper(id)
 
-	c := IDCheck{Normalized: id}
+	c := IDCheck{Normalized: id, Types: withGroups(idTypes(id), groups)}
 	// A common way to write a cédula física is with a zero in front.
 	if len(id) == 10 && id[0] == '0' && slices.Contains(withGroups(idTypes(id[1:]), dropZero(groups)), IDFisica) {
 		c.Normalized, c.Written = id[1:], id
-		// The types that fit the digits as written are listed whatever the
-		// grouping, which was the física's.
-		c.Types = append([]IDType{IDFisica}, idTypes(id)...)
 		c.Notes = append(c.Notes,
-			"Ten digits that start with 0 are read as a cédula física written with its leading zero, which is dropped.",
-			"Cédula jurídica and NITE are listed because the ten digits fit them as written, with the zero.")
-	} else {
-		c.Types = withGroups(idTypes(id), groups)
+			"Ten digits that start with 0 are read as a cédula física written with its leading zero, which is dropped.")
+		if len(c.Types) > 0 {
+			c.Notes = append(c.Notes,
+				"Cédula jurídica and NITE are listed because the ten digits fit them as written, with the zero.")
+		}
+		c.Types = append([]IDType{IDFisica}, c.Types...)
 	}
 	if slices.Contains(c.Types, IDJuridica) && slices.Contains(c.Types, IDNITE) {
 		c.Notes = append(c.Notes, "The format can't tell a cédula jurídica from a NITE: both can be 10 digits.")
