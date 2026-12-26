@@ -193,6 +193,18 @@ func TestDailyIndicatorLeavesOutDaysOutOfTheRange(t *testing.T) {
 	assert.Equal(t, "2026-12-26 3.53", days[len(days)-1])
 }
 
+// Unlike a daily one, a monthly series can have no day in the range: its days
+// are the last of each month.
+func TestAMonthlyIndicatorWithEveryDayOutOfTheRange(t *testing.T) {
+	f := always(t, ok(`{"estado":true,"datos":[{"codigoIndicador":"98407","series":[`+
+		`{"fecha":"2026-02-28","valorDatoPorPeriodo":1.5},{"fecha":"2026-03-31","valorDatoPorPeriodo":2.5}]}]}`))
+
+	got, err := f.Indicator(context.Background(), domain.InflacionInteranual, date(time.March, 14), date(time.March, 18))
+
+	require.NoError(t, err)
+	assert.Empty(t, got.Observations)
+}
+
 // A month's value is dated on its last day, which can be after the range asked.
 // Whatever a day out of the range holds, it is left out, and the others are not
 // lost with it.
