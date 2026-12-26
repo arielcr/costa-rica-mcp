@@ -390,7 +390,7 @@ func TestCachedRatesAskForTodayEvenIfTheDayIsKeptAsMissing(t *testing.T) {
 func TestCachedRatesLogEachCall(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var log bytes.Buffer
-		f := &fakeRates{today: quoteOf("2026-10-06", "2026-10-06"), days: []string{"2026-09-02"}}
+		f := &fakeRates{today: quoteOf("2026-10-06", "2026-10-06"), days: []string{"2026-09-02", "2026-09-03"}}
 		r := NewRates(f, clockAt(12, 0), slog.New(slog.NewJSONHandler(&log, nil)))
 
 		for range 2 {
