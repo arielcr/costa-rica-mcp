@@ -41,7 +41,7 @@ func (s *Service) hinted(err error) error {
 	}
 	// A copy: a source can give the same error to other calls.
 	with := *e
-	with.Message = strings.TrimSuffix(e.Message, ".") + ". A copy of this server run on your own computer can also read the " +
+	with.Message = strings.TrimSuffix(e.Message, ".") + ". When it runs on your own computer, this server can also read the " +
 		domain.BCCR + ", with a free token in BCCR_TOKEN"
 	return &with
 }

@@ -474,7 +474,7 @@ func TestOn(t *testing.T) {
 			date:    "2026-10-03",
 			sources: []*fake{{name: hacienda, historyErr: down(hacienda, time.Minute)}},
 			want: want{kind: domain.KindSourceUnavailable, source: hacienda, retry: time.Minute, message: []string{
-				"Try again later. A copy of this server", hint,
+				"Try again later. When it runs on your own computer, this server can also read the " + bccr, hint,
 			}},
 		},
 		"a bug stops the chain": {
