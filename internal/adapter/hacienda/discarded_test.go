@@ -3,6 +3,7 @@ package hacienda_test
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -76,6 +77,33 @@ func TestADiscardedAnswerLeavesAWarning(t *testing.T) {
 			assert.Equal(t, `level=WARN msg="upstream answer discarded" source="Ministerio de Hacienda" op=`+
 				tt.op+` cause="`+tt.cause+"\"\n", line)
 		})
+	}
+}
+
+// upstream logs these, so a second warning would count one failure twice.
+func TestAStatusThatUpstreamLoggedLeavesNoOtherWarning(t *testing.T) {
+	calls := map[string]func(*fake) error{
+		"rate-today": func(f *fake) error { // through get
+			_, err := f.Today(context.Background())
+			return err
+		},
+		"taxpayer": func(f *fake) error {
+			_, err := f.Taxpayer(context.Background(), bccr)
+			return err
+		},
+	}
+	for op, call := range calls {
+		for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
+			t.Run(op+" "+strconv.Itoa(status), func(t *testing.T) {
+				f := always(t, reply{status: status})
+
+				require.Error(t, call(f))
+
+				log := f.log.String()
+				require.Equal(t, 1, strings.Count(log, "\n"), log)
+				assert.Contains(t, log, `msg="upstream call failed"`)
+			})
+		}
 	}
 }
 

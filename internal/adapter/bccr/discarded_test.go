@@ -61,3 +61,19 @@ func TestADiscardedAnswerLeavesAWarning(t *testing.T) {
 		})
 	}
 }
+
+// upstream logs these, so a second warning would count one failure twice.
+func TestAStatusThatUpstreamLoggedLeavesNoOtherWarning(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusInternalServerError} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			f := always(t, reply{status: status})
+
+			_, err := f.Today(context.Background())
+
+			require.Error(t, err)
+			log := f.log.String()
+			require.Equal(t, 1, strings.Count(log, "\n"), log)
+			assert.Contains(t, log, `msg="upstream call failed"`)
+		})
+	}
+}
