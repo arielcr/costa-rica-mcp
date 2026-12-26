@@ -121,7 +121,7 @@ Ask in English or in Spanish. The client picks the tool.
 
 ### Examples
 
-These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opus-5-6`) with this server as its only tool, and no BCCR token. The wording is the model's, so yours will differ.
+These are real answers, recorded on 2026-12-25 and 2026-12-26 in Claude Code (model `claude-opus-5-6`) with this server as its only tool. The first three had no BCCR token. The wording is the model's, so yours will differ.
 
 **Today's rate.** Asked "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?), it called `get_exchange_rate`:
 
@@ -156,6 +156,21 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 > - **Use the central bank (BCCR) as a source:** if the `costa-rica` server runs on your own computer, set a free BCCR token in `BCCR_TOKEN`.
 > - **Check it yourself:** look up the "tipo de cambio de referencia" (compra/venta) for that date on the BCCR site, https://www.bccr.fi.cr.
 
+**The same question with a BCCR token.** Hacienda's history was still down, so the server asked the BCCR:
+
+> BCCR reference rate for March 16, 2026, in colones per US dollar:
+>
+> - **Buy (compra):** ₡466.60
+> - **Sell (venta):** ₡472.88
+>
+> Source: [Banco Central de Costa Rica](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), rate dated 2026-03-16.
+
+**An economic indicator, with the token.** Asked "¿Cuál fue la inflación interanual de Costa Rica en marzo de 2026?" (what was Costa Rica's year-on-year inflation in March 2026?), it called `get_indicator`:
+
+> **−2,09 %**: los precios bajaron respecto a marzo de 2025.
+>
+> Fuente: [Banco Central de Costa Rica](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), indicador 98407 (variación interanual del IPC), dato al 31 de marzo de 2026, consultado el 26 de diciembre de 2026.
+
 ## Exchange rates
 
 - **Which rate.** The BCCR reference rate, buy (compra) and sell (venta). It is not the rate of a bank's window (ventanilla) or of Monex.
@@ -168,9 +183,9 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 
 ### Past dates
 
-Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-25. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. So far this has only been checked on a holiday.
+Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-26. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. So far this has only been checked on a holiday.
 
-With a token, the server asks the BCCR for those dates. That source is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
+With a token, the server asks the BCCR for those dates. On 2026-12-26 the BCCR had a rate for each of the last 368 days, weekends and holidays included.
 
 ## Economic indicators
 
@@ -186,7 +201,6 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 - **A date means the latest value dated that day or before.** A month's value of inflation is dated on its last day. When the value isn't of the day asked, or of its month, the result says so.
 - **An old value is never given as the latest.** It looks 7 days back for an interest rate and 75 for inflation, and then answers `not_found`. The BCCR replaces a series with another one from time to time, and the former one keeps answering.
 - A range has up to 366 days. Values are shown as published, and can be negative. A future date is an error.
-- The server with a token is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
 
 ## Sources and dates
 
@@ -245,7 +259,6 @@ Se instala en su computadora y funciona con Claude Code o Claude Desktop.
 Para instalarlo se necesitan Go y una terminal.
 Las conversiones usan el tipo de cambio de venta, salvo que usted pida el de compra; no es el de ventanilla, y esto no es asesoría fiscal.
 Para el tipo de cambio de fechas pasadas, por ahora necesita un token gratuito del BCCR.
-Con ese token, revise las primeras respuestas: esa consulta todavía no se ha probado contra el servicio real del BCCR.
 Es un proyecto independiente: no es del BCCR, del Ministerio de Hacienda ni de ninguna institución del Gobierno.
 
 ## License
