@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -743,6 +744,42 @@ func TestTooManyRequestsWithAStalledBody(t *testing.T) {
 	})
 }
 
+func TestLateSuccessDoesNotLiftAPause(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		rest  int // the status of the calls after the slow one
+		calls int // how many it takes to pause
+		left  time.Duration
+	}{
+		{"of the endpoint", 500, 3, time.Minute - time.Second},
+		{"of the host", 429, 1, 10*time.Minute - time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &source{reply: func(n int, _ *http.Request) (*http.Response, error) {
+					if n > 0 {
+						return response(tc.rest, ""), nil
+					}
+					time.Sleep(time.Second)
+					return response(200, okBody), nil
+				}}
+				c := upstream.New(config(s))
+				var slow error
+				var wg sync.WaitGroup
+				wg.Go(func() { slow = get(t.Context(), c, "taxpayer") })
+				synctest.Wait()
+				for range tc.calls {
+					_ = get(t.Context(), c, "taxpayer")
+				}
+				wg.Wait()
+				require.NoError(t, slow)
+
+				requirePaused(t, c, s, "taxpayer", tc.left)
+			})
+		})
+	}
+}
+
 // Two calls in flight get a 429, the second one a second later.
 func TestLaterTooManyRequests(t *testing.T) {
 	for _, tc := range []struct {
@@ -772,6 +809,93 @@ func TestLaterTooManyRequests(t *testing.T) {
 				assert.Equal(t, len(tc.logged), strings.Count(logs.String(), "pausing every endpoint"), logs.String())
 				for _, want := range tc.logged {
 					assert.Contains(t, logs.String(), want)
+				}
+			})
+		})
+	}
+}
+
+func TestTooManyRequestsCountsWithoutItsCaller(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		s := &source{reply: func(int, *http.Request) (*http.Response, error) {
+			cancel()
+			return response(429, ""), nil
+		}}
+		c := upstream.New(config(s))
+
+		_ = get(ctx, c, "taxpayer")
+
+		requirePaused(t, c, s, "cabys-code", 10*time.Minute)
+	})
+}
+
+// A refused call gives its turn back, which only works while it is the last one.
+func TestRefusedCallsDoNotUseTurns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := answers(200)
+		cfg := config(s)
+		cfg.PerSecond, cfg.Burst = 1, 1
+		c := upstream.New(cfg)
+
+		var wg sync.WaitGroup
+		var served atomic.Int32
+		call := func() {
+			if get(t.Context(), c, "taxpayer") == nil {
+				served.Add(1)
+			}
+		}
+		// 1 goes at once and 5 wait. Then every second frees one place in the
+		// queue, however many calls were refused before.
+		const rounds, atOnce = 20, 200
+		for range rounds {
+			for range atOnce {
+				wg.Go(call)
+			}
+			time.Sleep(time.Second)
+		}
+		wg.Wait()
+
+		assert.EqualValues(t, 6+rounds-1, served.Load())
+	})
+}
+
+type closingBody struct {
+	io.Reader
+	closed *atomic.Bool
+}
+
+func (b closingBody) Close() error {
+	b.closed.Store(true)
+	return nil
+}
+
+func TestBodyIsClosed(t *testing.T) {
+	bodies := map[string]func() io.Reader{
+		"read error": func() io.Reader { return &failingReader{io.ErrUnexpectedEOF} },
+	}
+	statuses := map[string]int{"read error": 200}
+	for _, status := range []int{200, 302, 403, 404, 429, 500, 503} {
+		name := strconv.Itoa(status)
+		bodies[name] = func() io.Reader { return strings.NewReader(okBody) }
+		statuses[name] = status
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var closed []*atomic.Bool
+				s := &source{reply: func(int, *http.Request) (*http.Response, error) {
+					res := response(statuses[name], "")
+					closed = append(closed, new(atomic.Bool))
+					res.Body = closingBody{body(), closed[len(closed)-1]}
+					return res, nil
+				}}
+
+				_ = get(t.Context(), upstream.New(config(s)), "taxpayer")
+
+				require.NotEmpty(t, closed)
+				for i, c := range closed {
+					assert.True(t, c.Load(), "body %d", i)
 				}
 			})
 		})
