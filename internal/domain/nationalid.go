@@ -242,6 +242,7 @@ func noIDReason(id string, groups []string) string {
 	// Some type has this length, so the separators are what is wrong.
 	if len(groups) > 1 && len(idTypes(id, nil)) > 0 {
 		return "The separators fit no ID type, so a digit may be missing, extra or misplaced. " +
+			"This check is this server's own, not one of Hacienda's rules. " +
 			"Don't retry without them, because the digits alone can be another person's ID. " +
 			"Ask for the number as the document shows it. " +
 			"A cédula física is written 1-4-4, and a cédula jurídica or a NITE 1-3-6."

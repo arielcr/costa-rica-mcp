@@ -21,7 +21,7 @@ func TestCheckID(t *testing.T) {
 		fisicaFirst   = "1-4-4 with its zeros, which would make this 1-0234-0567: don't look that up unless the document shows it. A cédula jurídica"
 	)
 	juridicaOrNITE := []IDType{IDJuridica, IDNITE}
-	misplaced := []string{"digit may be missing, extra or misplaced", "Don't retry without them", "1-4-4", "1-3-6"}
+	misplaced := []string{"digit may be missing, extra or misplaced", "server's own, not one of Hacienda's", "Don't retry without them", "1-4-4", "1-3-6"}
 	tests := []struct {
 		name       string
 		raw        string
