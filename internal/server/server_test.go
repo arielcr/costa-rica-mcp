@@ -66,6 +66,7 @@ func TestServerIdentity(t *testing.T) {
 	assert.Equal(t, "Costa Rica public data (unofficial)", got.ServerInfo.Title)
 	assert.Equal(t, "v1.2.3", got.ServerInfo.Version)
 	assert.Contains(t, got.Instructions, "nofficial")
+	assert.Contains(t, got.Instructions, "say that you can't look it up")
 }
 
 func TestPanicIsContained(t *testing.T) {
