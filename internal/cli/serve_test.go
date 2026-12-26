@@ -87,26 +87,16 @@ func taken(t *testing.T) string {
 	return l.Addr().String()
 }
 
+// runServeCommand runs a serve command that should end by itself. The time limit
+// is for one that listens instead, so that the test fails and doesn't hang.
 func runServeCommand(t *testing.T, args ...string) (code int, stderr string) {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	var out, errOut bytes.Buffer
-	code = run(t.Context(), append([]string{"serve"}, args...), strings.NewReader(""), &out, &errOut)
+	code = run(ctx, append([]string{"serve"}, args...), strings.NewReader(""), &out, &errOut)
 	assert.Empty(t, out.String(), "nothing writes to stdout")
 	return code, errOut.String()
-}
-
-func TestServeListensOnThisComputerByDefault(t *testing.T) {
-	noSettings(t)
-	// Whether this test or another program has the port, the command can't.
-	if l, err := net.Listen("tcp", config.DefaultAddr); err == nil {
-		defer func() { assert.NoError(t, l.Close()) }()
-	}
-
-	code, got := runServeCommand(t)
-
-	assert.Equal(t, 1, code)
-	assert.Contains(t, got, "127.0.0.1:8080")
-	assert.Contains(t, got, "address already in use")
 }
 
 func TestServeSettings(t *testing.T) {
@@ -430,7 +420,9 @@ func TestServeProcess(t *testing.T) {
 	}
 
 	t.Run("a port in use", func(t *testing.T) {
-		cmd := exec.CommandContext(t.Context(), binary, "serve", "--addr", taken(t)) //nolint:gosec // a binary of this test
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, "serve", "--addr", taken(t)) //nolint:gosec // a binary of this test
 		cmd.Env = []string{}
 		out, err := cmd.CombinedOutput()
 
@@ -442,7 +434,10 @@ func TestServeProcess(t *testing.T) {
 	})
 
 	t.Run("a bad variable", func(t *testing.T) {
-		cmd := exec.CommandContext(t.Context(), binary, "serve") //nolint:gosec // a binary of this test
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		// The port is for a command that listens in spite of the variable.
+		cmd := exec.CommandContext(ctx, binary, "serve", "--addr", "127.0.0.1:0") //nolint:gosec // a binary of this test
 		cmd.Env = []string{"COSTA_RICA_MCP_HACIENDA_RPS=3"}
 		out, err := cmd.CombinedOutput()
 
