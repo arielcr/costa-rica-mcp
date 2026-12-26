@@ -153,6 +153,41 @@ func TestGetIndicatorOfADay(t *testing.T) {
 	}
 }
 
+// The note asks for the last day of the month only if that is another day, and
+// one that can be asked for.
+func TestGetIndicatorNoteOfTheLastDayOfAMonth(t *testing.T) {
+	const found = "This is the latest one up to that day, for 2026-10"
+	tests := map[string]struct{ today, date, want string }{
+		"the day asked is the last one": {
+			"2026-12-25", "2026-11-30",
+			"No value for 2026-11 was found up to 2026-11-30. " + found,
+		},
+		"the last day is today": {
+			"2026-11-30", "2026-11-15",
+			"No value for 2026-11 was found up to 2026-11-15. " + found +
+				". A month's value is dated on its last day: ask for 2026-11-30 to see if there is one",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cs := onDay(t, tt.today, observed(t, "2026-10-31", "0.5"))
+
+			got := structured(t, call(t, cs, "get_indicator",
+				map[string]any{"indicator": "inflacion_interanual", "date": tt.date}))
+
+			assert.Equal(t, tt.want, got["note"])
+		})
+	}
+}
+
+func TestGetIndicatorOfAMonthlyRangeWithoutValues(t *testing.T) {
+	res := call(t, onDay(t, "2026-12-25", observed(t)), "get_indicator",
+		map[string]any{"indicator": "inflacion_interanual", "from": "2026-03-01", "to": "2026-03-15"})
+
+	require.True(t, res.IsError)
+	assert.Contains(t, text(t, res), "for any day from 2026-03-01 to 2026-03-15. A month's value is dated on its last day")
+}
+
 // formerInflation is the recorded series of inflation that the BCCR replaced.
 // Its last value is of October 2026, and it still answers.
 func formerInflation(t *testing.T) *indicatorSource {
