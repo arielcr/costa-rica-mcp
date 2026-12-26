@@ -19,7 +19,7 @@ const callTimeout = 20 * time.Second
 
 // Outcomes of a call that are not the kind of an error.
 const (
-	invalidArguments = "invalid_arguments" // the SDK rejected the call
+	invalidArguments = "invalid_arguments" // they didn't match the schema
 	unknownTool      = "unknown_tool"
 	canceled         = "canceled" // the client gave up on it
 )

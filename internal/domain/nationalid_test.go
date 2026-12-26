@@ -17,10 +17,10 @@ func TestCheckID(t *testing.T) {
 
 		letterNote = "Only new cédulas jurídicas have letters. Check that no letter here is a label or an O typed for a 0."
 
-		jurídicaFirst = "A cédula jurídica has 10 characters, written 1-3-6. A cédula física"
+		juridicaFirst = "A cédula jurídica has 10 characters, written 1-3-6. A cédula física"
 	)
 	juridicaOrNITE := []IDType{IDJuridica, IDNITE}
-	misplaced := []string{"digit may be missing, extra or misplaced", "server's own, not one of Hacienda's", "Don't retry without them", "1-4-4", "1-3-6"}
+	misplaced := []string{"digit may be missing, extra or misplaced", "server's own, not one of Hacienda's", "Don't retry without separators", "1-4-4", "1-3-6"}
 	tests := []struct {
 		name       string
 		raw        string
@@ -83,10 +83,10 @@ func TestCheckID(t *testing.T) {
 		{name: "one digit first is not a DIMEX", raw: "2-1000042005", reason: misplaced},
 
 		{name: "12 digits from 0", raw: "012345678901", reason: []string{"9 digits", "11 or 12 digits"}},
-		{name: "física without zeros", raw: "1-234-567", reason: []string{jurídicaFirst, "make this 1-0234-0567: don't look that up"}},
-		{name: "short jurídica or física", raw: "3-101-1234", reason: []string{jurídicaFirst, "make this 3-0101-1234: don't look that up"}},
+		{name: "física without zeros", raw: "1-234-567", reason: []string{juridicaFirst, "make this 1-0234-0567: don't look that up"}},
+		{name: "short jurídica or física", raw: "3-101-1234", reason: []string{juridicaFirst, "make this 3-0101-1234: don't look that up"}},
 		{name: "short, not grouped as a jurídica", raw: "1-23-567", reason: []string{"make this 1-0023-0567"}},
-		{name: "first group with its zero", raw: "01-234-0567", reason: []string{jurídicaFirst, "make this 1-0234-0567"}},
+		{name: "first group with its zero", raw: "01-234-0567", reason: []string{juridicaFirst, "make this 1-0234-0567"}},
 		{name: "three groups, too long to pad", raw: "3-10-12345", reason: []string{"It fits no ID type. Cédula física:"}},
 		{name: "punctuation", raw: "112340567; DROP", reason: []string{"only the letters A to Z and digits"}},
 		{name: "dots", raw: "1.1234.0567", reason: []string{"spaces or dashes"}},
