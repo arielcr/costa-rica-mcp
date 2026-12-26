@@ -19,8 +19,14 @@ expect() {
 	echo "ok: $1"
 }
 
-# Docker picks a free port, on this computer only.
-container="$(docker run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8080 "$image")"
+for tool in docker curl jq; do
+	command -v "$tool" >/dev/null || fail "$tool is missing"
+done
+
+# Created first and started after the trap, so that a container that can't
+# start is removed too. Docker picks a free port, on this computer only. The
+# image is the one at hand, never one of a registry with the same name.
+container="$(docker create --pull never --read-only --cap-drop ALL --publish 127.0.0.1::8080 "$image")"
 
 cleanup() {
 	status=$?
@@ -31,6 +37,15 @@ cleanup() {
 	docker rm --force "$container" >/dev/null
 }
 trap cleanup EXIT
+
+# Without the certificates it serves, and every request to a source fails. No
+# check here asks one.
+certificates=/etc/ssl/certs/ca-certificates.crt
+size="$(docker cp "$container:$certificates" - | tar -xOf - | wc -c)" || fail "no CA certificates at $certificates"
+((size > 0)) || fail "$certificates is empty"
+echo "ok: the CA certificates"
+
+docker start "$container" >/dev/null
 
 address="$(docker port "$container" 8080/tcp)"
 
