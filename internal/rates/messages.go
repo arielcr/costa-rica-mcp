@@ -95,16 +95,14 @@ func (s *Service) names(n int) []string {
 	return names
 }
 
-// note says that a rate isn't of today, and of which day it is.
+// note says that a rate isn't of today, and of which day it is. It says what
+// was found, not that today's isn't out: a source can be late or fail.
 func note(today domain.Date, q domain.Quote) string {
-	switch {
-	case q.Buy.Date == today && q.Sell.Date == today:
-		return ""
-	case q.Buy.Date == q.Sell.Date:
-		return fmt.Sprintf("The rate for %s isn't out yet. This is the latest one published, dated %s", today, q.Sell.Date)
+	if q.Buy.Date == q.Sell.Date {
+		return fmt.Sprintf("Today's rate (%s) couldn't be found yet. This is the latest one found, dated %s", today, q.Sell.Date)
 	}
-	return fmt.Sprintf("Not both rates for %s are out yet. The latest published buy rate is %s, dated %s, "+
-		"and the latest sell rate is %s, dated %s", today, q.Buy.Value, q.Buy.Date, q.Sell.Value, q.Sell.Date)
+	return fmt.Sprintf("Today's buy and sell rates (%s) couldn't both be found yet. The latest found has "+
+		"a buy rate of %s, dated %s, and a sell rate of %s, dated %s", today, q.Buy.Value, q.Buy.Date, q.Sell.Value, q.Sell.Date)
 }
 
 func invalid(format string, args ...any) error {

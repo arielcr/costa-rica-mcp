@@ -59,7 +59,7 @@ func TestGetExchangeRateNotOutYet(t *testing.T) {
 	entry := got["rates"].([]any)[0].(map[string]any)
 	assert.Equal(t, "2026-12-25", entry["requested_date"])
 	assert.Equal(t, map[string]any{"rate": "452", "date": "2026-12-23"}, entry["sell"])
-	assert.Contains(t, entry["note"], "isn't out yet")
+	assert.Contains(t, entry["note"], "couldn't be found yet")
 }
 
 // A range lists the days that no source has, and each source is written once.

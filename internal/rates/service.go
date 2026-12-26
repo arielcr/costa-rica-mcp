@@ -52,8 +52,8 @@ type result struct {
 
 // On returns the rate of d.
 //
-// Today's rate may not be out yet, and then the latest one stands for it, with
-// a note. A past date gets its own rate or none: every day has an official one,
+// No source may show today's rate yet, and then the latest one found stands for
+// it, with a note. A past date gets its own rate or none: every day has an official one,
 // so another day's would be a wrong number.
 func (s *Service) On(ctx context.Context, d domain.Date) (Applied, error) {
 	today := s.today()
@@ -69,8 +69,9 @@ func (s *Service) On(ctx context.Context, d domain.Date) (Applied, error) {
 }
 
 // Range returns the rates of the days from from to to, both included, in order.
-// A day that no source has is left out. It fails rather than leave out a day
-// that a source which didn't answer might have.
+// A day that no source has is left out. It fails rather than leave out a past
+// day that a source which didn't answer might have. Today is left out when only
+// an earlier day's rate is found for it.
 func (s *Service) Range(ctx context.Context, from, to domain.Date) ([]domain.Quote, error) {
 	today := s.today()
 	for _, d := range []domain.Date{from, to} {
@@ -177,21 +178,37 @@ func contained(dates []domain.Date, answer func() map[domain.Date]result) (got m
 	return answer()
 }
 
-// current returns the rate that applies today: today's, or the latest one if
-// today's isn't out yet. The first source that has either decides.
+// current returns the rate that applies today. A source that is late doesn't
+// prove that the rate isn't out, so the next one is asked, and if none shows
+// today's, the newest one found stands for it.
 func (s *Service) current(ctx context.Context, today domain.Date) (Applied, error) {
+	var late *domain.Quote // the newest one found that isn't of today
 	var failed []error
 	for i, src := range s.sources {
 		q, err := latest(ctx, src, today)
 		if err == nil {
-			return Applied{Requested: today, Quote: q, Note: note(today, q)}, nil
+			if q.Buy.Date == today && q.Sell.Date == today {
+				return Applied{Requested: today, Quote: q}, nil
+			}
+			// On a tie, the first source's stays.
+			if late == nil || q.Sell.Date.Compare(late.Sell.Date) > 0 {
+				late = &q
+			}
+			continue
 		}
-		if err := s.stop(ctx, err, i); err != nil {
-			return Applied{}, err
+		if stop := s.stop(ctx, err, i); stop != nil {
+			// Running out of time is no reason to lose a rate already found.
+			if late != nil && domain.KindOf(stop) == domain.KindSourceUnavailable {
+				break
+			}
+			return Applied{}, stop
 		}
 		failed = append(failed, err)
 	}
-	return Applied{}, s.unavailable(today, failed)
+	if late == nil {
+		return Applied{}, s.unavailable(today, failed)
+	}
+	return Applied{Requested: today, Quote: *late, Note: note(today, *late)}, nil
 }
 
 // latest returns the newest rate of src that can be used today.

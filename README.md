@@ -77,7 +77,7 @@ Then ask something, such as "¿A cuánto está el dólar hoy en Costa Rica?" (wh
 
 ### BCCR token (optional)
 
-Without a token, exchange rates come from the Ministerio de Hacienda, and [past dates don't work for now](#past-dates). With `BCCR_TOKEN` set, the server also asks the BCCR when Hacienda can't answer. To get a free token, sign in to the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), open My profile and choose Generate token.
+Without a token, exchange rates come from the Ministerio de Hacienda, and [past dates don't work for now](#past-dates). With `BCCR_TOKEN` set, the server also asks the BCCR when Hacienda can't answer or doesn't show today's rate yet. To get a free token, sign in to the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), open My profile and choose Generate token.
 
 In Claude Code (if you already added the server, run `claude mcp remove costa-rica` first):
 
@@ -160,7 +160,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 - **Which rate.** The BCCR reference rate, buy (compra) and sell (venta). It is not the rate of a bank's window (ventanilla) or of Monex.
 - **Sell by default.** Conversions use the sell rate unless you ask for buy. [Article 15 of the Ley del IVA](https://www.asamblea.go.cr/sd/Documents/BIBLIOTECADIGITAL/DOCUMENTOS/LEYES/LEY%206826-LEY%20DEL%20IMPUESTO%20SOBRE%20EL%20VALOR%20AGREGADO.pdf) asks for the sell rate in force at the taxable event (hecho generador), which may not be the day of the invoice. The server uses the date you give it. This is not tax advice.
 - **Weekends and holidays** have their own rate. The server never moves a date to a business day.
-- **Today.** "Today" is the date in Costa Rica. If today's rate isn't out yet, you get the latest one published in the 7 days before, with a note that says its date. A future date is an error.
+- **Today.** "Today" is the date in Costa Rica. If no source shows today's rate yet, you get the latest one found, at most 7 days old, with a note that says its date. A future date is an error.
 - **A past date without a rate is an error**, never another day's rate. The error names the closest published rates, so that you can choose one. In a range, that date is listed as missing.
 - **Rounding.** Converted amounts are rounded half-up to 2 decimals, and a total adds the rounded amounts. The rate is never rounded. Invoicing software should take the rate and compute its own lines.
 - **Amounts** use a dot for decimals and no thousands separator: `1.500` is one and a half. The model is told to write your "1.500,75" as `1500.75`. Check the amounts in the answer.

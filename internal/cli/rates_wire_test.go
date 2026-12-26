@@ -14,6 +14,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
 )
 
 const (
@@ -147,6 +149,70 @@ func TestTheTokenIsInNoLogAndNoError(t *testing.T) {
 			assert.NotContains(t, got, token)
 			assert.Contains(t, log.String(), "tool call")
 			assert.NotContains(t, log.String(), token)
+		})
+	}
+}
+
+// On Saturday 2026-10-03 Hacienda still shows Friday's rate, and the BCCR has
+// Saturday's, which differs. The values are the recorded ones of the two days.
+func TestALateRateOfTodayAsksTheNextSource(t *testing.T) {
+	const friday = `{"venta":{"fecha":"2026-10-02","valor":462.29},"compra":{"fecha":"2026-10-02","valor":456.56}}`
+	bccr := func(buy, sell string) string {
+		return `{"estado":true,"datos":[{"indicadores":[` +
+			`{"codigoIndicador":"317","series":[` + buy + `]},` +
+			`{"codigoIndicador":"318","series":[` + sell + `]}]}]}`
+	}
+	const (
+		buyOf2  = `{"fecha":"2026-10-02","valorDatoPorPeriodo":456.56000000}`
+		sellOf2 = `{"fecha":"2026-10-02","valorDatoPorPeriodo":462.29000000}`
+		buyOf3  = `{"fecha":"2026-10-03","valorDatoPorPeriodo":455.71000000}`
+		sellOf3 = `{"fecha":"2026-10-03","valorDatoPorPeriodo":462.08000000}`
+	)
+	tests := map[string]struct {
+		bccr string // its answer
+		want []string
+	}{
+		"the BCCR has today's": {
+			bccr(buyOf2+","+buyOf3, sellOf2+","+sellOf3),
+			[]string{`"converted":"4620800.00"`, `"rate":"462.08"`, `"rate_date":"2026-10-03"`, `"source":"` + domain.BCCR + `"`},
+		},
+		// With both late, both answers are kept too.
+		"the BCCR is late too": {
+			bccr(buyOf2, sellOf2),
+			[]string{`"converted":"4622900.00"`, `"rate_date":"2026-10-02"`, `"source":"` + domain.Hacienda + `"`, "couldn't be found yet"},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				time.Sleep(time.Until(time.Date(2026, time.October, 3, 9, 0, 0, 0, domain.Location())))
+				var mu sync.Mutex
+				var asked []string
+				cs, _ := stdio(t, token, roundTripper(func(r *http.Request) (*http.Response, error) {
+					mu.Lock()
+					defer mu.Unlock()
+					asked = append(asked, r.URL.Host)
+					if r.URL.Host == bccrHost {
+						return respond(http.StatusOK, tt.bccr)
+					}
+					return respond(http.StatusOK, friday)
+				}))
+
+				for range 2 {
+					res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "convert_currency", Arguments: map[string]any{
+						"to": "CRC", "items": []any{map[string]any{"amount": "10000", "currency": "USD"}},
+					}})
+
+					require.NoError(t, err)
+					got := res.Content[0].(*mcp.TextContent).Text
+					require.False(t, res.IsError, got)
+					for _, part := range tt.want {
+						assert.Contains(t, got, part)
+					}
+					time.Sleep(5 * time.Minute)
+				}
+				assert.Equal(t, []string{haciendaHost, bccrHost}, asked)
+			})
 		})
 	}
 }

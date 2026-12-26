@@ -169,11 +169,118 @@ func TestOn(t *testing.T) {
 			want:    want{kind: domain.KindInvalidInput, message: []string{"1900-01-01"}},
 			asked:   [][]string{nil},
 		},
-		"today, not out yet": {
+		"today, not found yet": {
 			date:    "2026-10-06",
-			sources: []*fake{{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")}, {name: bccr}},
-			want:    want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{"2026-10-06", "2026-10-05"}},
-			asked:   [][]string{{"today"}, nil},
+			sources: []*fake{{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")}},
+			want: want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{
+				"Today's rate (2026-10-06) couldn't be found yet. This is the latest one found, dated 2026-10-05",
+			}},
+			asked: [][]string{{"today"}},
+		},
+		"today, the first source is late and the next has it": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.29")},
+				{name: bccr, today: q(bccr, "2026-10-06", "462.08")},
+			},
+			want:  want{sell: "462.08", from: bccr},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, one rate of the first source is old and the next has both": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: mixed(t, "2026-10-05", "2026-10-06")},
+				{name: bccr, today: q(bccr, "2026-10-06", "461")},
+			},
+			want:  want{sell: "461", from: bccr},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, both late, the second is newer": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-02", "462.29")},
+				{name: bccr, today: q(bccr, "2026-10-05", "462.08")},
+			},
+			want:  want{sell: "462.08", from: bccr, rateDate: "2026-10-05", note: []string{"latest one found, dated 2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, both late, the first is newer": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, today: q(bccr, "2026-10-02", "462.29")},
+			},
+			want:  want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{"2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, both late with one date, the first one's": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, today: q(bccr, "2026-10-05", "999")},
+			},
+			want:  want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{"2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		// The sell date decides, whatever the buy date says.
+		"today, the newer sell rate next to an older buy rate": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-02", "461")},
+				{name: bccr, today: mixed(t, "2026-10-01", "2026-10-05")},
+			},
+			// mixed makes Hacienda's quotes, so its name is the second one's too.
+			want: want{sell: "462.29", from: hacienda, rateDate: "2026-10-05", note: []string{
+				"dated 2026-10-01", "dated 2026-10-05",
+			}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, late and then down": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, todayErr: down(bccr, time.Minute)},
+			},
+			want: want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{
+				"couldn't be found yet", "latest one found, dated 2026-10-05",
+			}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, late and then busy": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, todayErr: busy(bccr, time.Second)},
+			},
+			want:  want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{"2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, late and then too old": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, today: q(bccr, "2026-09-28", "462")},
+			},
+			want:  want{sell: "462.08", from: hacienda, rateDate: "2026-10-05", note: []string{"2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"today, down and then late": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, todayErr: down(hacienda, 0)},
+				{name: bccr, today: q(bccr, "2026-10-05", "462.08")},
+			},
+			want:  want{sell: "462.08", from: bccr, rateDate: "2026-10-05", note: []string{"couldn't be found yet", "2026-10-05"}},
+			asked: [][]string{{"today"}, {"today"}},
+		},
+		"a bug stops the chain of today, even with a rate kept": {
+			date: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: q(hacienda, "2026-10-05", "462.08")},
+				{name: bccr, todayErr: errors.New("boom")},
+			},
+			want:  want{kind: domain.KindInternal},
+			asked: [][]string{{"today"}, {"today"}},
 		},
 		"today, 7 days old": {
 			date:    "2026-10-06",
@@ -206,7 +313,8 @@ func TestOn(t *testing.T) {
 			date:    "2026-10-06",
 			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-06", "2026-10-05")}},
 			want: want{sell: "462.29", from: hacienda, rateDate: "2026-10-05", note: []string{
-				"buy rate is 455, dated 2026-10-06", "sell rate is 462.29, dated 2026-10-05",
+				"Today's buy and sell rates (2026-10-06) couldn't both be found yet",
+				"a buy rate of 455, dated 2026-10-06, and a sell rate of 462.29, dated 2026-10-05",
 			}},
 			asked: [][]string{{"today"}},
 		},
@@ -220,7 +328,7 @@ func TestOn(t *testing.T) {
 			date:    "2026-10-06",
 			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-05", "2026-10-06")}},
 			want: want{sell: "462.29", from: hacienda, note: []string{
-				"2026-10-06", "buy rate is 455, dated 2026-10-05", "sell rate is 462.29, dated 2026-10-06",
+				"2026-10-06", "a buy rate of 455, dated 2026-10-05", "a sell rate of 462.29, dated 2026-10-06",
 			}},
 			asked: [][]string{{"today"}},
 		},
@@ -485,6 +593,31 @@ func TestOnACallThatEnds(t *testing.T) {
 			})
 		})
 	}
+	late := quote(t, hacienda, "2026-10-05", "462.08")
+	t.Run("out of time with a late rate kept", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			second := &fake{name: bccr, takes: time.Hour}
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+
+			got, err := service(&fake{name: hacienda, today: late}, second).On(ctx, date(t, "2026-10-06"))
+
+			require.NoError(t, err)
+			assert.Equal(t, late, got.Quote)
+			assert.Contains(t, got.Note, "couldn't be found yet")
+		})
+	})
+	t.Run("canceled with a late rate kept", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			second := &fake{name: bccr, takes: time.Hour}
+			ctx, cancel := context.WithCancel(t.Context())
+			time.AfterFunc(time.Second, cancel)
+
+			_, err := service(&fake{name: hacienda, today: late}, second).On(ctx, date(t, "2026-10-06"))
+
+			assert.Equal(t, context.Canceled, err)
+		})
+	})
 	t.Run("only the first source was tried", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			second := &fake{name: bccr}
@@ -561,6 +694,15 @@ func TestRange(t *testing.T) {
 			from: "2026-10-05", to: "2026-10-06",
 			sources: []*fake{{name: hacienda, today: yesterdays, days: days(hacienda, "2026-10-05")}},
 			want:    []string{"2026-10-05 " + hacienda},
+		},
+		"the next source has today's": {
+			from: "2026-10-05", to: "2026-10-06",
+			sources: []*fake{
+				{name: hacienda, today: yesterdays, days: days(hacienda, "2026-10-05")},
+				{name: bccr, today: quote(t, bccr, "2026-10-06", "461")},
+			},
+			want:  []string{"2026-10-05 " + hacienda, "2026-10-06 " + bccr},
+			asked: [][]string{{"history 2026-10-05 2026-10-05", "today"}, {"today"}},
 		},
 		"only one of today's rates is out": {
 			from: "2026-10-06", to: "2026-10-06",
