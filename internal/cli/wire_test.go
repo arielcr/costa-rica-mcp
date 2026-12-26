@@ -129,7 +129,7 @@ func TestResultsFitTheirSchema(t *testing.T) {
 		"convert_currency": {
 			{"to": "CRC", "items": []any{
 				map[string]any{"amount": "100", "currency": "USD", "date": "2026-03-16", "ref": "a"},
-				map[string]any{"amount": 1500, "currency": "CRC"},
+				map[string]any{"amount": "1500", "currency": "CRC"},
 				map[string]any{"amount": "1,000", "currency": "USD"},
 			}},
 			{"to": "USD", "items": []any{map[string]any{"amount": "1", "currency": "USD"}}},

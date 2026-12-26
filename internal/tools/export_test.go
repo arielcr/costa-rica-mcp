@@ -17,8 +17,3 @@ func Define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)
 func Failed(cause *domain.Error) error {
 	return &failedResult{cause}
 }
-
-// Raw lets the tests see the text that an Amount kept.
-func (a Amount) Raw() string {
-	return a.raw
-}

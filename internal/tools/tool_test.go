@@ -209,3 +209,27 @@ func TestResultThatFitsNoSchema(t *testing.T) {
 	assert.Contains(t, log.String(), "outcome=internal")
 	assert.NotContains(t, log.String(), "123456789")
 }
+
+type moneyInput struct {
+	To       domain.Currency `json:"to"`
+	RateType domain.RateType `json:"rate_type,omitempty"`
+}
+
+// The fixed lists of a call are enums in its schema.
+func TestMoneyEnums(t *testing.T) {
+	cs, _ := connect(t, tools.Define(&mcp.Tool{Name: "money"}, func(context.Context, moneyInput) (failOutput, error) {
+		return failOutput{Done: true}, nil
+	}))
+
+	listed, err := cs.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, listed.Tools, 1)
+	schema, err := json.Marshal(listed.Tools[0].InputSchema)
+	require.NoError(t, err)
+	assert.Contains(t, string(schema), `"enum":["USD","CRC"]`)
+	assert.Contains(t, string(schema), `"enum":["sell","buy"]`)
+
+	structured(t, call(t, cs, "money", map[string]any{"to": "CRC", "rate_type": "buy"}))
+	assert.True(t, call(t, cs, "money", map[string]any{"to": "EUR"}).IsError)
+	assert.True(t, call(t, cs, "money", map[string]any{"to": "USD", "rate_type": "mid"}).IsError)
+}

@@ -61,10 +61,10 @@ func TestConvertCurrency(t *testing.T) {
 			`{"to":"CRC","items":[{"amount":"100","currency":"USD","date":"2026-12-25"}]}`, "sell", "451.81", "45181.00",
 		},
 		"sell": {
-			`{"to":"CRC","rate_type":"sell","items":[{"amount":100,"currency":"USD"}]}`, "sell", "451.81", "45181.00",
+			`{"to":"CRC","rate_type":"sell","items":[{"amount":"100","currency":"USD"}]}`, "sell", "451.81", "45181.00",
 		},
 		"buy": {
-			`{"to":"CRC","rate_type":"buy","items":[{"amount":100,"currency":"USD","date":null,"ref":null}]}`,
+			`{"to":"CRC","rate_type":"buy","items":[{"amount":"100","currency":"USD","date":null,"ref":null}]}`,
 			"buy", "444.6", "44460.00",
 		},
 	}
@@ -120,7 +120,7 @@ func TestConvertCurrencyMixedList(t *testing.T) {
 	res, _ := convert(t, today(t), `{"to":"CRC","items":[
 		{"amount":"100","currency":"USD","date":"2026-12-23","ref":"F-1"},
 		{"amount":"10.50","currency":"USD","date":"2026-12-22","ref":"F-1"},
-		{"amount":1000.0050,"currency":"CRC","date":"2026-12-24","ref":""}]}`)
+		{"amount":"1000.0050","currency":"CRC","date":"2026-12-24","ref":""}]}`)
 
 	require.False(t, res.IsError, text(t, res))
 	got := decoded(t, res)
@@ -192,12 +192,9 @@ func TestConvertCurrencyBadItem(t *testing.T) {
 			map[string]any{"ref": "b"},
 			"invalid_input", "it can mean 1500 or 1.50",
 		},
-		// A number arrives as it was written.
-		"a number with three decimals": {
-			`{"amount":1.500,"currency":"USD"}`, map[string]any{}, "invalid_input", "it can mean 1500 or 1.50",
-		},
-		"a negative number": {`{"amount":-5,"currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
+		"a negative amount": {`{"amount":"-5","currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
 		"a null amount":     {`{"amount":null,"currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
+		"an empty amount":   {`{"amount":"","currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
 		"no amount":         {`{"currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
 		"everything wrong": {
 			`{"amount":"x","currency":"EUR","date":"x","ref":"` + long + `"}`,
@@ -368,6 +365,24 @@ func TestConvertCurrencySchema(t *testing.T) {
 
 			assert.True(t, res.IsError)
 			assert.Contains(t, log, "outcome=invalid_arguments")
+		})
+	}
+}
+
+// The SDK rewrites a whole JSON number before a tool sees it, such as 85.000 to
+// 85, so an amount is a string and a number is never converted.
+func TestConvertCurrencyNumberAmount(t *testing.T) {
+	// What the SDK says: the type, or that the number is too large for it.
+	for amount, says := range map[string]string{
+		`85.000`: "string", `1500`: "string", `1.5`: "string", `1e999999999`: "cannot be represented",
+	} {
+		t.Run(amount, func(t *testing.T) {
+			// Raw, so that the client sends the number as it is written here.
+			res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":`+amount+`,"currency":"CRC"}]}`)
+
+			assert.True(t, res.IsError)
+			assert.Nil(t, res.StructuredContent)
+			assert.Contains(t, text(t, res), says)
 		})
 	}
 }

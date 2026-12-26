@@ -9,16 +9,15 @@
       "additionalProperties": false,
       "properties": {
         "items": {
-          "description": "From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. The dot is always the decimal point, and 1.500,75 is 1500.75. Exactly three decimals are rejected, because 1.500 can mean 1500. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters",
+          "description": "From 1 to 100 amounts. amount: a string, not a number, of up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. The dot is always the decimal point, and 1.500,75 is 1500.75. Exactly three decimals are rejected, because 1.500 can mean 1500. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters",
           "items": {
             "additionalProperties": false,
             "properties": {
               "amount": {
-                "description": "Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500",
+                "description": "Required. A string of digits, not a number. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500",
                 "type": [
-                  "string",
-                  "number",
-                  "null"
+                  "null",
+                  "string"
                 ]
               },
               "currency": {
