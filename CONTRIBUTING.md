@@ -80,7 +80,6 @@ To add a law that creates a district or renames a place:
 
 The program adds districts, and renames any place, a canton or a province too. Adding a canton or a province, or removing a place, needs code.
 
-## Releasing
 ## The README's pictures
 
 `make banner` renders [`docs/assets/banner.html`](docs/assets/banner.html) with Chrome, once in each language: `banner.png` for README.md and `banner.es.png` for README.es.md. It downloads the fonts. `banner.png` is also the repository's social preview, which is uploaded by hand in its settings.
@@ -89,41 +88,50 @@ The program adds districts, and renames any place, a canton or a province too. A
 
 The banner quotes that session. If the GIF changes, change `banner.html` too, the alt texts of both READMEs, and the answer that README.es.md quotes.
 
+## Releasing
 
-Only the owner releases. A `v*.*.*` tag runs [the release workflow](.github/workflows/release.yml). It publishes the images, then the GitHub release with its archives, then the Homebrew cask.
+A release is the owner's call. Pushing a `v*.*.*` tag starts [the release workflow](.github/workflows/release.yml), which publishes the images, then the GitHub release with its archives, then the Homebrew cask.
 
 v0.1.0 is older than this workflow, so it has no archives, cask or image.
 
-A tag is never moved or deleted. The Go module proxy and sum.golang.org remember the first commit a tag pointed to.
+Once pushed, a version tag stays where it is. The Go module proxy keeps the code that it first saw under a version, and sum.golang.org keeps its checksum, so a tag that moves gives `go install` the old code or a checksum error. A mistake is fixed by the next patch version.
 
 ### Before the first release
 
-- The tap repository `arielcr/homebrew-tap` exists.
-- This repository has the secret `HOMEBREW_TAP_GITHUB_TOKEN`: a fine-grained personal access token limited to `arielcr/homebrew-tap`, with Contents set to read and write. Note when it expires. The workflow's check finds an empty, expired or revoked token and nothing more: the tap is public, so any valid token passes. Confirm the repository and the permission yourself.
+- `arielcr/homebrew-tap`, the repository of the tap, is there.
+- The repository secret `HOMEBREW_TAP_GITHUB_TOKEN` is what lets the workflow write the cask to the tap, which the workflow's own token can't do. Make it a fine-grained token that sees `arielcr/homebrew-tap` and nothing else, with read and write access to Contents, and write down the day it expires. Before publishing, the workflow only finds a token that is missing, expired or revoked: the tap is public, so any valid one passes. That it can write is for you to check.
 
 `ghcr.io` needs no secret: the workflow uses its own `GITHUB_TOKEN`.
 
-### After the first release
-
-Open the package `costa-rica-mcp` in your GitHub packages. Check that it is linked to this repository and set its visibility to public. Then `docker pull` it while logged out of ghcr.io.
+Try the first release as a candidate, such as `v0.2.0-rc1`, with its own section in the changelog. It runs the whole workflow and creates the package on ghcr.io, so you can make the package public before the README announces `docker run`, and it leaves `latest` and the cask alone.
 
 ### Steps
 
-Use the new version in place of `0.2.0`.
+The commands below release 0.2.0: change the number to yours.
 
-1. In `CHANGELOG.md`, rename `[Unreleased]` to `[0.2.0] - <date>`, with the date as `YYYY-MM-DD`, and add an empty `[Unreleased]` above it. The section is the release notes: the workflow fails if it is missing or empty. A prerelease such as `v0.2.0-rc1` needs its own section.
-2. For the first release with binaries only: remove each "(next release)" mark from `README.md` and `docs/`, and the sentences that say `serve` is not in v0.1.0 or has to be built from `main`. In the README's Roadmap, remove the bullet "Installation with Homebrew, and binaries to download". This must print nothing:
+1. Give the changelog its section for the release. Turn `## [Unreleased]` into `## [0.2.0] - ` followed by today's date, as `YYYY-MM-DD`, and start a new, empty `## [Unreleased]` over it. GitHub shows that section as the release notes, and a tag without one publishes nothing, a candidate's tag included.
+2. For the first final release with binaries only, and not for its candidate, make the documents say that it exists. When all of it is done, the grep below comes back empty:
+
+   - `README.md`, Installation: take "(next release)" off the headings, and the sentence that says the other ways come with the next release.
+   - `README.md`, "Run the server yourself": remove what says that `serve` is not in v0.1.0 or has to be built from `main`.
+   - `README.md`, Roadmap: remove the bullet about Homebrew, binaries to download and the Docker image.
+   - `README.es.md`: the same three places, "Instalación", "Correr el servidor por su cuenta" and "Próximos pasos".
+   - `docs/deployment.md`: remove the sentence about v0.1.0, and use the published image, `ghcr.io/arielcr/costa-rica-mcp`, where the guide builds one and names its own.
 
    ```sh
-   grep -rn -e 'next release' -e 'not in v0.1.0' -e "isn't in the v0.1.0" -e '@main' -e 'binaries to download' README.md docs/*.md
+   grep -rn -e 'next release' -e 'not in v0.1.0' -e "isn't in the v0.1.0" -e '@main' -e 'binaries to download' -e 'docker build' -e 'próxima versión' -e 'no está en v0.1.0' -e 'binarios para descargar' README.md README.es.md docs/*.md
    ```
 
-3. Run `make lint test release-check snapshot`. The snapshot needs Docker and publishes nothing.
+3. Try it on your computer with `make lint test release-check snapshot`. Docker has to be running, and nothing is published.
 4. Run `scripts/release-notes.sh v0.2.0` and read what it prints: that is what the release page will say.
 5. Merge, wait for CI on `main`, then tag that commit and push the tag.
 6. Check the release page, the cask in the tap and `docker buildx imagetools inspect ghcr.io/arielcr/costa-rica-mcp:v0.2.0`.
 
 A tag with a suffix, such as `v0.2.0-rc1`, makes a prerelease: it moves neither the image's `latest` nor the cask.
+
+### After the first release
+
+The candidate counts as the first release here. Open the package `costa-rica-mcp` in your GitHub packages. Check that it is linked to this repository and set its visibility to public. Then `docker pull` it while logged out of ghcr.io.
 
 ### When a release fails
 
