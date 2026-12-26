@@ -29,7 +29,7 @@ type convertCurrencyInput struct {
 // convertItem has nothing required, and takes a null, so that a wrong item fails
 // alone. The schema can't check it without failing the whole call.
 type convertItem struct {
-	Amount   Amount  `json:"amount,omitempty" jsonschema:"Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so don't copy one from a written amount"`
+	Amount   Amount  `json:"amount,omitempty" jsonschema:"Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount"`
 	Currency *string `json:"currency,omitempty" jsonschema:"Required. The currency of the amount: USD or CRC"`
 	Date     *string `json:"date,omitempty" jsonschema:"The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently"`
 	Ref      *string `json:"ref,omitempty" jsonschema:"Your own label for the item, such as an invoice number, returned as is. At most 64 characters"`
