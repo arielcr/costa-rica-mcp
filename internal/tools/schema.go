@@ -30,6 +30,13 @@ var typeSchemas = map[reflect.Type]*jsonschema.Schema{
 		Type: "string",
 		Enum: []any{domain.Sell, domain.Buy},
 	},
+	reflect.TypeFor[domain.Indicator](): {
+		Type: "string",
+		Enum: []any{
+			domain.TasaBasicaPasiva, domain.TasaPoliticaMonetaria,
+			domain.TasaEfectivaDolares, domain.InflacionInteranual,
+		},
+	},
 	reflect.TypeFor[domain.IDType](): {
 		Type: "string",
 		Enum: []any{domain.IDFisica, domain.IDJuridica, domain.IDDIMEX, domain.IDNITE},

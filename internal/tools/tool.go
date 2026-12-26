@@ -98,6 +98,17 @@ func asDomainError(ctx context.Context, err error) *domain.Error {
 	return InternalError()
 }
 
+// checkDateArguments accepts one day as date, a range as from and to, or none.
+func checkDateArguments(date, from, to *string) error {
+	switch {
+	case date != nil && (from != nil || to != nil):
+		return invalidInput("use date for one day, or from and to for a range, not both")
+	case (from == nil) != (to == nil):
+		return invalidInput("a range needs both from and to. For one day, use date")
+	}
+	return nil
+}
+
 // invalidInput is the failure of an input that a tool itself rejects.
 func invalidInput(message string) *domain.Error {
 	return &domain.Error{Kind: domain.KindInvalidInput, Message: message}

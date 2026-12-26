@@ -54,12 +54,10 @@ func GetExchangeRate(s RateService, now func() time.Time) Tool {
 			"In a range, missing_dates lists the days without a rate, today included if its rate can't be found yet. " +
 			"To convert amounts, such as those of invoices (facturas), use convert_currency.",
 	}, func(ctx context.Context, in getExchangeRateInput) (getExchangeRateResult, error) {
-		switch {
-		case in.Date != nil && (in.From != nil || in.To != nil):
-			return getExchangeRateResult{}, invalidInput("use date for one day, or from and to for a range, not both")
-		case (in.From == nil) != (in.To == nil):
-			return getExchangeRateResult{}, invalidInput("a range needs both from and to. For one day, use date")
-		case in.From != nil:
+		if err := checkDateArguments(in.Date, in.From, in.To); err != nil {
+			return getExchangeRateResult{}, err
+		}
+		if in.From != nil {
 			return ratesOfRange(ctx, s, *in.From, *in.To)
 		}
 		return ratesOfDay(ctx, s, in.Date, domain.DateOf(now()))
