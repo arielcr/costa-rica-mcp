@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -97,6 +98,21 @@ func TestBadValues(t *testing.T) {
 		{"public-host", "mcp.example.com:443", "without"},
 		{"public-host", "mcp.example.com/mcp", "without"},
 		{"public-host", "a b", "without"},
+		{"public-host", "*", "without"},
+		{"public-host", "*.example.com", "without"},
+		{"public-host", "a.example.com,b.example.com", "without"},
+		{"public-host", "a?b", "without"},
+		{"public-host", "my_host", "without"},
+		{"public-host", "mcp..example.com", "without"},
+		{"public-host", ".example.com", "without"},
+		{"public-host", "-mcp.example.com", "without"},
+		{"public-host", "mcp-.example.com", "without"},
+		{"public-host", ".", "without"},
+		{"public-host", "[2001:db8::1]", "without"},
+		{"public-host", "fe80::1%en0", "without"},
+		{"public-host", "café.example", "without"},
+		{"public-host", strings.Repeat("a", 64) + ".example.com", "without"},
+		{"public-host", strings.Repeat("abcdefg.", 32) + "com", "without"},
 		{"trusted-proxies", "-1", "0 or more"},
 		{"trusted-proxies", "one", "0 or more"},
 		{"hacienda-rps", "0", "1 or 2"},
@@ -120,6 +136,22 @@ func TestBadValues(t *testing.T) {
 			require.ErrorContains(t, err, variables[tt.flag]+" ")
 			assert.ErrorContains(t, err, tt.want)
 		})
+	}
+}
+
+func TestAPublicHost(t *testing.T) {
+	for given, want := range map[string]string{
+		"mcp.example.com":  "mcp.example.com",
+		"MCP.Example.com":  "MCP.Example.com",
+		"mcp.example.com.": "mcp.example.com",
+		"my-host":          "my-host",
+		"xn--caf-dma":      "xn--caf-dma",
+		"192.0.2.1":        "192.0.2.1",
+	} {
+		c, err := Remote(from(map[string]string{"public-host": given}), from(nil))
+
+		require.NoError(t, err, given)
+		assert.Equal(t, want, c.PublicHost, given)
 	}
 }
 

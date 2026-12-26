@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -60,10 +61,12 @@ func Remote(flag, env Lookup) (Config, error) {
 			return nil
 		}},
 		{"public-host", func(v string) error {
-			if _, err := netip.ParseAddr(v); err != nil && strings.ContainsAny(v, ":/[]@ \t\r\n") {
-				return errors.New("must be a host name, without scheme, port or path")
+			// A name may be written with the dot of the root, which no client sends.
+			host := strings.TrimSuffix(v, ".")
+			if v != "" && !isHost(host) {
+				return errors.New("must be a host name or an IP address, without scheme, port or path")
 			}
-			c.PublicHost = v
+			c.PublicHost = host
 			return nil
 		}},
 		{"trusted-proxies", func(v string) error {
@@ -111,4 +114,25 @@ func Remote(flag, env Lookup) (Config, error) {
 		}
 	}
 	return c, nil
+}
+
+// A label of a DNS name: letters, digits and hyphens, with none of the last at
+// its ends.
+var label = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+
+// isHost reports whether a request can name host. A value that no request can
+// match would refuse them all, and a refusal isn't logged.
+func isHost(host string) bool {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Zone() == "" // a zone means something on this computer only
+	}
+	if len(host) > 253 {
+		return false
+	}
+	for part := range strings.SplitSeq(host, ".") {
+		if !label.MatchString(part) {
+			return false
+		}
+	}
+	return true
 }
