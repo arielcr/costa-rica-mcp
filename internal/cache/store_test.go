@@ -179,7 +179,7 @@ func TestDoLimitsTheLoad(t *testing.T) {
 		})
 
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
-		assert.Equal(t, 10*time.Second, time.Since(start))
+		assert.Equal(t, 14*time.Second, time.Since(start))
 		assert.Equal(t, "kept", value)
 	})
 }

@@ -17,8 +17,11 @@ import (
 // Forever is the ttl of a value that doesn't change.
 const Forever = time.Duration(math.MaxInt64)
 
-// loadTimeout bounds a load, which no caller can cancel.
-const loadTimeout = 10 * time.Second
+// loadTimeout bounds a load, which no caller can cancel. It depends on the
+// limits of internal/upstream: it has to cover the longest wait for a turn (5
+// seconds), one whole attempt (8) and a margin. With less, a slow source that
+// works would be cut off and paused after a wait.
+const loadTimeout = 14 * time.Second
 
 // Store keeps up to a number of values, each for its own time, and forgets the
 // least recently used one first. A value leaves memory when its time ends,

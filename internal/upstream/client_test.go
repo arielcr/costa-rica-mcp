@@ -427,66 +427,15 @@ func TestCanceledBeforeTheCall(t *testing.T) {
 	assert.Zero(t, s.count())
 }
 
-// A call can wait for its turn and then have less than an attempt's time left.
-// The source did nothing wrong then.
-func TestAttemptCutByTheCallerDoesNotCount(t *testing.T) {
+func TestCallerDeadlineCountsAsAFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := &source{reply: func(_ int, r *http.Request) (*http.Response, error) { return hang(r) }}
-		var logs bytes.Buffer
-		cfg := config(s)
-		cfg.Log = slog.New(slog.NewTextHandler(&logs, nil))
-		c := upstream.New(cfg)
-
-		for range 5 {
-			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second-time.Millisecond)
-			e := requireError(t, get(ctx, c, "taxpayer"), domain.KindSourceUnavailable)
-			cancel()
-			assert.Equal(t, "Hacienda didn't answer in time. Try again later", e.Message)
-			assert.Zero(t, e.RetryAfter)
-		}
-
-		assert.NotContains(t, logs.String(), "pausing")
-		requireOpen(t, c, s, "taxpayer")
-	})
-}
-
-func TestAttemptThatUsedItsTimeCounts(t *testing.T) {
-	for name, deadline := range map[string]time.Duration{
-		"caller with more time":      10 * time.Second,
-		"caller out of time as well": 8 * time.Second,
-	} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				s := &source{reply: func(_ int, r *http.Request) (*http.Response, error) { return hang(r) }}
-				c := upstream.New(config(s))
-				for range 3 {
-					ctx, cancel := context.WithTimeout(t.Context(), deadline)
-					_ = requireError(t, get(ctx, c, "taxpayer"), domain.KindSourceUnavailable)
-					cancel()
-				}
-				requirePaused(t, c, s, "taxpayer", time.Minute)
-			})
-		})
-	}
-}
-
-// The first answer was a failure, whatever happens to the retry.
-func TestRetryCutByTheCallerLeavesTheFirstAnswer(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := &source{reply: func(n int, r *http.Request) (*http.Response, error) {
-			if n%2 == 0 {
-				return response(503, ""), nil
-			}
-			return hang(r)
-		}}
 		c := upstream.New(config(s))
 		for range 3 {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-			e := requireError(t, get(ctx, c, "taxpayer"), domain.KindSourceUnavailable)
+			_ = requireError(t, get(ctx, c, "taxpayer"), domain.KindSourceUnavailable)
 			cancel()
-			assert.Contains(t, e.Message, "didn't give a usable answer")
 		}
-		assert.Equal(t, 6, s.count())
 		requirePaused(t, c, s, "taxpayer", time.Minute)
 	})
 }

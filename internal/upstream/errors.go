@@ -24,13 +24,6 @@ func (c *Client) warnFailed(ctx context.Context, op, cause string) {
 	c.log.WarnContext(ctx, "upstream call failed", "source", c.source, "op", op, "cause", cause)
 }
 
-// cutShort is a request that the caller's deadline ended. It counts towards no
-// pause, because the source may have been about to answer.
-func (c *Client) cutShort(ctx context.Context, op string) error {
-	c.warnFailed(ctx, op, "cut by the caller's deadline")
-	return c.unavailable(c.source+" didn't answer in time", c.pauseLeft(op))
-}
-
 // unavailable says what happened and when to try again.
 func (c *Client) unavailable(what string, retryAfter time.Duration) *domain.Error {
 	when := "later"
