@@ -123,7 +123,7 @@ func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, op, key s
 ) (V, error) {
 	// Atomic, because a caller that gives up reads it while its load goes on.
 	var asked atomic.Bool
-	v, reached, err := s.do(ctx, key, func(ctx context.Context) (V, time.Duration, error) {
+	v, reached, err := s.Do(ctx, key, func(ctx context.Context) (V, time.Duration, error) {
 		asked.Store(true)
 		return load(ctx)
 	})

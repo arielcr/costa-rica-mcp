@@ -124,14 +124,10 @@ func (s *Store[V]) remove(el *list.Element) {
 // The load belongs to no caller. A caller whose context ends gets that error at
 // once, and the load goes on for the others, with the values of the context of
 // the caller that started it and a time limit of its own.
-func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, error) {
-	v, _, err := s.do(ctx, key, load)
-	return v, err
-}
-
-// do is Do, and also reports whether the call got anywhere: it read a value, or
-// it started or joined a load.
-func (s *Store[V]) do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, bool, error) {
+//
+// Do also reports whether the call got anywhere: it read a value, or it started
+// or joined a load.
+func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, bool, error) {
 	var zero V
 	if v, ok := s.Get(key); ok {
 		return v, true, nil

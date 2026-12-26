@@ -41,7 +41,7 @@ func together(s *Store[string], n int, load func(context.Context) (string, time.
 	var wg sync.WaitGroup
 	for i := range results {
 		wg.Go(func() {
-			results[i].value, results[i].err = s.Do(context.Background(), "key", load)
+			results[i].value, _, results[i].err = s.Do(context.Background(), "key", load)
 		})
 	}
 	wg.Wait()
@@ -57,7 +57,7 @@ func TestDoLoadsOnceForConcurrentCallers(t *testing.T) {
 			require.NoError(t, r.err)
 			assert.Equal(t, "v", r.value)
 		}
-		v, err := s.Do(t.Context(), "key", l.load)
+		v, _, err := s.Do(t.Context(), "key", l.load)
 
 		require.NoError(t, err)
 		assert.Equal(t, "v", v)
@@ -82,7 +82,7 @@ func TestDoDoesNotRepeatALoadThatEndedMeanwhile(t *testing.T) {
 	l := &loader{ttl: time.Hour, value: "second"}
 	ctx := cancelsNothing{Context: context.Background(), between: func() { s.Put("key", "first", time.Hour) }}
 
-	v, err := s.Do(ctx, "key", l.load)
+	v, _, err := s.Do(ctx, "key", l.load)
 
 	require.NoError(t, err)
 	assert.Equal(t, "first", v)
@@ -109,7 +109,7 @@ func TestDoOutlivesACallerThatCancels(t *testing.T) {
 		var waited time.Duration
 		var wg sync.WaitGroup
 		wg.Go(func() {
-			_, first = s.Do(ctx, "key", load)
+			_, _, first = s.Do(ctx, "key", load)
 			waited = time.Since(start)
 		})
 		synctest.Wait() // the first caller has started the load
@@ -137,7 +137,7 @@ func TestDoKeepsTheValueOfAnAbandonedLoad(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 		defer cancel()
 
-		_, err := s.Do(ctx, "key", l.load)
+		_, _, err := s.Do(ctx, "key", l.load)
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		time.Sleep(time.Second)
 
@@ -154,7 +154,7 @@ func TestDoLoadsNothingForACallerThatIsGone(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		_, err := s.Do(ctx, "key", l.load)
+		_, _, err := s.Do(ctx, "key", l.load)
 		synctest.Wait()
 
 		assert.ErrorIs(t, err, context.Canceled)
@@ -172,7 +172,7 @@ func TestDoLimitsTheLoad(t *testing.T) {
 		defer cancel()
 
 		var value any
-		_, err := s.Do(ctx, "key", func(ctx context.Context) (string, time.Duration, error) {
+		_, _, err := s.Do(ctx, "key", func(ctx context.Context) (string, time.Duration, error) {
 			value = ctx.Value(key{})
 			<-ctx.Done()
 			return "", 0, ctx.Err()
@@ -196,7 +196,7 @@ func TestDoKeepsNeitherErrorsNorWhatHasNoTTL(t *testing.T) {
 			s := NewStore[string](10)
 
 			for range 2 {
-				_, err := s.Do(t.Context(), "key", tt.load)
+				_, _, err := s.Do(t.Context(), "key", tt.load)
 				assert.ErrorIs(t, err, tt.err)
 			}
 
@@ -226,7 +226,7 @@ func TestDoTurnsAPanicIntoAnError(t *testing.T) {
 			assert.NotContains(t, r.err.Error(), "112340567", "the value can hold an ID")
 		}
 
-		v, err := s.Do(t.Context(), "key", (&loader{ttl: time.Hour, value: "v"}).load)
+		v, _, err := s.Do(t.Context(), "key", (&loader{ttl: time.Hour, value: "v"}).load)
 		require.NoError(t, err)
 		assert.Equal(t, "v", v)
 	})
@@ -256,7 +256,7 @@ func TestDoDoesNotServeAnExpiredValue(t *testing.T) {
 		time.Sleep(time.Minute)
 		down := errors.New("down")
 
-		v, err := s.Do(t.Context(), "key", (&loader{err: down}).load)
+		v, _, err := s.Do(t.Context(), "key", (&loader{err: down}).load)
 
 		assert.ErrorIs(t, err, down)
 		assert.Empty(t, v)
