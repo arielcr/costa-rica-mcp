@@ -165,7 +165,7 @@ func TestIntegrationRateHistory(t *testing.T) {
 		err = errRetried
 	}
 	if answer.status != http.StatusOK {
-		t.Skipf("Hacienda's rate history still doesn't answer: %v", err)
+		t.Skipf("Hacienda's rate history still gives no rates. It answered %d (0 is no answer): %v", answer.status, err)
 	}
 	t.Fatalf("Hacienda's rate history answered. Record the answer with scripts/capture-fixtures.sh, "+
 		"replace testdata/rate-history.synthetic.json with it, and look at section 5.7 of the design. "+

@@ -10,9 +10,9 @@ test:
 image:
 	docker build -t costa-rica-mcp:dev .
 
-# Calls the real APIs, with one request per test.
+# Calls the real APIs, with one request per test. -v shows why one was skipped.
 integration:
-	go test -tags integration -count=1 -run Integration ./...
+	go test -tags integration -count=1 -v -run Integration ./...
 
 # Checks formatting too: golangci-lint runs gofumpt.
 lint:

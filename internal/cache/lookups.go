@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"log/slog"
+	"math/rand/v2"
 	"sync/atomic"
 	"time"
 
@@ -10,7 +11,10 @@ import (
 )
 
 const (
-	taxpayerTTL = 12 * time.Hour
+	// A found taxpayer is kept for a random time between these two.
+	minTaxpayerTTL = 6 * time.Hour
+	maxTaxpayerTTL = 12 * time.Hour
+
 	cabysTTL    = 24 * time.Hour
 	notFoundTTL = time.Hour
 	// The rates change daily at most, and inflation monthly.
@@ -42,12 +46,19 @@ func (t *Taxpayers) Taxpayer(ctx context.Context, number string) (domain.Taxpaye
 	a, err := logged(ctx, t.store, t.log, domain.Hacienda, "taxpayer", number,
 		func(ctx context.Context) (answer[domain.Taxpayer], time.Duration, error) {
 			found, err := t.find(ctx, number)
-			return answered(found, err, taxpayerTTL)
+			return answered(found, err, taxpayerTTL())
 		})
 	if err != nil {
 		return domain.Taxpayer{}, err
 	}
 	return a.value, a.notFound
+}
+
+// taxpayerTTL is random because the cache is shared: whoever keeps asking for an
+// ID sees when its answer is dropped, and a fixed time would tell them when
+// someone else looked it up.
+func taxpayerTTL() time.Duration {
+	return minTaxpayerTTL + rand.N(maxTaxpayerTTL-minTaxpayerTTL) //nolint:gosec // the runtime's ChaCha8, which can't be predicted
 }
 
 // Cabys searches the catalog and keeps the answers. What it returns is shared

@@ -331,7 +331,7 @@ func TestPutReplaces(t *testing.T) {
 }
 
 // held returns how many values s has in memory.
-func held(t *testing.T, s *Store[string]) int {
+func held[V any](t *testing.T, s *Store[V]) int {
 	t.Helper()
 	s.mu.Lock()
 	defer s.mu.Unlock()

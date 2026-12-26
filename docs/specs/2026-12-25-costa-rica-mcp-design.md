@@ -109,7 +109,11 @@ Every successful response carries a `source` object:
 
 Hacienda gives no publication date for a taxpayer or a CABYS code. There, `as_of` is `null` and `as_of_note` says "The source doesn't publish a date". The server doesn't fill the gap with today's date.
 
-**A taxpayer has no `retrieved_at`.** The cache is shared by everyone who uses a server, so the original time of a cached answer would tell whoever asks for an ID that someone else had asked for it, and when. `as_of_note` says instead, in every answer, that it can be up to 12 hours old. A cached answer and a new one have the same fields and the same note. Whoever tries can still learn that an answer was cached: it comes faster, it comes while Hacienda fails or is paused, and it can be out of date. Whoever keeps asking can also work out when it was first looked up, because it is dropped 12 hours later.
+**A taxpayer has no `retrieved_at`.** The cache is shared by everyone who uses a server, so the original time of a cached answer would tell whoever asks for an ID that someone else had asked for it, and when. `as_of_note` says instead, in every answer, that it can be up to 12 hours old. A cached answer and a new one have the same fields and the same note. Whoever tries can still learn that an answer was cached: it comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
+
+Whoever keeps asking also sees when the answer is dropped, and can work back to when the ID was looked up. So a found taxpayer is kept for a random time between 6 and 12 hours. That bounds the lookup to a window of 6 hours, or less if they started to ask soon after it.
+
+Two cases are more exact. A `not_found` is kept for exactly 1 hour, so its lookup can be dated. And whoever fills the cache with 5,000 other lookups, which takes about 40 minutes at Hacienda's limit, leaves in it only what was asked for since they began. Nothing tells who looked an ID up.
 
 In the two exchange rate tools, one call can have many rates and more than one institution. Each rate or item names its source, and `sources` has the object above once for each institution. A copy in each of 100 items would be most of the answer. When the rates have different dates, `as_of` is `null` and its note says that each rate has its own. `retrieved_at` is the oldest one. **(call)**
 
@@ -273,7 +277,7 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 
 These are done before this section is final:
 
-1. Whether Hacienda's history endpoint recovers. It still returned 503 on 2026-12-25 at 21:47. More tries are scheduled for 2026-12-26.
+1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-26 at 15:41. The weekly test keeps asking (11).
 2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
@@ -335,7 +339,7 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | A rate whose date is in the past, or today's once it is dated today | No expiry. A published rate doesn't change |
 | Today's rate while the source still shows an earlier date | 10 minutes |
 | A date the source has no rate for, when the same answer has a rate before it and one after it | 1 hour |
-| Taxpayer | 12 hours |
+| Taxpayer | A random time between 6 and 12 hours, for the reason in 4.1 |
 | Taxpayer or CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
 | Indicators, if the answer has values | 6 hours |
@@ -397,7 +401,7 @@ The platform is chosen before the deployment, with the author's approval.
 A cédula física lookup returns a person's name. It is public data, but it is personal.
 
 - Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
-- Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be guessed.
+- Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be learned.
 - Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 
 ## 9. Architecture
@@ -481,7 +485,7 @@ In English, with a short "En español" section. Besides the usual content (heade
 
 - Failing test first. Table-driven tests with testify, and fakes at the interfaces.
 - `go test ./...` needs no network. Adapters are tested against `httptest` servers that replay recorded responses, with the origin and date of each fixture in a README. Synthetic fixtures are labeled.
-- Tests with the `integration` tag call the real APIs with a handful of requests. They run by hand and once a week in CI, not on each push. The BCCR ones are skipped without a token. **(call)**
+- Tests with the `integration` tag call the real APIs with a handful of requests. They run by hand and once a week in CI, not on each push. The BCCR ones are skipped without a token. **(call)** Hacienda's history gets one request, for five days. While it gives no rates, the test is skipped and says what the answer was. Once it answers 200, the test fails on purpose, so that someone looks at 5.7.
 - The limiter, pauses, cache expiry and midnight in Costa Rica are tested with a fake clock, never with sleeps.
 - Tool definitions have a golden file, so any change to what the model reads shows up in review.
 - golangci-lint, Makefile, GitHub Actions pinned by SHA and Dependabot, as in wp-agent.

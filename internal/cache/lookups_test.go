@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -82,19 +83,20 @@ func newLookups(f *fakeHacienda, log *slog.Logger) lookups {
 }
 
 var operations = map[string]struct {
-	key  string
-	kept time.Duration
-	call func(context.Context, lookups) (any, domain.Source, error)
+	key     string
+	kept    time.Duration // for this long at least
+	dropped time.Duration // and never this long
+	call    func(context.Context, lookups) (any, domain.Source, error)
 }{
-	"taxpayer": {key: bccr, kept: 12 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
+	"taxpayer": {key: bccr, kept: 6 * time.Hour, dropped: 12 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
 		t, err := l.taxpayers.Taxpayer(ctx, bccr)
 		return t, t.Source, err
 	}},
-	"cabys-search": {key: "banca central", kept: 24 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
+	"cabys-search": {key: "banca central", kept: 24 * time.Hour, dropped: 24 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
 		p, err := l.cabys.SearchCabys(ctx, "banca central")
 		return p, p.Source, err
 	}},
-	"cabys-code": {key: code, kept: 24 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
+	"cabys-code": {key: code, kept: 24 * time.Hour, dropped: 24 * time.Hour, call: func(ctx context.Context, l lookups) (any, domain.Source, error) {
 		item, source, err := l.cabys.CabysItem(ctx, code)
 		return item, source, err
 	}},
@@ -117,7 +119,7 @@ func TestLookupsAreKept(t *testing.T) {
 				assert.Equal(t, retrieved.RetrievedAt, source.RetrievedAt, "when it was first retrieved")
 				assert.Len(t, f.requests(), 1)
 
-				time.Sleep(time.Nanosecond)
+				time.Sleep(tt.dropped - tt.kept + time.Nanosecond)
 				_, source, err = tt.call(t.Context(), l)
 				require.NoError(t, err)
 				assert.Equal(t, time.Now(), source.RetrievedAt)
@@ -125,6 +127,32 @@ func TestLookupsAreKept(t *testing.T) {
 			})
 		})
 	}
+}
+
+// With a fixed time, whoever keeps asking for an ID until its answer is dropped
+// would know when someone else looked it up.
+func TestTaxpayersStoredAtOnceAreNotDroppedAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const stored = 256 // so many that chance never leaves an hour without any
+		l := newLookups(&fakeHacienda{}, slog.New(slog.DiscardHandler))
+		for i := range stored {
+			_, err := l.taxpayers.Taxpayer(t.Context(), fmt.Sprintf("19876%04d", i)) // nobody's: design 8.4
+			require.NoError(t, err)
+		}
+		left := func() int {
+			synctest.Wait()
+			return held(t, l.taxpayers.store)
+		}
+
+		time.Sleep(6*time.Hour - time.Nanosecond)
+		assert.Equal(t, stored, left(), "just before 6 hours")
+		time.Sleep(time.Hour)
+		assert.Less(t, left(), stored, "some are gone after 7 hours")
+		time.Sleep(4 * time.Hour)
+		assert.Greater(t, left(), 0, "some are left after 11 hours")
+		time.Sleep(time.Hour)
+		assert.Zero(t, left(), "just before 12 hours")
+	})
 }
 
 func TestFailuresThatAreKept(t *testing.T) {
