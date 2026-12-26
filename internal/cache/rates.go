@@ -85,7 +85,8 @@ func (r *Rates) Today(ctx context.Context) (domain.Quote, error) {
 }
 
 // History returns the rates of the days from from to to, both included, in
-// order. Only the span of the days that aren't in memory is asked for.
+// order. Only the span of the days that aren't in memory is asked for, with one
+// day more on each side.
 func (r *Rates) History(ctx context.Context, from, to domain.Date) ([]domain.Quote, error) {
 	const op = "rate-history"
 	// Read once: a day could have left the cache by the end.
@@ -103,7 +104,15 @@ func (r *Rates) History(ctx context.Context, from, to domain.Date) ([]domain.Quo
 	if len(lacks) == 0 {
 		logLookup(ctx, r.log, r.Name(), op, "hit")
 	} else {
+		// The days around show again that a day between them is missing. Alone,
+		// it would get an empty answer, which keeps nothing.
 		first, last := lacks[0], lacks[len(lacks)-1]
+		if first.Compare(from) > 0 {
+			first = first.AddDays(-1)
+		}
+		if last.Compare(to) < 0 {
+			last = last.AddDays(1)
+		}
 		got, err := logged(ctx, r.answers, r.log, r.Name(), op, first.String()+" "+last.String(),
 			func(ctx context.Context) ([]domain.Quote, time.Duration, error) {
 				quotes, err := r.src.History(ctx, first, last)

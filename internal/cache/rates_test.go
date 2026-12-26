@@ -155,6 +155,24 @@ func TestCachedRatesKeepAGapBetweenTwoRatesForAnHour(t *testing.T) {
 	})
 }
 
+// A gap whose hour has ended is asked with the days around it, so that the
+// answer can show again that it is between two rates. Asked alone, it would be
+// asked on every call from then on.
+func TestCachedRatesAskForAGapOnceEachHour(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeRates{days: []string{"2026-09-01", "2026-09-04"}}
+		r := newRates(f, clockAt(12, 0))
+		for hour := range 3 {
+			for range 3 {
+				assert.Equal(t, []string{"2026-09-01", "2026-09-04"}, history(t, r, "2026-09-01", "2026-09-04"))
+			}
+			assert.Len(t, f.requests(), hour+1)
+			time.Sleep(time.Hour)
+		}
+		assert.Equal(t, "2026-09-01 2026-09-04", f.requests()[2])
+	})
+}
+
 // A source can cut a long range short, or be asked for a day too early. A day
 // that it may not have got to is asked again.
 func TestCachedRatesAskAgainForADayThatTheAnswerMayNotHaveReached(t *testing.T) {
@@ -196,7 +214,8 @@ func TestCachedRatesAskOnlyForTheDaysTheyLack(t *testing.T) {
 		history(t, r, "2026-09-04", "2026-09-04")
 
 		assert.Equal(t, all, history(t, r, "2026-09-01", "2026-09-06"))
-		assert.Equal(t, "2026-09-03 2026-09-06", f.requests()[2])
+		// One day more on each side, but none outside what was asked.
+		assert.Equal(t, "2026-09-02 2026-09-06", f.requests()[2])
 
 		assert.Equal(t, all[1:5], history(t, r, "2026-09-02", "2026-09-05"))
 		assert.Len(t, f.requests(), 3)
