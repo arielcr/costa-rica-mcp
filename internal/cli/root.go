@@ -23,16 +23,18 @@ func Execute() int {
 	return run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 }
 
-// run runs one command line and returns its exit code. No command reads stdin
-// yet.
-func run(ctx context.Context, args []string, _ io.Reader, stdout, stderr io.Writer) int {
+// run runs one command line and returns its exit code.
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root := newRootCmd()
-	root.SetArgs(args)
+	// Cobra reads the process's arguments instead of a nil slice.
+	root.SetArgs(append([]string{}, args...))
+	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	// Cobra parses the whole command line before this hook, so an error that
-	// comes earlier is the caller's mistake.
+	// Cobra parses the flags and checks the arguments before this hook, so an
+	// error that comes earlier is the caller's mistake. It checks required flags
+	// and flag groups after it: a command that has them must set the code again.
 	code := exitUsage
 	root.PersistentPreRun = func(*cobra.Command, []string) { code = exitFailure }
 
@@ -48,6 +50,9 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "costa-rica-mcp",
 		Short: "Official Costa Rican public data for AI agents, over MCP",
+		Long: "Official Costa Rican public data for AI agents, over MCP.\n\n" +
+			"Without a command it serves over stdio, for an MCP client to run.",
+		RunE: serveStdio,
 		// run prints the error, once. Usage text would go to stdout.
 		SilenceUsage:      true,
 		SilenceErrors:     true,

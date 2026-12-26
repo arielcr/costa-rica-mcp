@@ -33,7 +33,6 @@ func TestHelp(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"no arguments", []string{}},
 		{"flag", []string{"--help"}},
 		{"command", []string{"help"}},
 		{"command help", []string{"help", "version"}},

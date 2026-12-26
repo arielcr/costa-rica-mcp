@@ -1,0 +1,141 @@
+package server_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"flag"
+	"log/slog"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/server"
+	"github.com/arielcr/costa-rica-mcp/internal/territory"
+	"github.com/arielcr/costa-rica-mcp/internal/tools"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden files")
+
+// connect serves the tools and returns a client session and the server's log.
+func connect(t *testing.T, served ...tools.Tool) (*mcp.ClientSession, *bytes.Buffer) {
+	t.Helper()
+	var log bytes.Buffer
+	clientSide, serverSide := mcp.NewInMemoryTransports()
+	srv := server.New("v1.2.3", slog.New(slog.NewTextHandler(&log, nil)), served...)
+	ss, err := srv.Connect(t.Context(), serverSide, nil)
+	require.NoError(t, err)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(), clientSide, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, cs.Close())
+		assert.NoError(t, ss.Wait())
+	})
+	return cs, &log
+}
+
+func allTools(t *testing.T) []tools.Tool {
+	t.Helper()
+	d, err := territory.Load()
+	require.NoError(t, err)
+	return []tools.Tool{tools.ValidateID(), tools.FindTerritory(d)}
+}
+
+func panicking(s *mcp.Server, _ *slog.Logger) {
+	mcp.AddTool(s, &mcp.Tool{Name: "panics"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
+		panic("the ID is 1-1234-0567")
+	})
+}
+
+func TestServerIdentity(t *testing.T) {
+	cs, _ := connect(t, allTools(t)...)
+
+	got := cs.InitializeResult()
+
+	assert.Equal(t, "costa-rica-mcp", got.ServerInfo.Name)
+	assert.Equal(t, "Costa Rica public data (unofficial)", got.ServerInfo.Title)
+	assert.Equal(t, "v1.2.3", got.ServerInfo.Version)
+	assert.Contains(t, got.Instructions, "nofficial")
+}
+
+func TestToolDefinitions(t *testing.T) {
+	cs, _ := connect(t, allTools(t)...)
+
+	listed, err := cs.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	got, err := json.MarshalIndent(listed.Tools, "", "  ")
+	require.NoError(t, err)
+	got = append(got, '\n')
+
+	const golden = "testdata/tools.golden.json"
+	if *update {
+		require.NoError(t, os.WriteFile(golden, got, 0o600))
+	}
+	want, err := os.ReadFile(golden)
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got), "run go test ./internal/server -update and review the diff")
+}
+
+func TestPanicIsContained(t *testing.T) {
+	cs, log := connect(t, append(allTools(t), panicking)...)
+
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "panics"})
+
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	require.Len(t, res.Content, 1)
+	assert.Contains(t, res.Content[0].(*mcp.TextContent).Text, `"kind":"internal"`)
+	assert.NotContains(t, res.Content[0].(*mcp.TextContent).Text, "1-1234-0567")
+
+	res, err = cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "validate_id", Arguments: map[string]any{"id": "4000004017"}})
+	require.NoError(t, err)
+	assert.False(t, res.IsError)
+
+	assert.Contains(t, log.String(), "server_test.go", "the stack")
+	assert.Contains(t, log.String(), "outcome=internal")
+	assert.NotContains(t, log.String(), "1-1234-0567")
+}
+
+func TestLogsHaveNoParameters(t *testing.T) {
+	tests := map[string]struct {
+		tool    string
+		args    map[string]any
+		outcome string
+	}{
+		"success":       {"validate_id", map[string]any{"id": "1-1234-0567"}, "ok"},
+		"tool error":    {"find_territory", map[string]any{"query": "112340567"}, "not_found"},
+		"wrong type":    {"validate_id", map[string]any{"id": 112340567}, "invalid_arguments"},
+		"unknown field": {"validate_id", map[string]any{"id": "1-1234-0567", "112340567": true}, "invalid_arguments"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cs, log := connect(t, allTools(t)...)
+
+			_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tt.tool, Arguments: tt.args})
+
+			require.NoError(t, err)
+			lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+			require.Len(t, lines, 1)
+			assert.Contains(t, lines[0], "tool="+tt.tool+" ")
+			assert.Contains(t, lines[0], "duration=")
+			assert.Contains(t, lines[0], "outcome="+tt.outcome)
+			assert.NotContains(t, lines[0], "112340567")
+			assert.NotContains(t, lines[0], "1-1234-0567")
+		})
+	}
+}
+
+func TestLogsOfAnUnknownTool(t *testing.T) {
+	cs, log := connect(t, allTools(t)...)
+
+	_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "lookup_112340567"})
+
+	require.Error(t, err)
+	assert.Contains(t, log.String(), "outcome=invalid_arguments")
+	assert.NotContains(t, log.String(), "112340567")
+	assert.NotContains(t, log.String(), "tool=")
+}

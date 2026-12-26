@@ -158,3 +158,43 @@ func TestLookupNumber(t *testing.T) {
 		})
 	}
 }
+
+func TestOnly(t *testing.T) {
+	tests := map[string]struct {
+		raw        string
+		typ        IDType
+		normalized string
+		written    string
+		types      []IDType
+		notes      int
+		reason     string
+	}{
+		"fits":                     {raw: "4000004017", typ: IDNITE, normalized: "4000004017", types: []IDType{IDNITE}},
+		"fits, with letters":       {raw: "4000ABC017", typ: IDJuridica, normalized: "4000ABC017", types: []IDType{IDJuridica}, notes: 1},
+		"does not fit":             {raw: "4000004017", typ: IDDIMEX, normalized: "4000004017", reason: "It isn't a valid DIMEX. It fits: Cédula jurídica, NITE."},
+		"leading zero, as written": {raw: "0102340567", typ: IDJuridica, normalized: "0102340567", types: []IDType{IDJuridica}},
+		"leading zero, as física":  {raw: "0102340567", typ: IDFisica, normalized: "102340567", written: "0102340567", types: []IDType{IDFisica}, notes: 1},
+		"leading zero, no fit":     {raw: "0102340567", typ: IDDIMEX, normalized: "102340567", written: "0102340567", notes: 1, reason: "It isn't a valid DIMEX."},
+		"fits none":                {raw: "123", typ: IDFisica, reason: "It fits no ID type."},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := CheckID(tt.raw).Only(tt.typ)
+
+			assert.Equal(t, tt.normalized, got.Normalized)
+			assert.Equal(t, tt.written, got.Written)
+			assert.Equal(t, tt.types, got.Types)
+			assert.Len(t, got.Notes, tt.notes)
+			if tt.reason == "" {
+				assert.Empty(t, got.Reason)
+			} else {
+				assert.Contains(t, got.Reason, tt.reason)
+			}
+		})
+	}
+}
+
+func TestIDTypeName(t *testing.T) {
+	assert.Equal(t, "Cédula jurídica", IDJuridica.Name())
+	assert.Empty(t, IDType("passport").Name())
+}

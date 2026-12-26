@@ -1,0 +1,330 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Searches the official territorial division of Costa Rica: provinces (provincia), cantons (cantón) and districts (distrito), with their codes, parents and children. Use it for codes, names, or which places belong to another. A name alone goes in query, and its parent in within. To list the districts of a canton, set query to the canton's name and level to canton: the canton comes with its districts. Without query it lists the provinces, or what within contains. It has no addresses, postal codes, coordinates or population.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "Keep one kind of place: province, canton or district, such as canton",
+          "enum": [
+            "province",
+            "canton",
+            "district"
+          ],
+          "type": "string"
+        },
+        "query": {
+          "description": "A name alone, such as Barva, or a code of 1 (province), 3 (canton) or 5 (district) digits, such as 402",
+          "type": "string"
+        },
+        "within": {
+          "description": "The province or canton that contains the places, by name or code, such as Heredia or 4",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "find_territory",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "places": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "aliases": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "children": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "law": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "published": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "published",
+                  "url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "level": {
+                "enum": [
+                  "province",
+                  "canton",
+                  "district"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "level",
+              "code",
+              "name",
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "places",
+        "total",
+        "truncated",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Find a province, canton or district of Costa Rica"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Checks whether a Costa Rican ID number has a valid format, and which types it fits: cédula física (individuals), cédula jurídica (companies), DIMEX (foreign residents) or NITE (tax number). Use it to check, normalize or classify a cédula before using it. It works offline from Hacienda's format rules. It doesn't tell who the ID belongs to, whether it exists or its tax status, so don't use it to look up a person or a company.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The ID as written, with or without dashes and spaces, such as 4-000-004017",
+          "type": "string"
+        },
+        "type": {
+          "description": "Check this type only: fisica, juridica, dimex or nite, such as juridica. Omit it to get every type that fits",
+          "enum": [
+            "fisica",
+            "juridica",
+            "dimex",
+            "nite"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "validate_id",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "normalized": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "fisica",
+                  "juridica",
+                  "dimex",
+                  "nite"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "code",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "written": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "valid",
+        "normalized",
+        "types",
+        "notes",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Validate a Costa Rican ID format"
+  }
+]

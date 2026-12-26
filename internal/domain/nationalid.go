@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -22,6 +23,7 @@ const (
 var idFormats = []struct {
 	typ            IDType
 	code           string
+	name           string // in Spanish, as people call it
 	minLen, maxLen int
 	// breaks are the digit counts after which a separator may fall. Without
 	// them, a mistyped ID could pass as another one. nil is the DIMEX, which
@@ -32,19 +34,19 @@ var idFormats = []struct {
 	shape         string // the length rule, in words
 }{
 	{
-		typ: IDFisica, code: "01", minLen: 9, maxLen: 9, breaks: []int{1, 5}, noLeadingZero: true,
+		typ: IDFisica, code: "01", name: "Cédula física", minLen: 9, maxLen: 9, breaks: []int{1, 5}, noLeadingZero: true,
 		shape: "Cédula física: 9 digits, not starting with 0.",
 	},
 	{
-		typ: IDJuridica, code: "02", minLen: 10, maxLen: 10, breaks: []int{1, 4}, letters: true,
+		typ: IDJuridica, code: "02", name: "Cédula jurídica", minLen: 10, maxLen: 10, breaks: []int{1, 4}, letters: true,
 		shape: "Cédula jurídica: 10 letters or digits.",
 	},
 	{
-		typ: IDDIMEX, code: "03", minLen: 11, maxLen: 12, noLeadingZero: true,
+		typ: IDDIMEX, code: "03", name: "DIMEX", minLen: 11, maxLen: 12, noLeadingZero: true,
 		shape: "DIMEX: 11 or 12 digits, not starting with 0.",
 	},
 	{
-		typ: IDNITE, code: "04", minLen: 10, maxLen: 10, breaks: []int{1, 4},
+		typ: IDNITE, code: "04", name: "NITE", minLen: 10, maxLen: 10, breaks: []int{1, 4},
 		shape: "NITE: 10 digits.",
 	},
 }
@@ -54,6 +56,16 @@ func (t IDType) Code() string {
 	for _, f := range idFormats {
 		if f.typ == t {
 			return f.code
+		}
+	}
+	return ""
+}
+
+// Name returns the Spanish name of the type, or "" for an unknown type.
+func (t IDType) Name() string {
+	for _, f := range idFormats {
+		if f.typ == t {
+			return f.name
 		}
 	}
 	return ""
@@ -95,12 +107,6 @@ func CheckID(raw string) IDCheck {
 	// A common way to write a cédula física is with a zero in front.
 	if len(id) == 10 && id[0] == '0' && slices.Contains(idTypes(id[1:], shift(breaks, -1)), IDFisica) {
 		c.Normalized, c.Written = id[1:], id
-		c.Notes = append(c.Notes,
-			"Ten digits that start with 0 are read as a cédula física written with its leading zero, which is dropped.")
-		if len(c.Types) > 0 {
-			c.Notes = append(c.Notes,
-				"Cédula jurídica and NITE are listed because the ten digits fit them as written, with the zero.")
-		}
 		c.Types = append([]IDType{IDFisica}, c.Types...)
 	}
 	// An ID that fits no type is not echoed: its digits alone may be another
@@ -108,13 +114,53 @@ func CheckID(raw string) IDCheck {
 	if len(c.Types) == 0 {
 		return IDCheck{Reason: noIDReason(id, groups)}
 	}
+	c.Notes = c.notes()
+	return c
+}
+
+// Only narrows the check to one type, for a caller who knows which one the ID
+// should be. If the ID fits other types instead, Types is empty and Reason
+// names them.
+func (c IDCheck) Only(t IDType) IDCheck {
+	if len(c.Types) == 0 {
+		return c
+	}
+	if !slices.Contains(c.Types, t) {
+		names := make([]string, len(c.Types))
+		for i, other := range c.Types {
+			names[i] = other.Name()
+		}
+		c.Reason = fmt.Sprintf("It isn't a valid %s. It fits: %s.", t.Name(), strings.Join(names, ", "))
+		c.Types = nil
+	} else {
+		// Only a cédula física drops the leading zero.
+		if t != IDFisica && c.Written != "" {
+			c.Normalized, c.Written = c.Written, ""
+		}
+		c.Types = []IDType{t}
+	}
+	c.Notes = c.notes()
+	return c
+}
+
+// notes says what the reader should know about how the ID was read.
+func (c IDCheck) notes() []string {
+	var notes []string
+	if c.Written != "" {
+		notes = append(notes,
+			"Ten digits that start with 0 are read as a cédula física written with its leading zero, which is dropped.")
+		if len(c.Types) > 1 {
+			notes = append(notes,
+				"Cédula jurídica and NITE are listed because the ten digits fit them as written, with the zero.")
+		}
+	}
 	if slices.Contains(c.Types, IDJuridica) && slices.Contains(c.Types, IDNITE) {
-		c.Notes = append(c.Notes, "The format can't tell a cédula jurídica from a NITE: both can be 10 digits.")
+		notes = append(notes, "The format can't tell a cédula jurídica from a NITE: both can be 10 digits.")
 	}
 	if !isDigits(c.Normalized) {
-		c.Notes = append(c.Notes, lettersNote)
+		notes = append(notes, lettersNote)
 	}
-	return c
+	return notes
 }
 
 // LookupNumber returns the digits to look an ID up with. It fails with

@@ -1,0 +1,84 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"runtime/debug"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
+	"github.com/arielcr/costa-rica-mcp/internal/tools"
+)
+
+// callTimeout bounds everything one tool call does, its requests included.
+const callTimeout = 20 * time.Second
+
+const invalidArguments = "invalid_arguments" // the SDK rejected the call
+
+// observe limits the time of each tool call, contains its panics and logs it.
+// Parameters and results are never logged, because they can hold an ID.
+func observe(log *slog.Logger) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
+			if method != "tools/call" {
+				return next(ctx, method, req)
+			}
+			start := time.Now()
+			ctx, cancel := context.WithTimeout(ctx, callTimeout)
+			defer cancel()
+
+			var name string
+			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && p != nil {
+				name = p.Name
+			}
+			defer func() {
+				// The SDK doesn't recover a panic, so one would end the process. Its
+				// value is left out of the log: it can hold anything.
+				if recover() != nil {
+					log.ErrorContext(ctx, "tool panicked", "tool", name, "stack", string(debug.Stack()))
+					res, err = tools.ErrorResult(tools.InternalError()), nil
+				}
+
+				outcome := outcomeOf(res, err)
+				attrs := []any{"tool", name, "duration", time.Since(start), "outcome", outcome}
+				switch {
+				case err == nil:
+				// There is no such tool, and its name is whatever the client sent.
+				case outcome == invalidArguments:
+					attrs = attrs[2:]
+				// The SDK couldn't build the result. Its text can quote the result,
+				// so it goes neither to the client nor to the log.
+				default:
+					res, err = tools.ErrorResult(tools.InternalError()), nil
+				}
+				log.InfoContext(ctx, "tool call", attrs...)
+			}()
+			return next(ctx, method, req)
+		}
+	}
+}
+
+// outcomeOf is "ok", the kind of the error or invalidArguments.
+func outcomeOf(res mcp.Result, err error) string {
+	if err != nil {
+		var rejected *jsonrpc.Error
+		if errors.As(err, &rejected) && rejected.Code == jsonrpc.CodeInvalidParams {
+			return invalidArguments
+		}
+		return string(domain.KindInternal)
+	}
+	result, ok := res.(*mcp.CallToolResult)
+	if !ok || !result.IsError {
+		return "ok"
+	}
+	var e *domain.Error
+	if errors.As(result.GetError(), &e) {
+		return string(e.Kind)
+	}
+	// Only the SDK makes other errors: the arguments didn't match the schema.
+	return invalidArguments
+}

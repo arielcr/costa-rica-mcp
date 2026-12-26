@@ -1,0 +1,37 @@
+package tools
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/google/jsonschema-go/jsonschema"
+
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
+	"github.com/arielcr/costa-rica-mcp/internal/territory"
+)
+
+// typeSchemas describes the types that reflection would get wrong or leave
+// open.
+var typeSchemas = map[reflect.Type]*jsonschema.Schema{
+	// A struct that marshals as text.
+	reflect.TypeFor[domain.Date](): {Type: "string", Format: "date"},
+	// Fixed lists of a whole call.
+	reflect.TypeFor[domain.IDType](): {
+		Type: "string",
+		Enum: []any{domain.IDFisica, domain.IDJuridica, domain.IDDIMEX, domain.IDNITE},
+	},
+	reflect.TypeFor[territory.Level](): {
+		Type: "string",
+		Enum: []any{territory.LevelProvince, territory.LevelCanton, territory.LevelDistrict},
+	},
+}
+
+// schemaFor infers the schema of T. It panics if T has none, which is a mistake
+// in the code of a tool.
+func schemaFor[T any]() *jsonschema.Schema {
+	s, err := jsonschema.For[T](&jsonschema.ForOptions{TypeSchemas: typeSchemas})
+	if err != nil {
+		panic(fmt.Sprintf("schema of a tool: %v", err))
+	}
+	return s
+}

@@ -1,0 +1,46 @@
+package cli
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+)
+
+const terminalHint = "costa-rica-mcp: serving MCP on stdin. To add it to Claude Code: claude mcp add costa-rica -- costa-rica-mcp"
+
+// serveStdio serves one client until it closes stdin or the process is asked
+// to stop. Only the protocol writes to stdout.
+func serveStdio(cmd *cobra.Command, _ []string) error {
+	stdin, stderr := cmd.InOrStdin(), cmd.ErrOrStderr()
+	s, err := newServer(slog.New(slog.NewTextHandler(stderr, nil)))
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop) // a second signal ends the process at once
+
+	// Someone who runs it by hand would otherwise see nothing happen.
+	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		cmd.PrintErrln(terminalHint)
+	}
+
+	err = s.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopWriteCloser{cmd.OutOrStdout()}})
+	if ctx.Err() != nil {
+		return nil // it was asked to stop
+	}
+	return err
+}
+
+// nopWriteCloser keeps the transport from closing a stream it didn't open.
+type nopWriteCloser struct{ io.Writer }
+
+func (nopWriteCloser) Close() error { return nil }
