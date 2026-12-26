@@ -108,16 +108,20 @@ func (c *Client) add(op string, k kind, status int) bool {
 	case aFailure:
 		e.failures++
 		if e.failures == maxFailures {
-			e.failures, e.until, e.status = 0, now.Add(endpointPause), status
+			e.failures, e.until = 0, now.Add(endpointPause)
 		}
 	case aRefusal:
 		e.refusals++
 		if e.refusals == maxRefusals {
-			e.refusals, e.until, e.status = 0, now.Add(endpointPause), status
+			e.refusals, e.until = 0, now.Add(endpointPause)
 		}
 	}
+	started := now.Before(e.until)
+	if started {
+		e.status = status
+	}
 	c.endpoints[op] = e
-	return now.Before(e.until)
+	return started
 }
 
 // throttled pauses the whole host: the source says that this IP is over its

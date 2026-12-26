@@ -104,7 +104,8 @@ func TestHint(t *testing.T) {
 		want   string
 	}{
 		{http.StatusInternalServerError, renew},
-		{http.StatusUnauthorized, renew},
+		// It starts no pause: upstream doesn't count it as a failure.
+		{http.StatusUnauthorized, ""},
 		{http.StatusForbidden, ""},
 		{http.StatusServiceUnavailable, ""},
 		{http.StatusOK, ""},
