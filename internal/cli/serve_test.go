@@ -279,6 +279,68 @@ func TestTheRateTowardsHacienda(t *testing.T) {
 	}
 }
 
+// servingCommand runs the serve command with args until the test ends, and
+// returns its URL.
+func servingCommand(t *testing.T, args ...string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+	read, write := io.Pipe()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		run(ctx, append([]string{"serve", "--addr", "127.0.0.1:0"}, args...), strings.NewReader(""), io.Discard, write)
+		_ = write.Close() // a pipe doesn't fail to close
+	}()
+	// The log is read to its end, or the command would block on writing it.
+	log := bufio.NewReader(read)
+	t.Cleanup(func() {
+		cancel()
+		<-ended
+	})
+
+	for {
+		line, err := log.ReadString('\n')
+		require.NoError(t, err, "it ended without listening")
+		if addr := regexp.MustCompile(`addr=(\S+)`).FindStringSubmatch(line); addr != nil {
+			go func() { _, _ = io.Copy(io.Discard, log) }()
+			return "http://" + addr[1]
+		}
+	}
+}
+
+// The handler has its own tests. This one notices if the command doesn't hand
+// it the settings.
+func TestTheSettingsOfTheCommandReachTheHandler(t *testing.T) {
+	noSettings(t)
+	url := servingCommand(t, "--public-host", "mcp.example.com", "--trusted-proxies", "1")
+	send := func(host, client string) int {
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/mcp", strings.NewReader(listTools))
+		require.NoError(t, err)
+		r.Host = host
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("X-Forwarded-For", client)
+		res, err := http.DefaultClient.Do(r)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		return res.StatusCode
+	}
+
+	// Over loopback, another name is accepted only if it is the public host.
+	assert.Equal(t, http.StatusOK, send("mcp.example.com", "198.51.100.7"))
+	assert.Equal(t, http.StatusForbidden, send("other.example.com", "198.51.100.7"))
+
+	// One client uses up its burst, and whatever came back meanwhile.
+	code := http.StatusOK
+	for i := 0; i < 500 && code == http.StatusOK; i++ {
+		code = send("mcp.example.com", "198.51.100.7")
+	}
+	require.Equal(t, http.StatusTooManyRequests, code)
+	// Another one behind the same proxy passes only if the proxy is trusted.
+	assert.Equal(t, http.StatusOK, send("mcp.example.com", "198.51.100.8"))
+}
+
 // process is a running serve command.
 type process struct {
 	cmd    *exec.Cmd
