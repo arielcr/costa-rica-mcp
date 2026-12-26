@@ -4,7 +4,7 @@ An open-source [MCP](https://modelcontextprotocol.io) server, written in Go, tha
 
 It is an independent project. It is not affiliated with the BCCR, the Ministerio de Hacienda or any government body.
 
-**Under construction.** `validate_id` and `find_territory` work over stdio. Exchange rates, taxpayers and CABYS come next.
+**Under construction.** `validate_id`, `find_territory`, `lookup_taxpayer`, `search_cabys` and `get_cabys` work over stdio. Exchange rates come next.
 
 To try it with [Claude Code](https://claude.com/claude-code), from a clone of this repository:
 
@@ -17,6 +17,8 @@ claude mcp add costa-rica -- "$PWD/bin/costa-rica-mcp"
 
 - `validate_id` checks the format only. It doesn't say whether an ID exists or whose it is.
 - A cédula jurídica with a digit too many, such as `2100-0042005`, can pass as a DIMEX: 11 digits fit one, and no official source says how a DIMEX is grouped.
+- IDs with letters can't be looked up yet: Hacienda's lookup doesn't support them.
+- CABYS search results come in Hacienda's order, and the first one may not be the right one.
 
 ## Documents
 
