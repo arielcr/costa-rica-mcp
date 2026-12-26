@@ -317,12 +317,14 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 |---|---|
 | A rate whose date is in the past, or today's once it is dated today | No expiry. A published rate doesn't change |
 | Today's rate while the source still shows an earlier date | 10 minutes |
-| A past date the source has no rate for | 1 hour |
+| A date the source has no rate for, when the same answer has a rate before it and one after it | 1 hour |
 | Taxpayer | 12 hours |
 | Taxpayer or CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
 | Indicators | 6 hours |
 | Any failure | Never cached |
+
+Any other date missing from an answer isn't kept. The source may have cut a long range short, or not have published that day yet, and `not_found` tells the model not to retry. One user's batch would otherwise make a published rate look missing to everyone.
 
 Rates are stored by their own date, never as "the current one", so a cached rate can't pass for today's after midnight. An expired entry is never served when the source is down. Entries leave memory when they expire, not when someone asks for them again, because 8.4 promises it for taxpayers.
 
