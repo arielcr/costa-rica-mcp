@@ -24,6 +24,10 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/upstream"
 )
 
+// errRetried stands for the context.Canceled of a call that oneRequest stopped,
+// which says nothing by itself.
+var errRetried = errors.New("the connection failed, or a gateway answered 502, 503 or 504")
+
 // live is the client as the server makes it, with a check for its errors. The
 // check tells a source that gave no usable answer from one that changed: these
 // tests also run on GitHub, and Hacienda may block its IPs.
@@ -33,7 +37,7 @@ func live(t *testing.T) (*hacienda.Client, func(error)) {
 	return client, func(err error) {
 		t.Helper()
 		if errors.Is(err, context.Canceled) { // oneRequest stopped a retry
-			err = errors.New("the connection failed, or a gateway answered 502, 503 or 504")
+			err = errRetried
 		} else if !strings.Contains(log.String(), "upstream call failed") {
 			require.NoError(t, err)
 			return
@@ -131,6 +135,9 @@ func TestIntegrationRateHistory(t *testing.T) {
 	// An unusable body is a 200 too: an answer of another shape.
 	failed := errors.Is(err, context.Canceled) || strings.Contains(log.String(), "upstream call failed")
 	if failed && !strings.Contains(log.String(), "unusable body") {
+		if errors.Is(err, context.Canceled) {
+			err = errRetried
+		}
 		t.Skipf("Hacienda's rate history still doesn't answer: %v", err)
 	}
 	t.Fatalf("Hacienda's rate history answered. Record the answer with scripts/capture-fixtures.sh, "+
