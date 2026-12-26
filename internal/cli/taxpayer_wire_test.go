@@ -31,7 +31,7 @@ func TestACachedTaxpayerDoesNotShowThatSomeoneAsked(t *testing.T) {
 
 		asked, _ := stdio(t, "", counted)
 		first := lookUp(asked)
-		time.Sleep(11 * time.Hour)
+		time.Sleep(5 * time.Hour) // it is kept for 6 at least
 		cached := lookUp(asked)
 		require.Equal(t, 1, requests, "the second answer comes from the cache")
 

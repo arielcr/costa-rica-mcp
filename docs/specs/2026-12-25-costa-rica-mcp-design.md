@@ -109,7 +109,9 @@ Every successful response carries a `source` object:
 
 Hacienda gives no publication date for a taxpayer or a CABYS code. There, `as_of` is `null` and `as_of_note` says "The source doesn't publish a date". The server doesn't fill the gap with today's date.
 
-**A taxpayer has no `retrieved_at`.** The cache is shared by everyone who uses a server, so the original time of a cached answer would tell whoever asks for an ID that someone else had asked for it, and when. `as_of_note` says instead, in every answer, that it can be up to 12 hours old. A cached answer and a new one have the same fields and the same note. Whoever tries can still guess that an answer was cached, though not since when: it comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
+**A taxpayer has no `retrieved_at`.** The cache is shared by everyone who uses a server, so the original time of a cached answer would tell whoever asks for an ID that someone else had asked for it, and when. `as_of_note` says instead, in every answer, that it can be up to 12 hours old. A cached answer and a new one have the same fields and the same note. Whoever tries can still learn that an answer was cached: it comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
+
+Whoever keeps asking also sees when the answer is dropped, and can work back to when the ID was looked up. So a found taxpayer is kept for a random time between 6 and 12 hours. That bounds the lookup to a window of 6 hours, or less if they started to ask soon after it. A `not_found` is kept for exactly 1 hour, so its lookup can be dated. Nothing tells who looked an ID up.
 
 In the two exchange rate tools, one call can have many rates and more than one institution. Each rate or item names its source, and `sources` has the object above once for each institution. A copy in each of 100 items would be most of the answer. When the rates have different dates, `as_of` is `null` and its note says that each rate has its own. `retrieved_at` is the oldest one. **(call)**
 
@@ -335,7 +337,7 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | A rate whose date is in the past, or today's once it is dated today | No expiry. A published rate doesn't change |
 | Today's rate while the source still shows an earlier date | 10 minutes |
 | A date the source has no rate for, when the same answer has a rate before it and one after it | 1 hour |
-| Taxpayer | 12 hours |
+| Taxpayer | A random time between 6 and 12 hours, for the reason in 4.1 |
 | Taxpayer or CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
 | Indicators, if the answer has values | 6 hours |
@@ -389,7 +391,7 @@ The platform is chosen before the deployment, with the author's approval.
 A cédula física lookup returns a person's name. It is public data, but it is personal.
 
 - Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
-- Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be guessed.
+- Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be learned.
 - Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 
 ## 9. Architecture
