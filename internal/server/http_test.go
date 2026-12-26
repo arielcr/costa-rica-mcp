@@ -317,6 +317,94 @@ func TestARequestEnds(t *testing.T) {
 	}
 }
 
+// behindAProxy is the whole handler with one proxy in front of it, and a way to
+// send it a request with the X-Forwarded-For that arrives.
+func behindAProxy(t *testing.T) func(forwarded string) *httptest.ResponseRecorder {
+	t.Helper()
+	s, c, _ := remote(t, server.HTTPConfig{TrustedProxies: 1})
+	h := server.NewHTTPHandler(s, c)
+	return func(forwarded string) *httptest.ResponseRecorder {
+		r := post(t, "/mcp", toolsList)
+		r.RemoteAddr = "192.0.2.1:1234" // of the proxy
+		r.Header.Set("X-Forwarded-For", forwarded)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+}
+
+// spend sends n requests of one client and requires that all pass.
+func spend(t *testing.T, send func(string) *httptest.ResponseRecorder, client string, n int) {
+	t.Helper()
+	for i := range n {
+		require.Equal(t, http.StatusOK, send(client).Code, "request %d of %s", i+1, client)
+	}
+}
+
+func TestTheHandlerLimitsEachClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		send := behindAProxy(t)
+		spend(t, send, "198.51.100.7", 40)
+
+		got := send("198.51.100.7")
+
+		assert.Equal(t, http.StatusTooManyRequests, got.Code)
+		assert.Equal(t, "1", got.Header().Get("Retry-After"))
+		spend(t, send, "198.51.100.8", 1)
+		// What a client writes before the address its proxy adds changes nothing.
+		assert.Equal(t, http.StatusTooManyRequests, send("203.0.113.9, 198.51.100.7").Code)
+	})
+}
+
+func TestTheHandlerLimitsAllClients(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		send := behindAProxy(t)
+		spend(t, send, "198.51.100.1", 40)
+		spend(t, send, "198.51.100.2", 10)
+		assert.Equal(t, http.StatusTooManyRequests, send("198.51.100.3").Code)
+
+		// The total comes back at 50 a second. Half a second is short of its
+		// burst, which would hide a faster refill.
+		time.Sleep(500 * time.Millisecond)
+
+		spend(t, send, "198.51.100.3", 25)
+		assert.Equal(t, http.StatusTooManyRequests, send("198.51.100.4").Code)
+	})
+}
+
+// unread is a body that says whether anything read it.
+type unread struct{ read bool }
+
+func (u *unread) Read([]byte) (int, error) {
+	u.read = true
+	return 0, io.EOF
+}
+
+// A refusal costs as little as it can: nothing of the body is taken in.
+func TestTheBodyOfARefusedRequestIsNotRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, c, _ := remote(t, server.HTTPConfig{PublicHost: "mcp.example.com"})
+		h := server.NewHTTPHandler(s, c)
+		send := func(host string, body io.Reader) int {
+			r := httptest.NewRequest(http.MethodPost, "http://"+host+"/mcp", body)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			return w.Code
+		}
+
+		body := &unread{}
+		require.Equal(t, http.StatusForbidden, send("other.example.com", body))
+		assert.False(t, body.read, "of another host")
+
+		for range 40 {
+			send("mcp.example.com", strings.NewReader(toolsList))
+		}
+		body = &unread{}
+		require.Equal(t, http.StatusTooManyRequests, send("mcp.example.com", body))
+		assert.False(t, body.read, "over the limit")
+	})
+}
+
 func TestTimeouts(t *testing.T) {
 	s, c, _ := remote(t, server.HTTPConfig{})
 
