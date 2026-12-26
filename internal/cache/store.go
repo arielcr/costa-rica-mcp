@@ -1,5 +1,8 @@
 // Package cache keeps in memory what the sources answered, so that the same
 // question isn't asked twice.
+//
+// The LRU is written here because each value needs a ttl of its own and an age
+// by the wall clock, which goes on while a computer sleeps.
 package cache
 
 import (
@@ -26,7 +29,7 @@ const loadTimeout = 14 * time.Second
 // Store keeps up to a number of values, each for its own time, and forgets the
 // least recently used one first. A value leaves memory when its time ends,
 // whether or not anyone asks for it. A value is shared with everyone who reads it,
-// so nothing may write to it, to what its slices and pointers hold included.
+// so nothing may write to it, nor to what its slices and pointers hold.
 type Store[V any] struct {
 	size  int
 	loads singleflight.Group
