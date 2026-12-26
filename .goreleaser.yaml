@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# What a tag publishes, through .github/workflows/release.yml. `make snapshot`
+# builds all of it and publishes nothing.
+version: 2
+
+project_name: costa-rica-mcp
+
+builds:
+  - id: costa-rica-mcp
+    main: ./cmd/costa-rica-mcp
+    binary: costa-rica-mcp
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # Times come from the commit, so that building it again gives the same
+    # bytes.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+      # With the v, so that `version` says the same as after `go install`.
+      - -X github.com/arielcr/costa-rica-mcp/internal/cli.buildVersion=v{{ .Version }}
+
+archives:
+  - id: costa-rica-mcp
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    builds_info:
+      owner: root
+      group: root
+      mode: 0755
+      mtime: "{{ .CommitDate }}"
+    files:
+      - src: LICENSE
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+      - src: README.md
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+      - src: CHANGELOG.md
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+release:
+  prerelease: auto
+  # So that a release that failed half way can be run again: it takes up the
+  # draft that is there and uploads over the files that already got to it.
+  use_existing_draft: true
+  replace_existing_artifacts: true
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-SNAPSHOT-{{ .ShortCommit }}"
+
+# A cask, because GoReleaser v2 has deprecated its formulas.
+homebrew_casks:
+  - name: costa-rica-mcp
+    ids: [costa-rica-mcp]
+    binaries: [costa-rica-mcp]
+    description: "Unofficial MCP server for Costa Rican public data"
+    homepage: "https://github.com/arielcr/costa-rica-mcp"
+    repository:
+      owner: arielcr
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    # The tap keeps the last final release: a prerelease leaves it alone.
+    skip_upload: auto
+    # macOS refuses to run a downloaded binary that nobody signed, and these
+    # aren't, so installing takes the quarantine mark off.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/costa-rica-mcp"]
+          end
+
+# The image of the remote server, built from the same Dockerfile that CI builds
+# and checks. It compiles for itself, so GoReleaser's binaries go unused and
+# its context needs the sources. GoReleaser warns about that, as expected.
+dockers_v2:
+  - images:
+      - ghcr.io/arielcr/costa-rica-mcp
+    tags:
+      - "v{{ .Version }}"
+      # A prerelease doesn't move latest. An empty tag is ignored.
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    extra_files:
+      # So that this build reads the same files as `make image`.
+      - .dockerignore
+      - go.mod
+      - go.sum
+      - cmd
+      - internal
+    build_args:
+      VERSION: "v{{ .Version }}"
+    # The Dockerfile has the labels that don't change.
+    labels:
+      org.opencontainers.image.version: "v{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+    # Attached only when the image is pushed, not in a snapshot. It needs a
+    # builder that can attest, such as the one the release workflow sets up.
+    sbom: true

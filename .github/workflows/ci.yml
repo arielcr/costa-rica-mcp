@@ -45,3 +45,30 @@ jobs:
       # Built and checked here, and pushed nowhere.
       - run: make image
       - run: scripts/image-check.sh
+
+  # So that a mistake in .goreleaser.yaml shows in the pull request that makes
+  # it, and not when a tag is pushed.
+  goreleaser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.x"
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.7
+          args: check
+      # check only reads the file. A snapshot also runs its templates, builds
+      # every archive and the cask, and builds the images in GoReleaser's own
+      # context, which lacks whatever extra_files doesn't name. It publishes
+      # nothing.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.7
+          args: release --snapshot --clean
