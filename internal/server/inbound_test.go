@@ -212,3 +212,9 @@ func TestManyCallsAtOnce(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// A request ends in time for its call to answer, and a stop never cuts one,
+// only while these three add up.
+func TestTheTimesAddUp(t *testing.T) {
+	assert.LessOrEqual(t, readTimeout+callTimeout, requestTimeout)
+}

@@ -1,8 +1,10 @@
 package server_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -17,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/rates"
 	"github.com/arielcr/costa-rica-mcp/internal/server"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
@@ -464,13 +467,84 @@ func TestTheTimeOfARequestIncludesItsBody(t *testing.T) {
 	})
 }
 
+// oneConnection is a listener with one connection in memory, whose timeouts go
+// by the clock of a synctest.
+type oneConnection chan net.Conn
+
+func (l oneConnection) Accept() (net.Conn, error) {
+	if c, ok := <-l; ok {
+		return c, nil
+	}
+	return nil, net.ErrClosed
+}
+func (l oneConnection) Close() error { close(l); return nil }
+func (oneConnection) Addr() net.Addr { return &net.TCPAddr{} }
+
+// A request has 5 seconds to arrive, which leaves the 20 of a call inside its
+// 25. So a call that runs out of time still says so.
+func TestARequestArrivesInTimeForItsCall(t *testing.T) {
+	const call = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"waits"}}`
+	waits := func(s *mcp.Server, _ *slog.Logger) {
+		mcp.AddTool(s, &mcp.Tool{Name: "waits"}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+			<-ctx.Done()
+			return tools.ErrorResult(&domain.Error{Kind: domain.KindSourceUnavailable, Message: "it ran out of time"}), nil, nil
+		})
+	}
+	tests := map[string]struct {
+		arrives time.Duration // when the end of the body does
+		status  int
+		want    string
+		takes   time.Duration
+	}{
+		"just in time": {4999 * time.Millisecond, http.StatusOK, "it ran out of time", 24999 * time.Millisecond},
+		"too slow":     {5001 * time.Millisecond, http.StatusBadRequest, "the body couldn't be read", 5 * time.Second},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				log := slog.New(slog.DiscardHandler)
+				srv := server.NewHTTPServer(server.New("v0", log, waits), server.HTTPConfig{Log: log})
+				client, served := net.Pipe()
+				l := make(oneConnection, 1)
+				l <- served
+				go func() { _ = srv.Serve(l) }() // until the Close below
+				defer func() {
+					assert.NoError(t, client.Close())
+					assert.NoError(t, srv.Close())
+				}()
+				start := time.Now()
+				go func() {
+					// A write fails once the server has given up, which is expected.
+					_, _ = fmt.Fprintf(client, "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"+
+						"Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n"+
+						"Content-Length: %d\r\n\r\n%s", len(call), call[:10])
+					time.Sleep(tt.arrives)
+					_, _ = io.WriteString(client, call[10:])
+				}()
+
+				res, err := http.ReadResponse(bufio.NewReader(client), nil)
+				require.NoError(t, err)
+				body, err := io.ReadAll(res.Body)
+				require.NoError(t, err)
+				require.NoError(t, res.Body.Close())
+
+				assert.Equal(t, tt.status, res.StatusCode)
+				assert.Contains(t, string(body), tt.want)
+				assert.Equal(t, tt.takes, time.Since(start))
+				time.Sleep(time.Second) // the rest of a slow body is given up
+			})
+		})
+	}
+}
+
 func TestTimeouts(t *testing.T) {
 	s, c, _ := remote(t, server.HTTPConfig{})
 
 	got := server.NewHTTPServer(s, c)
 
-	assert.Equal(t, 5*time.Second, got.ReadHeaderTimeout)
-	assert.Equal(t, 10*time.Second, got.ReadTimeout)
+	// It covers the headers too.
+	assert.Equal(t, 5*time.Second, got.ReadTimeout)
+	assert.Zero(t, got.ReadHeaderTimeout)
 	assert.Equal(t, 30*time.Second, got.WriteTimeout)
 	assert.Equal(t, 120*time.Second, got.IdleTimeout)
 	assert.Equal(t, 16<<10, got.MaxHeaderBytes)

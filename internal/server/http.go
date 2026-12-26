@@ -17,9 +17,15 @@ import (
 )
 
 const (
-	maxBody        = 64 << 10
-	maxHeader      = 16 << 10
-	requestTimeout = 25 * time.Second // more than a call gets
+	maxBody   = 64 << 10
+	maxHeader = 16 << 10
+
+	// A request is at most readTimeout of arriving, headers and body, and
+	// callTimeout of its call: 5 and 20 seconds, which fit in the 25 of
+	// requestTimeout. So a call that runs out of time still answers with its own
+	// error, and no request lasts longer than a stop waits.
+	readTimeout    = 5 * time.Second
+	requestTimeout = 25 * time.Second
 )
 
 // HTTPConfig is how the server is served over HTTP.
@@ -33,11 +39,10 @@ type HTTPConfig struct {
 // anything, as slowly as they like.
 func NewHTTPServer(s *mcp.Server, c HTTPConfig) *http.Server {
 	return &http.Server{
-		Handler:           NewHTTPHandler(s, c),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
+		Handler:      NewHTTPHandler(s, c),
+		ReadTimeout:  readTimeout,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  120 * time.Second,
 		// The default of 1 MB, held by many connections, is a lot of memory.
 		MaxHeaderBytes: maxHeader,
 		ErrorLog:       log.New(httpErrors{c.Log}, "", 0),
