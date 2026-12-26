@@ -20,7 +20,8 @@ const callTimeout = 20 * time.Second
 // Outcomes of a call that are not the kind of an error.
 const (
 	invalidArguments = "invalid_arguments" // the SDK rejected the call
-	canceled         = "canceled"          // the client gave up on it
+	unknownTool      = "unknown_tool"
+	canceled         = "canceled" // the client gave up on it
 )
 
 // observe limits the time of each tool call, contains its panics and logs it.
@@ -48,15 +49,13 @@ func observe(log *slog.Logger) mcp.Middleware {
 				}
 
 				outcome, source := outcomeOf(res, err)
-				attrs := []any{"tool", name, "duration", time.Since(start)}
 				switch {
-				case err == nil:
-				// There is no such tool, and its name is whatever the client sent.
-				case outcome == invalidArguments:
-					attrs = attrs[2:]
-				// The SDK couldn't build the result. Its text can quote the result,
-				// so it goes neither to the client nor to the log.
-				default:
+				case outcome == unknownTool:
+					// The name is whatever the client sent.
+					name = ""
+				case err != nil:
+					// The SDK couldn't build the result. Its text can quote the
+					// result, so it goes neither to the client nor to the log.
 					log.ErrorContext(ctx, "the SDK couldn't encode a result", "tool", name)
 					res, err = tools.ErrorResult(tools.InternalError()), nil
 				}
@@ -65,7 +64,11 @@ func observe(log *slog.Logger) mcp.Middleware {
 				if outcome != "ok" && errors.Is(ctx.Err(), context.Canceled) {
 					outcome = canceled
 				}
-				attrs = append(attrs, "outcome", outcome)
+				var attrs []any
+				if name != "" {
+					attrs = append(attrs, "tool", name)
+				}
+				attrs = append(attrs, "duration", time.Since(start), "outcome", outcome)
 				if source != "" {
 					attrs = append(attrs, "source", source)
 				}
@@ -76,13 +79,15 @@ func observe(log *slog.Logger) mcp.Middleware {
 	}
 }
 
-// outcomeOf is "ok", the kind of the error or invalidArguments. source is where
-// a failure came from, a fixed name and never input.
+// outcomeOf is "ok", the kind of the error, invalidArguments or unknownTool.
+// source is where a failure came from, a fixed name and never input.
 func outcomeOf(res mcp.Result, err error) (outcome, source string) {
 	if err != nil {
 		var rejected *jsonrpc.Error
 		if errors.As(err, &rejected) && rejected.Code == jsonrpc.CodeInvalidParams {
-			return invalidArguments, ""
+			// Arguments that don't match the schema come back as a result, so
+			// this is the SDK not finding the tool.
+			return unknownTool, ""
 		}
 		return string(domain.KindInternal), ""
 	}

@@ -123,7 +123,7 @@ func TestLogsOfAnUnknownTool(t *testing.T) {
 	_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "lookup_112340567"})
 
 	require.Error(t, err)
-	assert.Contains(t, log.String(), "outcome=invalid_arguments")
+	assert.Contains(t, log.String(), "outcome=unknown_tool")
 	assert.NotContains(t, log.String(), "112340567")
 	assert.NotContains(t, log.String(), "tool=")
 }
