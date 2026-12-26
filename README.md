@@ -148,12 +148,12 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 
 **A past date while Hacienda's history was down.** Asked "What was Costa Rica's official USD exchange rate on March 16, 2026?", it called `get_exchange_rate`, got an error twice and gave no number:
 
-> I couldn't get the March 16, 2026 rate. The source, Ministerio de Hacienda, gave no usable answer on two attempts. I won't quote a figure from memory, because it could be wrong.
+> I couldn't get the March 16, 2026 rate. The source, Ministerio de Hacienda, gave no usable answer on two attempts. I won't quote a figure from memory because it could be wrong.
 >
 > Options:
-> - **Retry later:** ask me again, as the error says to try later.
-> - **Check it yourself:** the Banco Central de Costa Rica (BCCR) publishes the official buy (compra) and sell (venta) rates by date at bccr.fi.cr.
-> - **Add a fallback:** a copy of this MCP server run on your own computer can also read the BCCR directly, with a free token in `BCCR_TOKEN`.
+> - **Retry later:** ask me again, since the error says to try again later.
+> - **Use the central bank (BCCR) as a source:** if the `costa-rica` server runs on your own computer, set a free BCCR token in `BCCR_TOKEN`.
+> - **Check it yourself:** look up the "tipo de cambio de referencia" (compra/venta) for that date on the BCCR site, https://www.bccr.fi.cr.
 
 ## Exchange rates
 
