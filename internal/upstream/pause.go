@@ -71,7 +71,7 @@ func (c *Client) failed(ctx context.Context, op, cause string) error {
 func (c *Client) refused(ctx context.Context, op string) error {
 	c.warnFailed(ctx, op, "status 403")
 	c.count(ctx, op, aRefusal)
-	return c.unavailable(c.source+" refused this request, maybe because of its text. Simpler text may work",
+	return c.unavailable(c.source+" refused this request, and would probably refuse it again. In a search, simpler words may work",
 		c.pauseLeft(op))
 }
 

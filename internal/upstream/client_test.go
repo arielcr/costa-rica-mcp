@@ -527,6 +527,8 @@ func TestAttackerCannotSwitchTheServerOff(t *testing.T) {
 		for round := 1; round <= 2; round++ {
 			for i := range 5 {
 				e := requireError(t, attack(), domain.KindSourceUnavailable)
+				assert.Contains(t, e.Message, "Hacienda refused this request, and would probably refuse it again. "+
+					"In a search, simpler words may work")
 				if i < 4 {
 					assert.Zero(t, e.RetryAfter)
 				} else {
