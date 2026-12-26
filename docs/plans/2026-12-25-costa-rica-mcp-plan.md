@@ -697,3 +697,9 @@ func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET 
 - [ ] **Step 4: Commit** `build: release binaries, a Homebrew cask and a Docker image`.
 
 **Close the milestone and stop for review.** Then ask, one at a time, about pushing, tagging, deploying and publishing to the MCP registry.
+
+---
+
+# After Milestone 6
+
+- [ ] **A second GIF, in the remote connector section of both READMEs.** It is recorded in claude.ai with the live connector, so it waits until the remote server is deployed.
