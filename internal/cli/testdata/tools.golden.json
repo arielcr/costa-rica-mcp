@@ -2,6 +2,257 @@
   {
     "annotations": {
       "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Converts amounts between US dollars (USD) and Costa Rican colones (CRC) with the official reference exchange rate (tipo de cambio de referencia) of Costa Rica's central bank (BCCR), each amount with its own currency and date. Send up to 100 amounts in one call instead of one call for each, for example all the invoices (facturas) of a month. rate_type is sell (venta) by default: Article 15 of the Ley del IVA asks for it in invoices, at the date of the taxable event (hecho generador), which may not be the day of the invoice. Use buy (compra) only if the user asks for it. An amount already in the target currency passes through unchanged and counts in the total. An item that can't be converted has an error and doesn't stop the others: the total leaves it out, and failed_items says how many, so tell the user which ones failed. A date without a rate isn't replaced by another one. It isn't the rate of a bank's window (ventanilla), and there is no other currency.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "description": "Required. Digits with an optional decimal dot, preferably as a string, such as 1500.75",
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "currency": {
+                "description": "Required. The currency of the amount: USD or CRC",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "date": {
+                "description": "The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "ref": {
+                "description": "Your own label for the item, such as an invoice number, returned as is. At most 64 characters",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "rate_type": {
+          "description": "sell (venta), the default and the one the VAT law asks for in invoices, or buy (compra). It applies in both directions",
+          "enum": [
+            "sell",
+            "buy"
+          ],
+          "type": "string"
+        },
+        "to": {
+          "description": "The currency to convert every item to",
+          "enum": [
+            "USD",
+            "CRC"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "items"
+      ],
+      "type": "object"
+    },
+    "name": "convert_currency",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "converted_items": {
+          "type": "integer"
+        },
+        "failed_items": {
+          "description": "Items that the total leaves out",
+          "type": "integer"
+        },
+        "items": {
+          "description": "One for each item, in the same order",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "converted": {
+                "description": "In the currency to, rounded to 2 decimals",
+                "type": "string"
+              },
+              "currency": {
+                "enum": [
+                  "USD",
+                  "CRC"
+                ],
+                "type": "string"
+              },
+              "error": {
+                "additionalProperties": false,
+                "description": "Why the item wasn't converted",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "retry_after_seconds": {
+                    "type": "integer"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "message"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "note": {
+                "description": "Why the rate's date isn't the requested one",
+                "type": "string"
+              },
+              "rate": {
+                "description": "Colones (CRC) per US dollar, never rounded. Absent if the item was already in the currency to",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "rate_date": {
+                "description": "The day the rate is of",
+                "format": "date",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "ref": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "requested_date": {
+                "format": "date",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "source": {
+                "description": "The institution, described in sources",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "rate_type": {
+          "description": "The rate that was applied",
+          "enum": [
+            "sell",
+            "buy"
+          ],
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "format": "date",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "as_of_note": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "retrieved_at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reference",
+              "url",
+              "as_of",
+              "retrieved_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "to": {
+          "enum": [
+            "USD",
+            "CRC"
+          ],
+          "type": "string"
+        },
+        "total": {
+          "description": "The sum of the converted items, in the currency to. It leaves out the failed ones, and is null if all failed",
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "to",
+        "rate_type",
+        "items",
+        "total",
+        "converted_items",
+        "failed_items",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "title": "Convert amounts between US dollars and colones"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": true
     },
@@ -279,6 +530,176 @@
       "type": "object"
     },
     "title": "Get a CABYS code"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Gets the official reference exchange rate (tipo de cambio de referencia) of the US dollar in colones from Costa Rica's central bank (Banco Central de Costa Rica, BCCR): buy (compra) and sell (venta), each with its date. Ask without arguments for today's, with date for one day, or with from and to for a range of up to 92 days. It isn't the rate of a bank's window (ventanilla), and there is no other currency. Weekends and holidays (fines de semana y feriados) have their own rate, so ask for a date as it is, without moving it to a business day. If today's rate isn't out yet, the latest one is given and note says so. If a past date has no rate, the error says which ones are close: let the user choose, and don't use one as if it were that day's. In a range, missing_dates lists the days without a rate. To convert amounts, such as those of invoices (facturas), use convert_currency.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "One day, as YYYY-MM-DD. Today in Costa Rica if omitted along with from and to. For an invoice (factura), Article 15 of the Ley del IVA asks for the rate in force at the taxable event (hecho generador), which may not be the day of the invoice",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "from": {
+          "description": "The first day of a range, as YYYY-MM-DD. Use it with to, and without date",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "to": {
+          "description": "The last day of a range, as YYYY-MM-DD. Both ends are included, and a range has at most 92 days",
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_exchange_rate",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "missing_dates": {
+          "description": "Days of the range that have no rate",
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "rates": {
+          "description": "In the order of their dates",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "buy": {
+                "additionalProperties": false,
+                "description": "compra",
+                "properties": {
+                  "date": {
+                    "description": "The day the rate is of",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "description": "Colones (CRC) per US dollar, never rounded",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rate",
+                  "date"
+                ],
+                "type": "object"
+              },
+              "note": {
+                "description": "Why a rate's date isn't the requested one",
+                "type": "string"
+              },
+              "requested_date": {
+                "format": "date",
+                "type": "string"
+              },
+              "sell": {
+                "additionalProperties": false,
+                "description": "venta, the one the VAT law asks for in invoices",
+                "properties": {
+                  "date": {
+                    "description": "The day the rate is of",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "description": "Colones (CRC) per US dollar, never rounded",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rate",
+                  "date"
+                ],
+                "type": "object"
+              },
+              "source": {
+                "description": "The institution, described in sources",
+                "type": "string"
+              }
+            },
+            "required": [
+              "requested_date",
+              "buy",
+              "sell",
+              "source"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "sources": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "format": "date",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "as_of_note": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "retrieved_at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reference",
+              "url",
+              "as_of",
+              "retrieved_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "rates",
+        "missing_dates",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "title": "Get Costa Rica's official exchange rate of the US dollar"
   },
   {
     "annotations": {

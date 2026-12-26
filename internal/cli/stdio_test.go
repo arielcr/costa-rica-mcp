@@ -103,7 +103,7 @@ func TestStopWithACallInFlight(t *testing.T) {
 			close(asked)
 			<-r.Context().Done() // it never answers
 			return nil, r.Context().Err()
-		}))
+		}), "")
 		require.NoError(t, err)
 
 		ctx, stop := context.WithCancel(t.Context())

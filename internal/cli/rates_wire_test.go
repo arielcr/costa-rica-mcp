@@ -1,0 +1,181 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	haciendaHost = "api.hacienda.go.cr"
+	bccrHost     = "apim.bccr.fi.cr"
+	token        = "not-a-real-token"
+)
+
+// rateHosts answers the history of rates for both institutions and records who
+// was asked. Hacienda has the days around 2026-03-13 and not that one. Both
+// answers reach the ends of the window of that date, so a cache keeps every day
+// of it.
+type rateHosts struct {
+	t          *testing.T
+	bccrStatus int // of every answer of the BCCR, 200 if zero
+
+	mu    sync.Mutex
+	asked []string // hosts, in order
+}
+
+func (h *rateHosts) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.mu.Lock()
+	h.asked = append(h.asked, r.URL.Host)
+	h.mu.Unlock()
+
+	switch r.URL.Host {
+	case haciendaHost:
+		assert.Empty(h.t, r.Header.Get("Authorization"), "Hacienda never sees the token")
+		assert.Equal(h.t, "/indicadores/tc/dolar/historico", r.URL.Path)
+		return respond(http.StatusOK, `[{"fecha":"2026-03-06","compra":499,"venta":509},`+
+			`{"fecha":"2026-03-11","compra":500,"venta":510},`+
+			`{"fecha":"2026-03-14","compra":501,"venta":511},`+
+			`{"fecha":"2026-03-20","compra":503,"venta":513}]`)
+	case bccrHost:
+		assert.Equal(h.t, "Bearer "+token, r.Header.Get("Authorization"))
+		assert.Equal(h.t, "/SDDE/api/Bccr.GE.SDDE.Publico.Indicadores.API/cuadro/1/series", r.URL.Path)
+		if h.bccrStatus != 0 {
+			return respond(h.bccrStatus, "")
+		}
+		return respond(http.StatusOK, `{"estado":true,"datos":[{"indicadores":[`+
+			`{"codigoIndicador":"317","series":`+series("502")+`},`+
+			`{"codigoIndicador":"318","series":`+series("512")+`}]}]}`)
+	}
+	h.t.Errorf("unknown host %s", r.URL.Host)
+	return nil, errors.New("unknown host")
+}
+
+// series is an indicator of the BCCR with value on three days of the window.
+func series(value string) string {
+	days := make([]string, 0, 3)
+	for _, day := range []string{"2026-03-06", "2026-03-13", "2026-03-20"} {
+		days = append(days, `{"fecha":"`+day+`","valorDatoPorPeriodo":`+value+`}`)
+	}
+	return "[" + strings.Join(days, ",") + "]"
+}
+
+func (h *rateHosts) hosts() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.asked
+}
+
+// stdio connects to the server that the stdio command serves, with BCCR_TOKEN
+// as given, and returns its log.
+func stdio(t *testing.T, env string, transport http.RoundTripper) (*mcp.ClientSession, *bytes.Buffer) {
+	t.Helper()
+	t.Setenv("BCCR_TOKEN", env)
+	var log bytes.Buffer
+	srv, err := stdioServer(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})), transport)
+	require.NoError(t, err)
+	clientSide, serverSide := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(t.Context(), serverSide, nil)
+	require.NoError(t, err)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(), clientSide, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, cs.Close())
+		assert.NoError(t, ss.Wait())
+	})
+	return cs, &log
+}
+
+func rateOf(t *testing.T, cs *mcp.ClientSession, date string) (*mcp.CallToolResult, string) {
+	t.Helper()
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_exchange_rate", Arguments: map[string]any{"date": date}})
+	require.NoError(t, err)
+	return res, res.Content[0].(*mcp.TextContent).Text
+}
+
+func TestStdioWithoutATokenAsksHaciendaOnly(t *testing.T) {
+	for name, env := range map[string]string{"unset": "", "blank": " \n"} {
+		t.Run(name, func(t *testing.T) {
+			h := &rateHosts{t: t}
+			cs, _ := stdio(t, env, h)
+
+			res, got := rateOf(t, cs, "2026-03-13")
+
+			assert.True(t, res.IsError)
+			assert.Contains(t, got, `"kind":"not_found"`)
+			assert.Equal(t, []string{haciendaHost}, h.hosts())
+		})
+	}
+}
+
+// The repeat costs no request, which fails if a source is wired past its cache.
+func TestStdioWithATokenAsksHaciendaThenTheBCCR(t *testing.T) {
+	h := &rateHosts{t: t}
+	cs, log := stdio(t, " "+token+"\n", h)
+
+	for range 2 {
+		res, got := rateOf(t, cs, "2026-03-13")
+
+		require.False(t, res.IsError, got)
+		assert.Contains(t, got, `"rate":"512"`)
+		assert.Contains(t, got, `"source":"Banco Central de Costa Rica"`)
+	}
+
+	assert.Equal(t, []string{haciendaHost, bccrHost}, h.hosts())
+	assert.NotContains(t, log.String(), token)
+}
+
+func TestTheTokenIsInNoLogAndNoError(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusInternalServerError} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			cs, log := stdio(t, token, &rateHosts{t: t, bccrStatus: status})
+
+			res, got := rateOf(t, cs, "2026-03-13")
+
+			assert.True(t, res.IsError)
+			assert.Contains(t, got, `"kind":"source_unavailable"`)
+			assert.NotContains(t, got, token)
+			assert.Contains(t, log.String(), "tool call")
+			assert.NotContains(t, log.String(), token)
+		})
+	}
+}
+
+// The BCCR's own limit is one request per second, with no burst.
+func TestTheBCCRIsAskedOncePerSecond(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &rateHosts{t: t}
+		// The clock of the test is in 2000, before the days of the answers.
+		cs, _ := stdio(t, token, roundTripper(func(r *http.Request) (*http.Response, error) {
+			res, err := h.RoundTrip(r)
+			if r.URL.Host == bccrHost {
+				return respond(http.StatusOK, `{"estado":true,"datos":[]}`)
+			}
+			assert.NoError(t, err)
+			_ = res.Body.Close()
+			return respond(http.StatusOK, `[]`)
+		}))
+		start := time.Now()
+
+		_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "convert_currency", Arguments: map[string]any{
+			"to": "CRC", "items": []any{
+				map[string]any{"amount": "1", "currency": "USD", "date": "1990-01-01"},
+				map[string]any{"amount": "1", "currency": "USD", "date": "1995-01-01"},
+			},
+		}})
+
+		require.NoError(t, err)
+		assert.Len(t, h.hosts(), 4)
+		assert.Equal(t, time.Second, time.Since(start))
+	})
+}

@@ -3,12 +3,17 @@ package cli
 import (
 	"log/slog"
 	"net/http"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/arielcr/costa-rica-mcp/internal/adapter/bccr"
 	"github.com/arielcr/costa-rica-mcp/internal/adapter/hacienda"
 	"github.com/arielcr/costa-rica-mcp/internal/cache"
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
+	"github.com/arielcr/costa-rica-mcp/internal/rates"
 	"github.com/arielcr/costa-rica-mcp/internal/server"
 	"github.com/arielcr/costa-rica-mcp/internal/territory"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
@@ -24,25 +29,59 @@ const (
 	repository        = "https://github.com/arielcr/costa-rica-mcp"
 )
 
+// The BCCR's threshold isn't known, so it is asked gently.
+const (
+	bccrURL       = "https://apim.bccr.fi.cr/SDDE/api/Bccr.GE.SDDE.Publico.Indicadores.API"
+	bccrPerSecond = 1
+	bccrBurst     = 1
+)
+
+// stdioServer is the server of the stdio command. The token of the BCCR comes
+// from the environment only: a flag would show up in the list of processes.
+func stdioServer(log *slog.Logger, transport http.RoundTripper) (*mcp.Server, error) {
+	return newServer(log, transport, strings.TrimSpace(os.Getenv("BCCR_TOKEN")))
+}
+
 // newServer wires the server that every transport serves. transport is nil
 // except in tests: upstream then makes one that sends each request only once.
-func newServer(log *slog.Logger, transport http.RoundTripper) (*mcp.Server, error) {
+// Without a bccrToken, the rates come from Hacienda alone.
+func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) (*mcp.Server, error) {
 	divisions, err := territory.Load()
 	if err != nil {
 		return nil, err
 	}
-	// One client for the whole process: its limit and pauses hold for all calls.
+	userAgent := "costa-rica-mcp/" + version() + " (+" + repository + ")"
+	// One client for each host and the whole process: its limit and pauses hold
+	// for all calls.
 	source := hacienda.New(upstream.New(upstream.Config{
 		Source:    domain.Hacienda,
 		BaseURL:   haciendaURL,
 		PerSecond: haciendaPerSecond,
 		Burst:     haciendaBurst,
-		UserAgent: "costa-rica-mcp/" + version() + " (+" + repository + ")",
+		UserAgent: userAgent,
 		Transport: transport,
 		Log:       log,
 	}))
 	taxpayers := cache.NewTaxpayers(source.Taxpayer, log)
 	cabys := cache.NewCabys(source.SearchCabys, source.CabysItem, log)
+
+	// In the order they are asked. Each one is cached, which also bounds the
+	// time it gets of a call.
+	rateSources := []rates.Source{cache.NewRates(source, time.Now, log)}
+	if bccrToken != "" {
+		central := bccr.New(upstream.New(upstream.Config{
+			Source:    domain.BCCR,
+			BaseURL:   bccrURL,
+			PerSecond: bccrPerSecond,
+			Burst:     bccrBurst,
+			UserAgent: userAgent,
+			Header:    http.Header{"Authorization": {"Bearer " + bccrToken}},
+			Transport: transport,
+			Log:       log,
+		}))
+		rateSources = append(rateSources, cache.NewRates(central, time.Now, log))
+	}
+	exchange := rates.NewService(time.Now, rateSources...)
 
 	return server.New(version(), log,
 		tools.ValidateID(),
@@ -50,5 +89,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper) (*mcp.Server, erro
 		tools.LookupTaxpayer(taxpayers),
 		tools.SearchCabys(cabys),
 		tools.GetCabys(cabys),
+		tools.GetExchangeRate(exchange, time.Now),
+		tools.ConvertCurrency(exchange, time.Now),
 	), nil
 }

@@ -39,6 +39,8 @@ func fixtures(t *testing.T) http.RoundTripper {
 		"/fe/cabys?q=desarrollo+web&top=25": "cabys-search.json",
 		"/fe/cabys?q=zzzqqq&top=25":         "cabys-search-empty.json",
 		"/fe/cabys?codigo=8314100000200":    "cabys-code.json",
+
+		"/indicadores/tc/dolar/historico?d=2026-03-09&h=2026-03-23": "rate-history.synthetic.json",
 	}
 	return roundTripper(func(r *http.Request) (*http.Response, error) {
 		assert.Equal(t, "https://api.hacienda.go.cr", r.URL.Scheme+"://"+r.URL.Host)
@@ -64,7 +66,7 @@ func served(t *testing.T) (*mcp.ClientSession, []*mcp.Tool) {
 // connect is served with the answers of transport.
 func connect(t *testing.T, transport http.RoundTripper) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	srv, err := newServer(slog.New(slog.DiscardHandler), transport)
+	srv, err := newServer(slog.New(slog.DiscardHandler), transport, "")
 	require.NoError(t, err)
 	clientSide, serverSide := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(t.Context(), serverSide, nil)
@@ -113,6 +115,16 @@ func TestResultsFitTheirSchema(t *testing.T) {
 		"lookup_taxpayer": {{"id": "4-000-004017"}},
 		"search_cabys":    {{"query": "desarrollo web"}, {"query": "zzzqqq", "limit": 25}},
 		"get_cabys":       {{"code": "83141 0000 0200"}},
+		// Past days only: a rate of today would be too old sooner or later.
+		"get_exchange_rate": {{"date": "2026-03-16"}, {"from": "2026-03-14", "to": "2026-03-18"}},
+		"convert_currency": {
+			{"to": "CRC", "items": []any{
+				map[string]any{"amount": "100", "currency": "USD", "date": "2026-03-16", "ref": "a"},
+				map[string]any{"amount": 1500, "currency": "CRC"},
+				map[string]any{"amount": "1,000", "currency": "USD"},
+			}},
+			{"to": "USD", "items": []any{map[string]any{"amount": "1", "currency": "USD"}}},
+		},
 	}
 	cs, listed := served(t)
 	require.Len(t, samples, len(listed), "give every tool a sample call, and only those")
