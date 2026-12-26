@@ -234,6 +234,38 @@ func TestGetIndicatorOfARange(t *testing.T) {
 	}, source.asked)
 }
 
+// A replaced series stops, and a range would end there without a word.
+func TestGetIndicatorOfARangeThatEndsEarly(t *testing.T) {
+	note := func(found, age, to string) string {
+		return "The latest value found in this range is dated " + found + ", more than " + age +
+			" days before " + to + ". The BCCR may have replaced the series"
+	}
+	tests := map[string]struct {
+		indicator, to string
+		source        *indicatorSource
+		note          string
+	}{
+		"monthly, 75 days before": {"inflacion_interanual", "2027-01-14", formerInflation(t), ""},
+		"monthly, 76 days before": {"inflacion_interanual", "2027-01-15", formerInflation(t), note("2026-10-31", "75", "2027-01-15")},
+		"daily, 7 days before":    {"tasa_basica_pasiva", "2026-12-25", observed(t, "2026-12-18", "3.5"), ""},
+		"daily, 8 days before":    {"tasa_basica_pasiva", "2026-12-25", observed(t, "2026-12-17", "3.5"), note("2026-12-17", "7", "2026-12-25")},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cs := onDay(t, "2027-01-20", tt.source)
+
+			got := structured(t, call(t, cs, "get_indicator",
+				map[string]any{"indicator": tt.indicator, "from": "2026-06-01", "to": tt.to}))
+
+			if tt.note == "" {
+				assert.NotContains(t, got, "note")
+				return
+			}
+			assert.Equal(t, tt.note, got["note"])
+		})
+	}
+}
+
 func TestGetIndicatorFailures(t *testing.T) {
 	tests := map[string]struct {
 		args map[string]any

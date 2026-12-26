@@ -706,7 +706,7 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "Gets an economic indicator from Costa Rica's central bank (Banco Central de Costa Rica, BCCR): tasa_basica_pasiva (tasa básica pasiva, TBP), tasa_politica_monetaria (tasa de política monetaria, TPM), tasa_efectiva_dolares (tasa efectiva en dólares, TED) or inflacion_interanual (inflación interanual, from the consumer price index, IPC). The three rates are daily, in percent. Inflation is the change over twelve months, in percent, with one value for each month, dated on its last day: for a month's value, ask for its last day. Ask without dates for the latest value, with date for the latest one up to that day, or with from and to for the values of a range of up to 366 days. If the value isn't of the day or month asked, note says so: tell the user. Values are as published: round them for the user if that helps. For the exchange rate of the dollar, use get_exchange_rate.",
+    "description": "Gets an economic indicator from Costa Rica's central bank (Banco Central de Costa Rica, BCCR): tasa_basica_pasiva (tasa básica pasiva, TBP), tasa_politica_monetaria (tasa de política monetaria, TPM), tasa_efectiva_dolares (tasa efectiva en dólares, TED) or inflacion_interanual (inflación interanual, from the consumer price index, IPC). The three rates are daily, in percent. Inflation is the change over twelve months, in percent, with one value for each month, dated on its last day: for a month's value, ask for its last day. Ask without dates for the latest value, with date for the latest one up to that day, or with from and to for the values of a range of up to 366 days. If the value isn't of the day or month asked, or the values of a range end long before its last day, note says so: tell the user. Values are as published: round them for the user if that helps. For the exchange rate of the dollar, use get_exchange_rate.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -769,7 +769,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Why the value isn't of the day or month asked",
+          "description": "Why the value isn't of the day or month asked, or why a range's values end early",
           "type": "string"
         },
         "requested_date": {

@@ -38,7 +38,7 @@ type getIndicatorResult struct {
 	Frequency     string           `json:"frequency" jsonschema:"daily or monthly"`
 	RequestedDate *domain.Date     `json:"requested_date,omitempty" jsonschema:"The day asked for, absent for a range"`
 	Values        []indicatorValue `json:"values" jsonschema:"In the order of their dates"`
-	Note          string           `json:"note,omitempty" jsonschema:"Why the value isn't of the day or month asked"`
+	Note          string           `json:"note,omitempty" jsonschema:"Why the value isn't of the day or month asked, or why a range's values end early"`
 	Source        domain.Source    `json:"source"`
 }
 
@@ -62,7 +62,8 @@ func GetIndicator(s IndicatorSource, now func() time.Time) Tool {
 			"with one value for each month, dated on its last day: for a month's value, ask for its last day. " +
 			"Ask without dates for the latest value, with date for the latest one up to that day, " +
 			"or with from and to for the values of a range of up to 366 days. " +
-			"If the value isn't of the day or month asked, note says so: tell the user. " +
+			"If the value isn't of the day or month asked, or the values of a range end long before its last day, " +
+			"note says so: tell the user. " +
 			"Values are as published: round them for the user if that helps. " +
 			"For the exchange rate of the dollar, use get_exchange_rate.",
 	}, func(ctx context.Context, in getIndicatorInput) (getIndicatorResult, error) {
@@ -150,7 +151,14 @@ func indicatorOfRange(
 		}
 		return getIndicatorResult{}, noValue(series, why)
 	}
-	return newIndicatorResult(series, series.Observations), nil
+	result := newIndicatorResult(series, series.Observations)
+	// A replaced series stops, and the values would seem to reach to.
+	latest := series.Observations[len(series.Observations)-1].Date
+	if age := i.MaxAge(); latest.DaysUntil(to) > age {
+		result.Note = fmt.Sprintf("The latest value found in this range is dated %s, more than %d days before %s. "+
+			"The BCCR may have replaced the series", latest, age, to)
+	}
+	return result, nil
 }
 
 // noValue says that the source answered without a value, and where.
