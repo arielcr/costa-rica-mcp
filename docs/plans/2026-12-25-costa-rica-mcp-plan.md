@@ -145,7 +145,7 @@ func KindOf(err error) ErrorKind               // KindInternal when err isn't an
 type IDType string // "fisica" (01), "juridica" (02), "dimex" (03), "nite" (04)
 func (t IDType) Code() string
 type IDCheck struct {
-	Normalized string
+	Normalized string   // empty if it fits no type
 	Written    string   // the ID as written without separators, only when it differs from Normalized
 	Types      []IDType // every type the format fits, física first
 	Notes      []string
@@ -165,12 +165,13 @@ func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid
 | `4-000-004017`, and the same with U+2011 or U+2013 dashes, or with non-breaking spaces | `4000004017` | juridica, nite, and a note that the format can't tell them apart |
 | `3-101-a00001` | `3101A00001` | juridica |
 | `155812345678` | same | dimex |
-| `012345678901` | same | none |
-| `1-234-567` | `1234567` | none. The reason shows `1-0234-0567` |
-| `3-101-1234` | `31011234` | none. The reason shows `3-0101-1234` and says that a cédula jurídica has 10 characters |
-| `3-101-12345`, `3-10-123456`, `1-12345-0567` | the digits | none, because the groups fit no type. The reason shows 1-4-4 and 1-3-6 |
-| `1 1234 0567`, `4 - 000 - 004017`, `1558 1234 5678` | the digits | as without separators |
-| `112340567; DROP`, `١٢٣٤٥٦٧٨٩`, empty, 200 digits | | none |
+| `012345678901` | empty | none |
+| `1-234-567` | empty | none. The reason shows `1-0234-0567` |
+| `3-101-1234` | empty | none. The reason says first that a cédula jurídica has 10 characters, then shows `3-0101-1234` |
+| `3-101-12345`, `3-10-123456`, `1-12345-0567`, `100-042005`, `100 042005`, `3101-12345`, `3-101-12-345`, `2-100-042-005` | empty | none, because of where the separators are |
+| `2-100-0042005`, `2-0100-042005`, `1-1234-056789`, `2-1000042005` | empty | none, for the same reason. They aren't a DIMEX |
+| `1 1234 0567`, `11234-0567`, `1-12340567`, `4 - 000 - 004017`, `4000-004017`, `4-000004017`, `1558 1234 5678` | the digits | as without separators |
+| `112340567; DROP`, `١٢٣٤٥٦٧٨٩`, empty, `---`, 41 characters, 200 digits | empty | none |
 
 - [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-0234-0567` gives `102340567`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-1234` and `abc` give `invalid_input`.
 - [ ] **Step 3: Implement.** Only ASCII digits and letters count. Input over 40 bytes is rejected before anything else.
