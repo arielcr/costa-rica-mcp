@@ -282,8 +282,8 @@ func TestTheRateTowardsHacienda(t *testing.T) {
 }
 
 // servingCommand runs the serve command with args until the test ends, and
-// returns its URL.
-func servingCommand(t *testing.T, args ...string) string {
+// returns its URL and the lines that it logs once it listens.
+func servingCommand(t *testing.T, args ...string) (string, <-chan string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	t.Cleanup(cancel)
@@ -305,8 +305,21 @@ func servingCommand(t *testing.T, args ...string) string {
 		line, err := log.ReadString('\n')
 		require.NoError(t, err, "it ended without listening")
 		if addr := regexp.MustCompile(`addr=(\S+)`).FindStringSubmatch(line); addr != nil {
-			go func() { _, _ = io.Copy(io.Discard, log) }()
-			return "http://" + addr[1]
+			lines := make(chan string, 100)
+			go func() {
+				defer close(lines)
+				for {
+					line, err := log.ReadString('\n')
+					if err != nil {
+						return
+					}
+					select {
+					case lines <- line:
+					default: // no test reads that far
+					}
+				}
+			}()
+			return "http://" + addr[1], lines
 		}
 	}
 }
@@ -315,7 +328,7 @@ func servingCommand(t *testing.T, args ...string) string {
 // it the settings.
 func TestTheSettingsOfTheCommandReachTheHandler(t *testing.T) {
 	noSettings(t)
-	url := servingCommand(t, "--public-host", "mcp.example.com", "--trusted-proxies", "1")
+	url, _ := servingCommand(t, "--public-host", "mcp.example.com", "--trusted-proxies", "1")
 	send := func(host, client string) int {
 		r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/mcp", strings.NewReader(listTools))
 		require.NoError(t, err)
@@ -341,6 +354,27 @@ func TestTheSettingsOfTheCommandReachTheHandler(t *testing.T) {
 	require.Equal(t, http.StatusTooManyRequests, code)
 	// Another one behind the same proxy passes only if the proxy is trusted.
 	assert.Equal(t, http.StatusOK, send("mcp.example.com", "198.51.100.8"))
+}
+
+// Without it, what the handler warns of would be lost.
+func TestTheLogOfTheCommandReachesTheHandler(t *testing.T) {
+	noSettings(t)
+	url, log := servingCommand(t, "--trusted-proxies", "1")
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/mcp", strings.NewReader(listTools))
+	require.NoError(t, err)
+
+	// Without the header that the proxy would add, which is warned of.
+	res, err := http.DefaultClient.Do(r)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+
+	// The command ends by itself in time, which closes the channel.
+	for line := range log {
+		if strings.Contains(line, "check the number of trusted proxies") {
+			return
+		}
+	}
+	t.Fatal("no warning in the log")
 }
 
 // process is a running serve command.
