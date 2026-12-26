@@ -1,0 +1,687 @@
+# costa-rica-mcp Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Stop after each milestone** and wait for the author's review.
+
+**Goal:** Build an MCP server in Go that gives AI agents official Costa Rican public data (exchange rates, taxpayers, CABYS, territorial division, ID formats), over stdio and as a remote connector.
+
+**Architecture:** Typed tools depend on small interfaces declared where they are used. Adapters for Hacienda and the BCCR sit behind one HTTP client that owns the rate limit, retries and pauses. Caching wraps each source. A rates service owns the source chain, the date rule and the conversion. One binary serves stdio and stateless Streamable HTTP.
+
+**Tech Stack:** Go 1.26, `modelcontextprotocol/go-sdk` v1.9.1, `shopspring/decimal` v1.6.0, cobra v1.10.2, `golang.org/x/time`, `x/sync`, `x/text`, testify v1.12.1, Docker, GoReleaser v2.20.7.
+
+**Spec:** `docs/specs/2026-12-25-costa-rica-mcp-design.md`. Section numbers below refer to it.
+
+## Global Constraints
+
+- Module path `github.com/arielcr/costa-rica-mcp`. `go.mod` says `go 1.26`.
+- `domain` imports nothing from the project. `rates` and `territory` import only `domain`. `tools` never imports an adapter. Adapters are imported only by `cli`. `depguard` checks it.
+- An interface is declared by its consumer, and only when a test or a second implementation needs it. No `ports` package.
+- No `float32` or `float64` holds an amount or a rate, tests included.
+- "Today" is the date in `America/Costa_Rica`. Input dates are `YYYY-MM-DD` only.
+- Fixed lists of the whole call are enums in the schema. Everything inside `items`, and every other limit, is checked by the tool.
+- Every successful result has a `source`. Every failure is a `domain.Error` with one of the kinds in 4.2.
+- 2 requests per second to Hacienda with a burst of 4, never raised by configuration. BCCR: 1 per second.
+- Only a 429 pauses a host (10 minutes). Everything else pauses one endpoint (60 seconds).
+- In stdio mode only the protocol writes to stdout. Logs use `log/slog` on stderr and never hold parameters, results, IDs, names, IPs or tokens.
+- No real person's ID or name in code, fixtures or docs. Public institutions only, such as `4-000-004017` (BCCR).
+- `go test ./...` needs no network. Tests that call real APIs use the `integration` build tag.
+- Time in tests comes from `testing/synctest` or an injected `now`, never from real sleeps.
+- Everything in the repository is in English, except official names and the "En español" section of the README.
+- Conventional commits, one per task unless a step says otherwise. Run `make lint test` before each.
+- Creating the GitHub repository, pushing, tagging, deploying, creating tokens and publishing to the MCP registry need the author's approval first.
+
+## Closing a milestone
+
+The controller does this after the last task and before stopping, not a subagent.
+
+1. Review the whole branch of the milestone, and fix what it finds.
+2. **If the milestone added tools, try them in a real Claude Code session.** Build the binary, register it with `claude mcp add` (local scope) in a temporary project, and ask two or three questions as a person would, in Spanish too. Keep which tools the model called, with which input, and its answers. If it picks the wrong tool or misreads a result, fix the description, update the golden file and ask again. Remove the registration at the end.
+3. Report to the author: what was built, the decisions, the files to read, the deviations, and the questions with their tool calls and answers.
+4. Merge the branch into `main` only after the author's review.
+
+## Review Focus
+
+Inputs the spec implies but doesn't spell out, most likely first. Each has a test in the task named.
+
+1. **One source is down and the other has no rate for the date.** The answer is `source_unavailable`, not `not_found`, because the source that is down might have it (Task 12).
+2. **Text pasted from a document or a Mac:** `4‑000‑004017` with non-breaking hyphens or spaces, and `San José` with decomposed accents. Both work as if typed (Tasks 3 and 4).
+3. **A batch that repeats dates or `ref`s.** Results keep the order of the request, and a repeated date makes one request (Task 13).
+4. **A range that ends today while history is down.** The call fails, instead of returning today alone as if it were the whole range (Task 12).
+5. **The client closes stdin or is killed.** The process exits with code 0 and leaves nothing running (Task 5).
+
+## File Structure
+
+```
+cmd/costa-rica-mcp/main.go            calls cli.Execute
+internal/domain/                      date.go money.go rate.go source.go errors.go nationalid.go
+                                      taxpayer.go cabys.go indicator.go
+internal/territory/                   territory.go search.go data/territory.json
+internal/rates/                       source.go service.go window.go convert.go
+internal/tools/                       tool.go schema.go, then one file per tool
+internal/cache/                       store.go rates.go lookups.go
+internal/upstream/                    client.go pause.go errors.go
+internal/adapter/hacienda/            hacienda.go rates.go taxpayer.go cabys.go testdata/
+internal/adapter/bccr/                bccr.go rates.go indicators.go testdata/
+internal/server/                      server.go middleware.go http.go inbound.go testdata/tools.golden.json
+internal/config/config.go
+internal/cli/                         root.go stdio.go serve.go wire.go
+scripts/territory/                    main.go parse.go amendments.json testdata/
+scripts/capture-fixtures.sh
+```
+
+---
+
+# Milestone 1: skeleton and offline tools
+
+### Task 1: Project skeleton
+
+**Files:** Create `go.mod`, `cmd/costa-rica-mcp/main.go`, `internal/cli/root.go`, `internal/cli/root_test.go`, `Makefile`, `.golangci.yml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `.gitignore`, `LICENSE`, `CLAUDE.md`, `README.md`.
+
+**Interfaces:** Produces `cli.Execute() int`, `cli.run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int` and the package variable `cli.buildVersion`, set by the linker.
+
+- [ ] **Step 1: Failing test**
+
+```go
+func TestVersionCommand(t *testing.T) {
+	var out bytes.Buffer
+	code := run(t.Context(), []string{"version"}, strings.NewReader(""), &out, io.Discard)
+	assert.Equal(t, 0, code)
+	assert.Regexp(t, `^costa-rica-mcp \S+\n$`, out.String())
+}
+```
+
+- [ ] **Step 2: Run it.** `go test ./internal/cli` fails to build: `run` is undefined.
+- [ ] **Step 3: Implement** with cobra. The version falls back to the module version, then `dev`. Usage errors exit with 2. `main.go` imports `time/tzdata`.
+- [ ] **Step 4: Tooling.** `Makefile` has `build`, `test` (`go test -race ./...`) and `lint`. Later tasks add `data`, `capture-fixtures` and `integration` with the scripts they run. `.golangci.yml` starts from wp-agent's linters (errcheck, errorlint, gosec, govet, misspell, revive, staticcheck, unparam, gofumpt) and adds `depguard` with the import rules in Global Constraints. CI has `lint` and `test` jobs with the same pinned SHAs as [wp-agent](https://github.com/arielcr/wp-agent)'s. `.gitignore` covers `bin/`, `dist/`, `.DS_Store`, `.superpowers/`, `.claude/settings.local.json` and `.claude/*.lock`.
+- [ ] **Step 5: `CLAUDE.md`**, in the shape of wp-agent's: pointers to the spec and this plan, "Rules that must never break" (a clear error over a plausible wrong number, no floats for money, Costa Rica dates, stdout is the protocol's, no personal data in logs or fixtures, the Hacienda limit, BCCR off on the remote), architecture, Go style, testing, repository. Under 60 lines. The README says what the project is, that it is unofficial, and that it is under construction.
+- [ ] **Step 6: Verify.** `make lint test build` passes and `bin/costa-rica-mcp version` prints a version.
+- [ ] **Step 7: Commit** `chore: set up the project`.
+
+### Task 2: Dates, sources and errors
+
+**Files:** Create `internal/domain/date.go`, `source.go`, `errors.go` and their tests.
+
+**Interfaces:** Produces
+
+```go
+type Date struct{ Year int; Month time.Month; Day int }
+func ParseDate(s string) (Date, error)         // *Error, invalid_input
+func DateOf(t time.Time) Date                  // the date in America/Costa_Rica
+func (d Date) String() string                  // 2026-03-16; also MarshalText
+func (d Date) AddDays(n int) Date
+func (d Date) Compare(o Date) int
+func (d Date) DaysUntil(o Date) int
+func Location() *time.Location
+
+type Source struct {                           // JSON names as in 4.1
+	Name, Reference, URL string
+	AsOf        *Date
+	AsOfNote    string
+	RetrievedAt time.Time                      // marshaled in Costa Rica time. For embedded data, when it was last checked
+}
+
+type ErrorKind string                          // the six kinds of 4.2, as Kind* constants
+type Error struct{ Kind ErrorKind; Message, Source string; RetryAfter time.Duration }
+func (e *Error) Error() string
+func KindOf(err error) ErrorKind               // KindInternal when err isn't an *Error
+```
+
+- [ ] **Step 1: Failing tests**, table-driven:
+  - `TestParseDate`: `2026-03-16` works. `16/03/2026`, `2026-3-16`, `2026-02-30`, `hoy`, an empty string and `2026-03-16T00:00:00Z` give `invalid_input`, with a message that contains `YYYY-MM-DD`.
+  - `TestDateOf`: `2026-12-26T00:59:00Z` is `2026-12-25`. `2026-12-26T06:00:00Z` is `2026-12-26`. The same with `time.Local` set to `Asia/Tokyo`.
+  - `TestDateArithmetic`: 2026-12-31 plus 1 day, 2028-02-28 plus 1 day, `DaysUntil` across a year.
+  - `TestKindOf`: a wrapped `*Error` keeps its kind, and `errors.New("x")` is `internal`.
+- [ ] **Step 2: Run them.** They fail to build.
+- [ ] **Step 3: Implement.** `Error()` returns the message only.
+- [ ] **Step 4: Verify.** `go test ./internal/domain` passes.
+- [ ] **Step 5: Commit** `feat(domain): add Costa Rica dates, sources and typed errors`.
+
+### Task 3: National IDs
+
+**Files:** Create `internal/domain/nationalid.go`, `nationalid_test.go`.
+
+**Interfaces:** Produces
+
+```go
+type IDType string // "fisica" (01), "juridica" (02), "dimex" (03), "nite" (04)
+func (t IDType) Code() string
+type IDCheck struct {
+	Normalized string
+	Written    string   // the ID as written without separators, only when it differs from Normalized
+	Types      []IDType // every type the format fits, física first
+	Notes      []string
+	Reason     string   // why it fits none
+}
+func CheckID(raw string) IDCheck
+func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid_input or not_supported
+```
+
+- [ ] **Step 1: Failing test `TestCheckID`:**
+
+| Input | Normalized | Types |
+|---|---|---|
+| `1-1234-0567` | `112340567` | fisica |
+| `01-0234-0567` | `102340567`, with `0102340567` in `Written` | fisica, juridica, nite, and a note about the leading zero |
+| `4-000-004017`, and the same with U+2011 or U+2013 dashes, or with non-breaking spaces | `4000004017` | juridica, nite, and a note that the format can't tell them apart |
+| `3-101-a00001` | `3101A00001` | juridica |
+| `155812345678` | same | dimex |
+| `012345678901` | same | none |
+| `1-234-567` | `1234567` | none. The reason shows `1-0234-0567` |
+| `3-101-1234` | `31011234` | none. The reason shows `3-0101-1234` and says that a cédula jurídica has 10 characters |
+| `112340567; DROP`, `١٢٣٤٥٦٧٨٩`, empty, 200 digits | | none |
+
+- [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-0234-0567` gives `102340567`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-1234` and `abc` give `invalid_input`.
+- [ ] **Step 3: Implement.** Only ASCII digits and letters count. Input over 40 bytes is rejected before anything else.
+- [ ] **Step 4: Verify** with `go test ./internal/domain`.
+- [ ] **Step 5: Commit** `feat(domain): validate national IDs by format`.
+
+### Task 4: Territorial division
+
+**Files:** Create `scripts/territory/main.go`, `parse.go`, `parse_test.go`, `amendments.json`, `testdata/decree-excerpt.txt`; `internal/territory/territory.go`, `search.go`, `data/territory.json` and tests.
+
+**Interfaces:** Produces
+
+```go
+type Level string // "province", "canton", "district"
+type Place struct {
+	Level   Level
+	Code    string   // 1, 3 or 5 digits
+	Name    string
+	Aliases []string
+	Path    []string // province, canton, district names down to this one
+	Children []Ref   // Ref{Code, Name}
+	Law     *Law // the law that created or renamed it, if any
+}
+type Law struct{ Name string; Published domain.Date; URL string }
+type Document struct{ Title string; Published domain.Date; URL, SHA256 string }
+type Query struct{ Text string; Level Level; Within string }
+type Result struct{ Places []Place; Total int; Truncated bool; Notes []string }
+func Load() (*Dataset, error)
+func (d *Dataset) Find(q Query) (Result, error)
+func (d *Dataset) Source() domain.Source
+func (d *Dataset) Documents() []Document
+```
+
+- [ ] **Step 1: Failing parser test** on an excerpt of the decree's text with the canton of Barva, `205 06: SAN JOSÉ:` (the source has a stray colon) and a vacant code (`desierto`). Expected: 7 districts in Barva, `San José` for 205 06, no entry for the vacant one. The method is in `bin/extract-dta-2025.py` of the author's Checkout plugin: port the idea and its proper-case exceptions, not the code.
+- [ ] **Step 2: Implement the generator.** `make data` downloads both PDFs into a temporary directory and stops if a SHA-256 differs:
+  - decree: `99242d20b0b66282b3e097008464a86c6c3838304fefad166ca558759965aff6`
+  - Alcance 69: `d986c5b6b61246a89bb9a32be2053ac66e134ccce10d59d65bbdf81221b8bd5c`
+
+  It runs `pdftotext -layout`, parses, applies `amendments.json` (add 50405 Pijije, Ley 10688; add 60310 Cabagra, Ley 10709; rename 30403 to Pejivalle, Ley 10694), adds the aliases of section 6 and writes `territory.json` with the documents and the `checked` date. That date is typed in `amendments.json` by whoever looks for later laws, so running the script twice changes nothing. Alcance 69 is only checked, since its laws are typed by hand.
+- [ ] **Step 3: Failing dataset test:** 7 provinces, 84 cantons and 494 districts; codes are unique and match their level's length; each amendment is present with its law; `30403` is `Pejivalle` with alias `Pejibaye`; there are two documents, each with URL, SHA-256 and publication date.
+- [ ] **Step 4: Failing search test `TestFind`:**
+
+| Query | Expected |
+|---|---|
+| `Barva`, level canton | 1 place, code `402`, 7 children from `Barva` to `Puente Salas` |
+| `Barva` | canton 402 and district 40201 |
+| `san jose`, `SAN JOSÉ`, and `San José` with a decomposed accent | same result, province 1 first |
+| `Pejibaye` | district of Pérez Zeledón and Pejivalle |
+| `Carmen` within `San José` | works, uses the province, and a note says so |
+| within `San José`, no text | the province's cantons |
+| `50405` | Pijije, with Ley 10688 |
+| empty query | 7 provinces |
+| level canton, no text | the first 25 of 84, `Total: 84`, truncated |
+| level district within `San José`, no text | the first 25 of the province's 123, truncated |
+| `Barv` | partial match |
+| `...` or `   ` with a level | `invalid_input` |
+| `Xyz` | `not_found` |
+| within `San Rafael` | the canton 405, because a parent is a province or a canton |
+| within `San R` | `invalid_input` that lists San Ramón and San Rafael |
+
+- [ ] **Step 5: Implement the search.** Normalize with NFD, drop combining marks, fold case and collapse spaces. Results are ordered by level, then code, with at most 25.
+- [ ] **Step 6: Verify.** `make data` twice leaves `git diff` empty. `go test ./internal/territory ./scripts/...` passes.
+- [ ] **Step 7: Commit twice:** `build: generate the territorial division from the official decree` and `feat(territory): add the 2025 division and its search`.
+
+### Task 5: MCP server over stdio
+
+**Files:** Create `internal/tools/tool.go`, `schema.go`, `validate_id.go`, `find_territory.go`; `internal/server/server.go`, `middleware.go`, `testdata/tools.golden.json`; `internal/cli/stdio.go`, `wire.go`; tests.
+
+**Interfaces:**
+- Consumes `domain.CheckID`, `territory.Dataset`.
+- Produces
+
+```go
+// package tools
+type Tool func(s *mcp.Server, log *slog.Logger) // registers itself
+func define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)) Tool
+func ValidateID() Tool
+func FindTerritory(d *territory.Dataset) Tool
+
+// package server
+func New(version string, log *slog.Logger, tools ...tools.Tool) *mcp.Server
+```
+
+- [ ] **Step 1: Failing tests** through `mcp.NewInMemoryTransports`:
+  - `TestValidateID`: `1-1234-0567` returns `valid: true`, type `fisica` and the note that a valid format doesn't prove that the ID exists. `123` returns `valid: false` with a reason and `isError` false. `4000004017` with `type: "juridica"` is valid, and with `type: "fisica"` isn't, with the reason. `01-0234-0567` with `type: "nite"` shows `0102340567`. The source is Anexos y Estructuras v4.4, `as_of` `2026-04-22`.
+  - `TestFindTerritory`: Barva as a canton returns 7 districts, a source with the decree's URL and `as_of` `2025-05-30`.
+  - `TestErrorsAreJSON`: a handler that returns a `domain.Error` gives `isError`, one text content that decodes to `kind`, `message`, `source` and `retry_after_seconds`, and no structured content. A plain `error` gives `internal` with a generic message, and its text goes to the log only.
+  - `TestPanicIsContained`: a tool that panics gives `internal`, and the next call works. The log has the stack and not the panic's value.
+  - `TestLogsHaveNoParameters`: after calling `validate_id` with `1-1234-0567`, the log has the tool's name, duration and outcome, and neither form of the ID.
+  - `TestToolDefinitions`: `tools/list` matches the golden file. `-update` rewrites it.
+- [ ] **Step 2: Run them.** They fail to build.
+- [ ] **Step 3: Implement.** `define` infers the schemas with `jsonschema.For` and one shared `TypeSchemas` map (dates and decimals are strings), sets `ReadOnlyHint`, the title and `OpenWorldHint`, and turns errors into results. One receiving middleware recovers panics, applies the 20 second limit and logs. The server's instructions say what the server covers, that it is unofficial, and to quote the source and date.
+- [ ] **Step 4: Failing process test** `TestStdioProcess`: build the binary, send `initialize`, `tools/list` and one call, then close stdin. Every line on stdout is valid JSON-RPC, the exit code is 0, and it exits within 5 seconds. Run it also with a tool error. With invalid JSON, only the rule about stdout applies.
+- [ ] **Step 5: Implement the root command** without arguments as stdio. If stdin is a terminal, one line on stderr says how to add the server to a client.
+- [ ] **Step 6: Verify.** `make lint test build` passes.
+- [ ] **Step 7: Commit** `feat: serve ID validation and territorial lookups over stdio`.
+
+**Close the milestone and stop for review.** After the author's review and the merge:
+
+1. Scan the whole history of `main` for private data: every commit's author, message and content. Look for emails other than the noreply ones, local paths, tokens and keys, phone numbers, ID numbers other than the public institutions' and the made-up test ones, and client names. Show the author what was found.
+2. **Ask the author** to create the public repository `arielcr/costa-rica-mcp` and push `main`, so CI runs on Linux from the start. Wait for a green run before Milestone 2.
+
+---
+
+# Milestone 2: Hacienda
+
+### Task 6: HTTP client with limits and pauses
+
+**Files:** Create `internal/upstream/client.go`, `pause.go`, `errors.go` and tests.
+
+**Interfaces:** Produces
+
+```go
+type Config struct {
+	Source    string // the name in errors and logs
+	BaseURL   string // constant, https
+	PerSecond int
+	Burst     int
+	UserAgent string
+	Header    http.Header       // Authorization for the BCCR
+	Transport http.RoundTripper // http.DefaultTransport when nil
+	Log       *slog.Logger
+}
+func New(c Config) *Client
+// GetJSON decodes a 200 into out. op names the endpoint for pauses and logs.
+func (c *Client) GetJSON(ctx context.Context, op, path string, q url.Values, out any) error
+// StatusError is any other unexpected status, such as 400, 401, 404 or 500. The adapter gives it a meaning.
+type StatusError struct{ Code int; Body []byte }
+```
+
+403, 429, 502, 503, 504, network errors, timeouts and unusable bodies are a `*domain.Error` of kind `source_unavailable`. No turn within 5 seconds is `busy`. A `StatusError` of 500 or more also counts as a failure for the pause. An adapter never lets a `StatusError` out.
+
+- [ ] **Step 1: Failing tests**, in `synctest` bubbles with a fake `RoundTripper`:
+  - `TestLimit`: 10 calls at once start at 0, 0, 0, 0, 0.5, 1, 1.5, 2, 2.5 and 3 seconds.
+  - `TestBusy`: a call that would wait more than 5 seconds returns `busy` with a retry time, and makes no request.
+  - `TestRetry`: 503 then 200 succeeds with 2 requests, both through the limiter. A timeout, a 400 and a 404 make 1 request.
+  - `TestPauseAfterThreeFailures`: after three failed calls in a row the fourth returns at once, with `RetryAfter` up to 60 seconds and no request. Another `op` still works. After 60 seconds it tries again. A success between failures resets the count. A canceled context doesn't count.
+  - `TestTooManyRequestsPausesTheHost`: after one 429 every `op` is paused for 10 minutes, or for `Retry-After: 1200` when it is longer. A 429 isn't retried.
+  - `TestAttackerCannotSwitchTheServerOff`: five 403s in a row on `cabys-search` pause only that `op`, for 60 seconds, with one warning in the log. `taxpayer`, `rate-today` and `cabys-code` keep answering during the pause, and the host is never paused. Repeating the attack after the pause has the same effect. Four 403s, a success and four more don't pause anything.
+  - `TestUnusableAnswers`: HTML with a 200, JSON cut short, an empty body and a body over 2 MB give `source_unavailable`, and count as failures.
+  - `TestRedirectIsNotFollowed`: a 302 to another host makes one request, and the `Authorization` header never leaves.
+  - `TestErrorsLeakNothing`: no error or log line contains the token, the query or the response body.
+- [ ] **Step 2: Run them.** They fail to build.
+- [ ] **Step 3: Implement.** `rate.Limiter` with `Reserve` to know the wait before accepting it. Attempts take up to 8 seconds, with a 200 to 500 ms random wait before the only retry. A 404 or a decoded 200 resets both counters. The User-Agent is `costa-rica-mcp/<version> (+https://github.com/arielcr/costa-rica-mcp)`.
+- [ ] **Step 4: Verify** with `go test -race ./internal/upstream`.
+- [ ] **Step 5: Commit** `feat(upstream): add an HTTP client that respects public services`.
+
+### Task 7: Cache
+
+**Files:** Create `internal/domain/taxpayer.go`, `cabys.go`; `internal/cache/store.go`, `lookups.go` and tests.
+
+**Interfaces:** Produces
+
+```go
+// package domain
+type Taxpayer struct {
+	ID, Name string; IDType IDType
+	Regime, Status, TaxOffice string
+	Delinquent, NonFiler *bool // moroso, omiso; nil when the source says neither SI nor NO
+	Activities []Activity      // Activity{Code, Description string; Active, Primary bool}
+	Source Source
+}
+type CabysItem struct { Code, Description string; VATPercent decimal.Decimal; Categories []string; State string }
+type CabysPage struct { Total int; Items []CabysItem; Source Source }
+
+// package cache
+type Store[V any] struct{ /* LRU with expiry */ }
+const Forever = time.Duration(math.MaxInt64)
+func NewStore[V any](max int) *Store[V]
+func (s *Store[V]) Get(key string) (V, bool)
+func (s *Store[V]) Put(key string, v V, ttl time.Duration)
+// Do returns the cached value or loads it once for all concurrent callers.
+// load's ttl of 0 means don't keep it. Errors are never kept.
+func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, error)
+
+// Taxpayers and Cabys have the same methods as the Hacienda adapter (Task 8).
+func NewTaxpayers(find func(context.Context, string) (domain.Taxpayer, error), log *slog.Logger) *Taxpayers
+func NewCabys(search func(context.Context, string) (domain.CabysPage, error),
+	item func(context.Context, string) (domain.CabysItem, domain.Source, error), log *slog.Logger) *Cabys
+```
+
+- [ ] **Step 1: Failing tests** with `synctest`: an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value.
+- [ ] **Step 2: Implement** with `container/list` and `singleflight.DoChan`, loading on `context.WithoutCancel`.
+- [ ] **Step 3: Failing tests for the wrappers:** a taxpayer is kept for 12 hours and a `not_found` for 1 hour; `source_unavailable` isn't kept; CABYS results are kept for 24 hours; two searches that differ only in case, accents or spaces share an entry; a cached result keeps its first `RetrievedAt`; each call logs the source, the operation and `hit` or `miss`, and never the key.
+- [ ] **Step 4: Implement the wrappers.** They take functions, so the package declares no interface. A `not_found` is stored as a value next to the taxpayer, because `Do` never keeps errors. Up to 5,000 taxpayers, 2,000 searches and 2,000 codes.
+- [ ] **Step 5: Verify and commit** `feat(cache): add an expiring store that merges identical requests`.
+
+### Task 8: Hacienda adapter: taxpayers and CABYS
+
+**Files:** Create `internal/adapter/hacienda/hacienda.go`, `taxpayer.go`, `cabys.go`, `testdata/`, `testdata/README.md`; `scripts/capture-fixtures.sh`; tests.
+
+**Interfaces:**
+- Consumes `upstream.Client` and the domain types of Task 7.
+- Produces
+
+```go
+func New(c *upstream.Client) *Client
+func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, error)
+func (c *Client) SearchCabys(ctx context.Context, query string) (domain.CabysPage, error)
+func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, domain.Source, error)
+```
+
+- [ ] **Step 1: Capture fixtures.** The script makes one request a second, at most eight in total: `ae?identificacion=4000004017`, `ae?identificacion=3101999999` (404), `cabys?q=desarrollo web&top=25`, `cabys?q=zzzqqq&top=25`, `cabys?codigo=8314100000200`, `cabys?codigo=9999999999999` and `indicadores/tc/dolar`. `testdata/README.md` has the URL and date of each. The 403 page and a gateway 404 are synthetic and labeled.
+- [ ] **Step 2: Failing tests** with an `httptest` server that replays them:
+  - the BCCR's taxpayer: name `BANCO CENTRAL DE COSTA RICA`, type juridica, registered, not delinquent, activity `6411.0` active and primary, `AsOf` nil with its note;
+  - Hacienda's JSON 404 is `not_found`, and an HTML 404 is `source_unavailable`;
+  - `8314100000200`: 13 percent, and the category path without consecutive repeats;
+  - an unknown code (`[]`) is `not_found`, and an empty search is `Total: 0` without an error;
+  - a 200 with `{"code":503,"status":"Service unavailable"}`, a taxpayer without a name and a CABYS item without `impuesto` are `source_unavailable`;
+  - the query `a&b=c/%` reaches the server as one encoded value.
+- [ ] **Step 3: Implement.** Operations are `taxpayer`, `cabys-search` and `cabys-code`. Search always asks for `top=25`.
+- [ ] **Step 4: Verify and commit** `feat(hacienda): look up taxpayers and CABYS codes`.
+
+### Task 9: Taxpayer and CABYS tools
+
+**Files:** Create `internal/tools/lookup_taxpayer.go`, `search_cabys.go`, `get_cabys.go`; `internal/adapter/hacienda/integration_test.go`; tests. Modify `internal/cli/wire.go`, the golden file.
+
+**Interfaces:** Produces the interfaces the tools consume, and their constructors:
+
+```go
+type TaxpayerFinder interface { Taxpayer(ctx context.Context, number string) (domain.Taxpayer, error) }
+type CabysCatalog interface {
+	SearchCabys(ctx context.Context, query string) (domain.CabysPage, error)
+	CabysItem(ctx context.Context, code string) (domain.CabysItem, domain.Source, error)
+}
+func LookupTaxpayer(f TaxpayerFinder) Tool
+func SearchCabys(c CabysCatalog) Tool
+func GetCabys(c CabysCatalog) Tool
+```
+
+- [ ] **Step 1: Failing tests** with fakes that record their calls:
+  - `4-000-004017` calls the fake with `4000004017`, and the result shows the ID looked up;
+  - `3-101-A00001` is `not_supported`, `3-101-1234` is `invalid_input`, and neither reaches the fake;
+  - each search result has the code, description, IVA percent and top category, and `get_cabys` has the whole path;
+  - `limit` defaults to 10, `0` and `26` are `invalid_input`, and `total` stays 36 when 10 are shown;
+  - queries of 2 and 101 characters, and `' OR 1=1; <script>`, are `invalid_input` without a call; `diseño (web), 50%` is accepted;
+  - `83141 0000 0200` is accepted as a code, and 12 digits aren't.
+- [ ] **Step 2: Implement.** The search description says to use specific words, to compare several results and that the order is Hacienda's.
+- [ ] **Step 3: Failing test of the whole server** `TestAttackThroughTheTools`: the real server, adapter, cache and client over a fake transport that answers 403 to every search. Six different searches fail, and then `lookup_taxpayer` and `get_cabys` still work.
+- [ ] **Step 4: Wire it.** Hacienda's client gets 2 requests per second and a burst of 4.
+- [ ] **Step 5: Integration tests** (`integration` tag): one taxpayer, one search and one code against the real API. Add a CI workflow that runs them weekly and by hand, never on a push.
+- [ ] **Step 6: Verify.** `make lint test` passes, and `make integration` passes once.
+- [ ] **Step 7: Commit** `feat(tools): add taxpayer and CABYS lookups`.
+
+**Close the milestone and stop for review.**
+
+---
+
+# Milestone 3: exchange rates
+
+Before Task 11, read the results of the checks in 5.7. If they change section 5, update the spec first and tell the author.
+
+### Task 10: Money
+
+**Files:** Create `internal/domain/money.go`, `rate.go`, `internal/tools/amount.go` and tests.
+
+**Interfaces:** Produces
+
+```go
+type Currency string // USD, CRC
+type RateType string // sell, buy
+type Rate struct{ Value decimal.Decimal; Date Date }
+type Quote struct{ Buy, Sell Rate; Source Source }
+func (q Quote) Rate(t RateType) Rate
+func ParseAmount(s string) (decimal.Decimal, error) // ^\d{1,13}(\.\d{1,5})?$
+func ToCRC(usd, rate decimal.Decimal) decimal.Decimal
+func ToUSD(crc, rate decimal.Decimal) decimal.Decimal
+func FormatMoney(d decimal.Decimal) string // always 2 decimals
+
+// package tools
+type Amount struct{ raw string } // a JSON string or number, kept as written
+```
+
+- [ ] **Step 1: Failing tests:**
+
+| Test | Cases |
+|---|---|
+| `TestParseAmount` accepts | `0`, `100`, `100.10`, `9999999999999.99999` |
+| `TestParseAmount` rejects | `1,000.50`, `1.000,50`, `-5`, `+5`, `1e3`, `.5`, `5.`, `₡100`, `100 `, 14 integer digits, 6 decimals, empty |
+| `TestToCRC` | 100 at 451.81 is `45181.00`; 100.10 at 462.29 is `46275.23`; 1.005 at 1 is `1.01`; 1.00499 at 1 is `1.00`; 2.675 at 1 is `2.68` |
+| `TestToUSD` | 1000 at 451.81 is `2.21`; **1000.75 at 451.81 is `2.21`** (2.21498, which rounding twice would turn into 2.22) |
+| `TestAmountJSON` | `100.10` and `"100.10"` both keep `100.10`; `true` and `null` fail |
+
+- [ ] **Step 2: Implement** with `Mul(...).Round(2)` and `DivRound(rate, 2)`.
+- [ ] **Step 3: Test `TestNoFloats`:** parses the Go files of `domain`, `rates`, `tools`, `cache` and both adapters, tests included, and fails on the identifiers `float32` and `float64`, on `NewFromFloat` and on `InexactFloat64`.
+- [ ] **Step 4: Verify and commit** `feat(domain): add exact money and half-up rounding`.
+
+### Task 11: Rate sources
+
+**Files:** Create `internal/adapter/hacienda/rates.go`, `internal/adapter/bccr/bccr.go`, `rates.go`, `testdata/`, and tests. Modify `scripts/capture-fixtures.sh`.
+
+**Interfaces:** Produces, on both `hacienda.Client` and `bccr.Client`:
+
+```go
+func (c *Client) Name() string
+func (c *Client) Today(ctx context.Context) (domain.Quote, error)
+func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Quote, error) // sorted, only days with both rates
+func bccr.New(c *upstream.Client) *Client
+```
+
+- [ ] **Step 1: Fixtures.** Copy the four files of `tests/fixtures/bccr/` in the author's Checkout plugin, with their origins. For Hacienda's history, capture March 14 to 18, 2026 if the endpoint answers. If it still returns 503, use a synthetic one, labeled, and make the integration test fail loudly the first time it gets a 200, asking to replace it.
+- [ ] **Step 2: Failing tests:**
+  - Hacienda today: buy 444.60 and sell 451.81, both dated 2026-12-25. Different dates for buy and sell are kept.
+  - BCCR, 30 September to 7 October 2026: 8 days, with sell 462.29 on the 2nd and 462.08 on the 3rd, 4th and 5th.
+  - BCCR days with a `null` are left out, without an error. `estado: false` is `source_unavailable`.
+  - BCCR 500: the message names an invalid token and a service failure. BCCR 401: the token is missing, invalid or expired.
+  - The BCCR request is `/cuadro/1/series` with `fechaInicio=2026%2F03%2F16`, `idioma=ES` and a Bearer token.
+  - A rate of zero, a negative one and a missing field are `source_unavailable`.
+  - Hacienda's reference text is "BCCR reference exchange rate, as published by Hacienda".
+- [ ] **Step 3: Implement.** Operations are `rate-today` and `rate-history`. The BCCR's `Today` asks for the last 7 days and returns the newest one that isn't in the future.
+- [ ] **Step 4: Verify and commit** `feat: read exchange rates from Hacienda and the BCCR`.
+
+### Task 12: The chain and the date rule
+
+**Files:** Create `internal/rates/source.go`, `service.go`, `window.go`, `internal/cache/rates.go` and tests.
+
+**Interfaces:**
+- Consumes `domain.Quote` and the method sets of Task 11.
+- Produces
+
+```go
+// package rates
+type Source interface {
+	Name() string
+	Today(ctx context.Context) (domain.Quote, error)
+	History(ctx context.Context, from, to domain.Date) ([]domain.Quote, error)
+}
+type Applied struct {
+	Requested domain.Date
+	Quote     domain.Quote
+	Note      string // set when the rate's date isn't the requested one
+}
+func NewService(now func() time.Time, sources ...Source) *Service
+func (s *Service) On(ctx context.Context, d domain.Date) (Applied, error)
+func (s *Service) Range(ctx context.Context, from, to domain.Date) ([]domain.Quote, error)
+func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Date]result // result{Applied, error}
+func windows(dates []domain.Date, yesterday domain.Date) []window // window{From, To}
+
+// package cache
+func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates // a rates.Source
+```
+
+- [ ] **Step 1: Failing test `TestOn`**, with `now` at 2026-10-06 19:00 in Costa Rica (already the 7th in UTC):
+
+| Case | Expected |
+|---|---|
+| the 6th, source has it | its rate, no note |
+| the 7th | `invalid_input`, and no source is called |
+| today, Hacienda still dated the 5th | the 5th's rate, with a note that names both dates |
+| today, Hacienda dated 8 days ago | `source_unavailable` |
+| today, Hacienda dated the 7th | today's from history; if history fails, from the next source |
+| Saturday the 3rd, Hacienda has it | 462.08 |
+| Saturday the 3rd, missing in Hacienda, BCCR has it | 462.08 from the BCCR |
+| Saturday the 3rd, missing everywhere | `not_found`, with the 2nd and the 5th, their rates and dates in the message. **Never 462.29 as the answer** |
+| Hacienda down, BCCR has it | the BCCR's, and the source says so |
+| **Hacienda down, BCCR answers without that date** | `source_unavailable` |
+| both down | `source_unavailable` that names both |
+| Hacienda down, no other source | `source_unavailable`, with the hint about a free BCCR token |
+
+- [ ] **Step 2: Failing test `TestRange`:** 93 days, `from` after `to` and a future `to` are `invalid_input`. A range that ends today joins history and today's rate. **With history down it fails, and today's rate alone isn't returned.** Days missing in Hacienda are filled from the BCCR, each with its own source. If the BCCR is down, a range with a gap fails, because the BCCR might have the day. Days that every source answered without are left out of the result.
+- [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates up to 366 days apart share one. No window is longer than 366 days. The order and repetition of the input don't matter.
+- [ ] **Step 4: Implement.** Each source has 10 seconds, and windows run at the same time. `not_found` needs every source to have answered.
+- [ ] **Step 5: Failing test `TestCachedRates`:**
+  - a published past rate is never requested again, and a missing one is requested again after 1 hour;
+  - a window with some cached days requests only the span that isn't;
+  - today's rate dated today isn't requested again until midnight in Costa Rica, when it is; dated earlier, it is requested again after 10 minutes;
+  - after midnight, with the source down, the old rate isn't returned as today's.
+- [ ] **Step 6: Implement** `cache.Rates` with one entry per source and date, up to 20,000.
+- [ ] **Step 7: Verify** with `go test -race ./internal/rates ./internal/cache`, then commit `feat(rates): add the source chain and the date rule`.
+
+### Task 13: Exchange rate tools
+
+**Files:** Create `internal/rates/convert.go`, `internal/tools/get_exchange_rate.go`, `convert_currency.go`, `internal/config/config.go` and tests. Modify `internal/cli/wire.go`, the golden file.
+
+**Interfaces:** Produces
+
+```go
+// package rates
+type Item struct{ Amount decimal.Decimal; Currency domain.Currency; Date domain.Date }
+type Converted struct {
+	Amount  decimal.Decimal
+	Applied *Applied // nil when the item was already in the target currency
+	Err     error
+}
+func (s *Service) Convert(ctx context.Context, items []Item, to domain.Currency, t domain.RateType) ([]Converted, error)
+
+// package tools
+type RateService interface { /* On, Range and Convert, as above */ }
+func GetExchangeRate(s RateService, now func() time.Time) Tool
+func ConvertCurrency(s RateService, now func() time.Time) Tool
+
+// package config
+type Config struct { BCCRToken string; Remote bool; BCCROnRemote bool; Addr, PublicHost string; HaciendaPerSecond, TrustedProxies int }
+```
+
+- [ ] **Step 1: Failing tests of `Convert`:** results keep the order; three items with the same date request it once; CRC to CRC passes through without a rate; a failed date fails only its items; dates that need 5 windows are `invalid_input`.
+- [ ] **Step 2: Failing tests of the tools:**
+  - without a date, today; `date` together with `from`, or `from` without `to`, is `invalid_input`;
+  - a range lists in `missing_dates` the days that no source has;
+  - `get_exchange_rate` returns buy and sell, labeled, each with its date, as strings;
+  - 100 USD on 2026-12-25 gives `"45181.00"`, rate `"451.81"`, `sell`, both dates and the source;
+  - `rate_type: "buy"` uses 444.60;
+  - a batch of three with `date: "03/04/2026"` in the second returns two results and one error with `kind: invalid_input`, `isError` false, and a total over 2 items that says 1 failed;
+  - the same for `currency: "EUR"` and for `amount: "1,000"`;
+  - every item fails: `isError` is true;
+  - two USD items and one in CRC, to CRC: the total has all three;
+  - 0 and 101 items are `invalid_input`; `ref` is returned as is, repeated ones included, and one over 64 characters fails its item.
+- [ ] **Step 3: Implement.** Limits inside `items` are in the descriptions, not in the schema. The description of `date` says that Article 15 asks for the date of the taxable event.
+- [ ] **Step 4: Failing test of the wiring:** stdio without a token uses Hacienda only; with `BCCR_TOKEN`, Hacienda then BCCR. The token isn't in any log.
+- [ ] **Step 5: Verify.** `make lint test` passes. Commit `feat(tools): add exchange rates and batch conversion`.
+
+### Task 14: Indicators
+
+Needs a BCCR token from the author, in `BCCR_TOKEN`. **Ask before using it.** Without one, skip this task, say so at the review, and leave `get_indicator` out of the README.
+
+**Files:** Create `internal/domain/indicator.go`, `internal/adapter/bccr/indicators.go`, `internal/tools/get_indicator.go`, fixtures and tests. Modify `internal/cache/lookups.go`, `internal/cli/wire.go`, the golden file.
+
+**Interfaces:** Produces
+
+```go
+type Indicator string // tasa_basica_pasiva, tasa_politica_monetaria, tasa_efectiva_dolares, inflacion_interanual
+type Observation struct{ Date Date; Value decimal.Decimal }
+type Series struct{ Indicator Indicator; Name, Unit, Frequency string; Observations []Observation; Source Source }
+func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to domain.Date) (domain.Series, error)
+type IndicatorSource interface { /* Indicator, as above */ }
+func GetIndicator(s IndicatorSource, now func() time.Time) Tool
+```
+
+- [ ] **Step 1: Verify the codes.** Download `indicadoresEconomicos/descargar`, find the four indicators and read `/{codigo}/metadata` for each. Record code, official name, unit, frequency and date in `testdata/README.md`. Leave out any that isn't clear, and tell the author.
+- [ ] **Step 2: Capture fixtures** for each, and the rates of December 24 to 27, 2026, to see how the BCCR publishes a holiday. Update table 5.2 with the result.
+- [ ] **Step 3: Failing tests:** for a monthly series, `2026-03-16` returns the latest value on or before it, with its period; without a date, the latest; 367 days is `invalid_input`; an unknown indicator fails with the list of valid ones; `null` values are skipped; results are kept for 6 hours. The tool exists with a token and doesn't without one.
+- [ ] **Step 4: Implement, verify and commit** `feat(tools): add key BCCR indicators`.
+
+### Task 15: Quick start for v0.1.0
+
+The stdio server is complete here, so it gets a first public version. The remote server and Homebrew come in later releases.
+
+**Files:** Modify `README.md`. Create `CHANGELOG.md`.
+
+- [ ] **Step 1: README** for what exists: what it is and why, that it is unofficial, `go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@latest`, setup for Claude Code and Claude Desktop, the tools table, the optional `BCCR_TOKEN`, sources and dates, limitations and license. It says that the remote connector is planned, and gives no steps for it.
+- [ ] **Step 2: Changelog** in the Keep a Changelog format, with `[Unreleased]` and what v0.1.0 has.
+- [ ] **Step 3: Follow the quick start** from a clean clone, exactly as written, with `GOBIN` in a temporary directory. Fix what doesn't work.
+- [ ] **Step 4: Commit** `docs: add the quick start and the changelog`.
+
+**Close the milestone and stop for review.** Report the results of 5.7 and whether they change 5.2. After the author's review and the merge:
+
+1. Scan the history again, and **ask the author** before pushing `main` and before tagging.
+2. Once CI is green, tag `v0.1.0`. Check that `go install …@v0.1.0` works in a clean module cache and that `costa-rica-mcp version` prints `v0.1.0`.
+
+---
+
+# Milestone 4: remote server
+
+### Task 16: Streamable HTTP
+
+**Files:** Create `internal/server/http.go`, `inbound.go`, `internal/cli/serve.go` and tests. Modify `internal/config/config.go`, `internal/cli/wire.go`.
+
+**Interfaces:** Produces
+
+```go
+type HTTPConfig struct{ PublicHost string; TrustedProxies int; Log *slog.Logger }
+func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET /healthz
+```
+
+- [ ] **Step 1: Failing tests:**
+  - `tools/list` and a call work over `POST /mcp`, without a session header. `GET /mcp` is 405 and an unknown path is 404.
+  - `/healthz` is 200 with every source down, and makes no request.
+  - A 65 KB body is 413. A batch of 100 items with long `ref`s fits in 64 KB.
+  - Inbound limits, in `synctest`: 40 requests at once from one IP pass and the 41st is 429 with `Retry-After`; another IP still passes; above 50 per second in total, any IP gets 429.
+  - With `TrustedProxies: 0`, a forged `X-Forwarded-For` doesn't change the client. With 1, the last address counts, not the first.
+  - The table of IPs stays under 10,000 entries after 50,000 different ones.
+  - With `Host: mcp.example.com` through loopback: 403 without `PublicHost`, 200 with it, and 403 for any other host.
+- [ ] **Step 2: Implement.** `Stateless` and `JSONResponse` are on. With `PublicHost` set, the SDK's localhost check is off and the handler does its own. Timeouts: header 5 s, read 10 s, write 30 s, idle 120 s.
+- [ ] **Step 3: Failing tests of `serve`:**
+  - Without flags it listens on `127.0.0.1:8080`.
+  - `BCCR_TOKEN` without `--bccr`: no BCCR source, no `get_indicator`, and one warning in the log. `--bccr` without a token exits with 2.
+  - `--hacienda-rps 3` and `0` exit with 2. `1` works.
+  - Each flag reads its `COSTA_RICA_MCP_` variable, and the flag wins.
+  - The startup log says that only one instance may run.
+  - SIGTERM during a call: the call finishes and the process exits with 0.
+- [ ] **Step 4: Implement, verify and commit** `feat: serve the tools over Streamable HTTP`.
+
+### Task 17: Docker image and deployment guide
+
+**Files:** Create `Dockerfile`, `.dockerignore`, `docs/deployment.md`. Modify `.github/workflows/ci.yml`, `Makefile`.
+
+- [ ] **Step 1: Image.** Multi-stage, base images pinned by digest, final stage with only the binary and CA certificates, a non-root user, and `serve --addr :8080`.
+- [ ] **Step 2: CI job** that builds it, runs it, calls `tools/list` and one offline tool, and checks that the user isn't root.
+- [ ] **Step 3: `docs/deployment.md`:** maximum instances = 1 and what happens otherwise (8.3), the outbound IP, the number of proxies, `--public-host`, the settings, and that BCCR data stays off unless the BCCR authorizes it. No platform is recommended before the author chooses one.
+- [ ] **Step 4: Verify.** `docker build` and the CI job's commands pass locally. Nothing is pushed or deployed.
+- [ ] **Step 5: Commit** `build: add the Docker image and the deployment guide`.
+
+**Close the milestone and stop for review.** No tools were added, so there are no questions to try.
+
+---
+
+# Milestone 5: release
+
+### Task 18: README and docs
+
+**Files:** Modify `README.md`, `CHANGELOG.md`. Create `CONTRIBUTING.md`, `docs/adding-a-tool.md`, `docs/how-it-works.md`, `docs/assets/`.
+
+- [ ] **Step 1: Run the three questions** of the "Why" section through the built server, and keep the raw answers: the rate of March 16, 2026, the CABYS code for web development and the taxpayer of a public institution. If Hacienda's history is still down, the first one runs locally with the author's token, **after asking**, and the README says so.
+- [ ] **Step 2: Write the README** with every item of section 10. What the remote connector lacks comes before the steps to add it. The remote URL stays as a marked placeholder until there is a deployment.
+- [ ] **Step 3: Check every command and example** by running it. Compare the related projects table with their current READMEs.
+- [ ] **Step 4: Commit** `docs: write the README and guides`.
+
+### Task 19: Release tooling
+
+**Files:** Create `.goreleaser.yaml`, `.github/workflows/release.yml`, `scripts/release-notes.sh`. Modify `Makefile`, `.github/workflows/ci.yml`, `CONTRIBUTING.md`.
+
+- [ ] **Step 1: Configure GoReleaser** as in wp-agent: the same systems, reproducible archives, checksums, cask in `arielcr/homebrew-tap`, and release notes from the changelog. Add the image on `ghcr.io/arielcr/costa-rica-mcp` for amd64 and arm64. Read GoReleaser's current docs for the Docker section before writing it.
+- [ ] **Step 2: Release workflow** as in wp-agent: tests without secrets, a check of the tap's token, then the release.
+- [ ] **Step 3: Verify.** `make release-check` passes, and `make snapshot` builds every archive and both images without publishing.
+- [ ] **Step 4: Commit** `build: release binaries, a Homebrew cask and a Docker image`.
+
+**Close the milestone and stop for review.** Then ask, one at a time, about pushing, tagging, deploying and publishing to the MCP registry.

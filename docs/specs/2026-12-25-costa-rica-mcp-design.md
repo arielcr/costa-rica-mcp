@@ -456,11 +456,11 @@ In English, with a short "En español" section. Besides the usual content (heade
 
 ## 12. Order of work
 
-Each milestone ends with a stop for review.
+Each milestone ends with a stop for review. A milestone that adds tools first tries them in a real Claude Code session, and a description that misleads the model is fixed before the stop. The public repository is created after the first milestone, so CI runs on Linux from the start.
 
 1. **Skeleton and offline tools.** Domain, ID validation, territorial dataset and its script, stdio server, CI.
 2. **Hacienda.** HTTP client with limiter and pauses, cache, `lookup_taxpayer`, `search_cabys`, `get_cabys`.
-3. **Exchange rates.** Money, date rule, chain, `get_exchange_rate`, `convert_currency`, BCCR adapter, `get_indicator`.
+3. **Exchange rates.** Money, date rule, chain, `get_exchange_rate`, `convert_currency`, BCCR adapter, `get_indicator`. **Tag v0.1.0**, installable with `go install`, once the stdio server is complete.
 4. **Remote.** HTTP transport, inbound limits, Docker image, deployment guide.
 5. **Release.** README with real results, GoReleaser, Homebrew.
 
