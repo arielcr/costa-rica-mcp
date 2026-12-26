@@ -302,7 +302,7 @@ Hacienda blocks an IP for 10 minutes above 10 requests per second. The remote se
 - **2 requests per second to Hacienda, with a burst of 4, across all endpoints, tools and users.** Retries count. The rate can be lowered by configuration, never raised. The BCCR has its own limiter at 1 per second, because its threshold is unknown. **(call)**
 - A call waits up to 5 seconds for its turn, then returns `busy`.
 - Identical requests in flight are merged into one, which doesn't depend on any single caller: if the first one disconnects, the others still get their answer.
-- After 3 failures in a row, that endpoint is paused for 60 seconds and answers `source_unavailable` at once. One slow search can't turn a tool off for everyone, and a caller that disconnects isn't a failure. After a 429, the whole host is paused for 10 minutes, or longer if `Retry-After` says so.
+- After 3 failures in a row, that endpoint is paused for 60 seconds and answers `source_unavailable` at once. One slow search can't turn a tool off for everyone. A caller that disconnects isn't a failure, and neither is a request that this server's own limit cut before its 8 seconds: after a wait for its turn, a healthy answer may not fit. After a 429, the whole host is paused for 10 minutes, or longer if `Retry-After` says so.
 - **A 403 never pauses the host.** Hacienda's firewall answers 403 to input it dislikes, so anyone can cause one with an odd request. One 403 fails only its own request. Five in a row on the same endpoint, with no success between them, pause **that endpoint** for 60 seconds and log a warning. The rest keep working, so nobody can switch the server off on demand. A test plays the attacker: it triggers the pause and checks that the other endpoints still answer.
 - Only a 429 pauses the whole host, because it is Hacienda saying that the IP is over its limit.
 - "Endpoint" here means one operation: today's rate, rate history, taxpayer, CABYS search and CABYS code each have their own pause, although the last two share a path.
@@ -323,7 +323,7 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | Indicators | 6 hours |
 | Any failure | Never cached |
 
-Rates are stored by their own date, never as "the current one", so a cached rate can't pass for today's after midnight. An expired entry is never served when the source is down.
+Rates are stored by their own date, never as "the current one", so a cached rate can't pass for today's after midnight. An expired entry is never served when the source is down. Entries leave memory when they expire, not when someone asks for them again, because 8.4 promises it for taxpayers.
 
 ## 8. Remote server
 

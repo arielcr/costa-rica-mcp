@@ -309,7 +309,7 @@ type StatusError struct{ Code int; Body []byte }
   - `TestLimit`: 10 calls at once start at 0, 0, 0, 0, 0.5, 1, 1.5, 2, 2.5 and 3 seconds.
   - `TestBusy`: a call that would wait more than 5 seconds returns `busy` with a retry time, and makes no request.
   - `TestRetry`: 503 then 200 succeeds with 2 requests, both through the limiter. A timeout, a 400 and a 404 make 1 request.
-  - `TestPauseAfterThreeFailures`: after three failed calls in a row the fourth returns at once, with `RetryAfter` up to 60 seconds and no request. Another `op` still works. After 60 seconds it tries again. A success between failures resets the count. A canceled context doesn't count.
+  - `TestPauseAfterThreeFailures`: after three failed calls in a row the fourth returns at once, with `RetryAfter` up to 60 seconds and no request. Another `op` still works. After 60 seconds it tries again. A success between failures resets the count. A canceled context doesn't count, and neither does a request cut by the caller's deadline before its 8 seconds.
   - `TestTooManyRequestsPausesTheHost`: after one 429 every `op` is paused for 10 minutes, or for `Retry-After: 1200` when it is longer. A 429 isn't retried.
   - `TestAttackerCannotSwitchTheServerOff`: five 403s in a row on `cabys-search` pause only that `op`, for 60 seconds, with one warning in the log. `taxpayer`, `rate-today` and `cabys-code` keep answering during the pause, and the host is never paused. Repeating the attack after the pause has the same effect. Four 403s, a success and four more don't pause anything.
   - `TestUnusableAnswers`: HTML with a 200, JSON cut short, an empty body and a body over 2 MB give `source_unavailable`, and count as failures.
@@ -354,7 +354,7 @@ func NewCabys(search func(context.Context, string) (domain.CabysPage, error),
 	item func(context.Context, string) (domain.CabysItem, domain.Source, error), log *slog.Logger) *Cabys
 ```
 
-- [ ] **Step 1: Failing tests** with `synctest`: a load that panics gives an `internal` error to every caller, and the next call works; an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value.
+- [ ] **Step 1: Failing tests** with `synctest`: a load that panics gives an `internal` error to every caller, and the next call works; an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value, and an expired one leaves memory without being read; two keys asked for at the same time each get their own value.
 - [ ] **Step 2: Implement** with `container/list` and `singleflight.DoChan`, loading on `context.WithoutCancel`. The load recovers its own panics: `singleflight` raises them again in a new goroutine, where the server's middleware can't reach them and the process would end.
 - [ ] **Step 3: Failing tests for the wrappers:** a taxpayer is kept for 12 hours, and a `not_found` of a taxpayer or a CABYS code for 1 hour; `source_unavailable` isn't kept; CABYS results are kept for 24 hours; two searches that differ only in case, accents or spaces share an entry; a cached result keeps its first `RetrievedAt`; each call logs the source, the operation and `hit` or `miss`, and never the key.
 - [ ] **Step 4: Implement the wrappers.** They take functions, so the package declares no interface. A `not_found` is stored as a value, because `Do` never keeps errors. Territory's `normalize` moves to `domain.Fold`, and both packages use it. Up to 5,000 taxpayers, 2,000 searches and 2,000 codes.
@@ -386,7 +386,8 @@ func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, 
   - a taxpayer without a name and a CABYS item without `impuesto` are `source_unavailable`;
   - the query `a&b=c/%` reaches the server as one encoded value.
 - [ ] **Step 3: Implement.** Operations are `taxpayer`, `cabys-search` and `cabys-code`. Search always asks for `top=25`.
-- [ ] **Step 4: Verify and commit** `feat(hacienda): look up taxpayers and CABYS codes`.
+- [ ] **Step 4: Measure** the memory of 2,000 cached searches built from the real fixture. If it passes 30 MB, lower the limit in `internal/cache`.
+- [ ] **Step 5: Verify and commit** `feat(hacienda): look up taxpayers and CABYS codes`.
 
 ### Task 9: Taxpayer and CABYS tools
 
@@ -410,7 +411,7 @@ func GetCabys(c CabysCatalog) Tool
   - `3-101-A00001` is `not_supported`, `3-101-1234` is `invalid_input`, and neither reaches the fake;
   - each search result has the code, description, IVA percent and top category, and `get_cabys` has the whole path;
   - `limit` defaults to 10, `0` and `26` are `invalid_input`, and `total` stays 36 when 10 are shown;
-  - queries of 2 and 101 characters, and `' OR 1=1; <script>`, are `invalid_input` without a call; `diseño (web), 50%` is accepted;
+  - queries of 2 and 101 characters, counted after `domain.Fold` (`"  a"` has one), and `' OR 1=1; <script>`, are `invalid_input` without a call; `diseño (web), 50%` is accepted;
   - `83141 0000 0200` is accepted as a code, and 12 digits aren't.
 - [ ] **Step 2: Implement.** The search description says to use specific words, to compare several results and that the order is Hacienda's.
 - [ ] **Step 3: Failing test of the whole server** `TestAttackThroughTheTools`: the real server, adapter, cache and client over a fake transport that answers 403 to every search. Six different searches fail, and then `lookup_taxpayer` and `get_cabys` still work.
