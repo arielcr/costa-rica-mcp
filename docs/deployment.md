@@ -121,7 +121,9 @@ On another platform, set its own limit: the server writes to stderr and never li
 
 **They never have parameters, results, IDs, names, IP addresses or tokens.** Your proxy or platform may log addresses by itself: check its settings.
 
-Taxpayer data is kept in memory only, for up to 12 hours, and the cache is shared. An answer doesn't say when it was fetched, only that it can be up to 12 hours old. Someone who tries can still learn that an ID was looked up in that time, though not by whom: a cached answer comes faster, and it comes while Hacienda fails or is paused. If they keep asking, they can also work out when, because the answer is dropped 12 hours after the first lookup.
+Taxpayer data is kept in memory only, for up to 12 hours, and the cache is shared. An answer doesn't say when it was fetched, only that it can be up to 12 hours old. Someone who tries can still learn that an ID was looked up in that time, though never by whom: a cached answer comes faster, and it comes while Hacienda fails or is paused.
+
+They can also learn roughly when. Each answer is dropped after a random time between 6 and 12 hours, so whoever keeps asking can place the lookup in a window of 6 hours, or less if they started soon after it. Two cases are more exact: an ID that Hacienda doesn't have is kept for exactly 1 hour, and whoever fills the cache with 5,000 other lookups, in about 40 minutes, leaves in it only what was asked for since they began.
 
 ## The BCCR stays off
 
