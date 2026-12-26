@@ -19,7 +19,8 @@ import (
 type Tool func(s *mcp.Server, log *slog.Logger)
 
 // define makes a tool from its definition and a typed handler. The schemas come
-// from In and Out, and an error of the handler becomes the result.
+// from In and Out, and an error of the handler becomes the result. With a
+// *failedResult the result is the handler's own, marked as an error.
 func define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)) Tool {
 	def.InputSchema = schemaFor[In]()
 	def.OutputSchema = schemaFor[Out]()
@@ -34,15 +35,42 @@ func define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)
 			if err == nil {
 				return nil, out, nil
 			}
-			e := asDomainError(ctx, err)
-			if e.Kind == domain.KindInternal {
-				log.ErrorContext(ctx, "internal error", "tool", def.Name, "error", err)
-				e = InternalError()
+			var failed *failedResult
+			if errors.As(err, &failed) {
+				return keptResult(out, failed.cause), out, nil
 			}
 			var zero Out
-			return ErrorResult(e), zero, nil
+			return ErrorResult(reportable(ctx, log, def.Name, err)), zero, nil
 		})
 	}
+}
+
+// failedResult is the error of a handler whose result says by itself what
+// failed, so the client gets it whole. cause is what the log is told.
+type failedResult struct{ cause *domain.Error }
+
+func (f *failedResult) Error() string { return f.cause.Message }
+
+// keptResult has to write the result itself: the SDK writes none for an error.
+func keptResult(out any, cause *domain.Error) *mcp.CallToolResult {
+	body := marshal(out)
+	res := &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: string(body)}},
+		StructuredContent: json.RawMessage(body),
+	}
+	res.SetError(cause)
+	return res
+}
+
+// reportable is what the client is told about err. A bug goes to the log, and
+// the client learns only that there is one.
+func reportable(ctx context.Context, log *slog.Logger, tool string, err error) *domain.Error {
+	e := asDomainError(ctx, err)
+	if e.Kind == domain.KindInternal {
+		log.ErrorContext(ctx, "internal error", "tool", tool, "error", err)
+		return InternalError()
+	}
+	return e
 }
 
 func asDomainError(ctx context.Context, err error) *domain.Error {
@@ -67,20 +95,33 @@ func InternalError() *domain.Error {
 	}
 }
 
+// errorBody is a failure as the model reads it, of a whole call or of one item
+// of a batch.
+type errorBody struct {
+	Kind    domain.ErrorKind `json:"kind"`
+	Message string           `json:"message"`
+	Source  string           `json:"source,omitempty"`
+	// Rounded up, so that a retry after it isn't too early.
+	RetryAfter int64 `json:"retry_after_seconds,omitempty"`
+}
+
+func newErrorBody(e *domain.Error) errorBody {
+	return errorBody{e.Kind, e.Message, e.Source, int64((e.RetryAfter + time.Second - 1) / time.Second)}
+}
+
 // ErrorResult makes the result of a failed call: JSON that the model can act
 // on. The result keeps e, so that the server can log its kind.
 func ErrorResult(e *domain.Error) *mcp.CallToolResult {
-	body, err := json.Marshal(struct {
-		Kind    domain.ErrorKind `json:"kind"`
-		Message string           `json:"message"`
-		Source  string           `json:"source,omitempty"`
-		// Rounded up, so that a retry after it isn't too early.
-		RetryAfter int64 `json:"retry_after_seconds,omitempty"`
-	}{e.Kind, e.Message, e.Source, int64((e.RetryAfter + time.Second - 1) / time.Second)})
-	if err != nil {
-		panic(fmt.Sprintf("marshal a tool error: %v", err)) // only strings and a number
-	}
-	res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+	res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(marshal(newErrorBody(e)))}}}
 	res.SetError(e)
 	return res
+}
+
+// marshal writes a result of this package's own types, which can't fail.
+func marshal(v any) []byte {
+	body, err := json.Marshal(v)
+	if err != nil {
+		panic(fmt.Sprintf("marshal a tool result: %v", err))
+	}
+	return body
 }

@@ -3,6 +3,7 @@ package tools_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -161,6 +162,27 @@ func TestCanceled(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A handler can have a result that says by itself what failed. The client gets
+// it whole, as an error, and the log has the kind.
+func TestAResultThatIsAnError(t *testing.T) {
+	type output struct {
+		Failed int `json:"failed"`
+	}
+	tool := tools.Define(&mcp.Tool{Name: "fail"}, func(context.Context, failInput) (output, error) {
+		return output{Failed: 2}, tools.Failed(&domain.Error{Kind: domain.KindBusy, Message: "all of it failed"})
+	})
+	cs, log := connect(t, tool)
+
+	res := call(t, cs, "fail", nil)
+
+	assert.True(t, res.IsError)
+	assert.JSONEq(t, `{"failed":2}`, text(t, res))
+	structured, err := json.Marshal(res.StructuredContent)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"failed":2}`, string(structured))
+	assert.Contains(t, log.String(), "outcome=busy")
 }
 
 type badOutput struct {
