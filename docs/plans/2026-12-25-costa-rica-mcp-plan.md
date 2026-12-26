@@ -25,7 +25,7 @@
 - No real person's ID or name in code, fixtures or docs. Public institutions only, such as `4-000-004017` (BCCR).
 - `go test ./...` needs no network. Tests that call real APIs use the `integration` build tag.
 - Time in tests comes from `testing/synctest` or an injected `now`, never from real sleeps.
-- Everything in the repository is in English, except official names and the "En español" section of the README.
+- Everything in the repository is in English, except official names and `README.es.md`.
 - Conventional commits, one per task unless a step says otherwise. Run `make lint test` before each.
 - Creating the GitHub repository, pushing, tagging, deploying, creating tokens and publishing to the MCP registry need the author's approval first.
 
@@ -696,10 +696,151 @@ func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET 
 - [ ] **Step 3: Verify.** `make release-check` passes, and `make snapshot` builds every archive and both images without publishing.
 - [ ] **Step 4: Commit** `build: release binaries, a Homebrew cask and a Docker image`.
 
-**Close the milestone and stop for review.** Then ask, one at a time, about pushing, tagging, deploying and publishing to the MCP registry.
+**Close the milestone and stop for review.** Then ask, one at a time, about pushing, merging and tagging. Deploying and the MCP registry are Milestone 6.
 
 ---
 
-# After Milestone 6
+# Milestone 6: deployment
 
-- [ ] **A second GIF, in the remote connector section of both READMEs.** It is recorded in claude.ai with the live connector, so it waits until the remote server is deployed.
+**Goal:** a public server at `https://mcp.arielorozco.com/mcp` that anyone can add to Claude, and a guide to run another one.
+
+**It starts after all of this, in order,** because v0.1.0 has no `serve` and the server runs the published image:
+
+1. v0.1.0 is tagged.
+2. Milestones 4 and 5 are merged into `main`.
+3. The author creates the Homebrew token. `v0.2.0-rc1` is released, and the package on ghcr.io is made public.
+4. v0.2.0 is released.
+
+The work goes in a branch from `main`, `milestone-6-deployment`.
+
+## Decisions
+
+The author's:
+
+- **Host:** a DigitalOcean Basic Droplet, 1 GB and 1 vCPU, Ubuntu 24.04 LTS, in Atlanta if it offers that size, otherwise in New York. Its IPv4 is its own, as 8.3 asks. No backups: the server keeps nothing, and it deploys again from the image.
+- **Name:** `mcp.arielorozco.com`, on Cloudflare as DNS only.
+- **MCP registry:** only the remote server is listed, as `io.github.arielcr/costa-rica-mcp`. The Docker image isn't, so it needs no label.
+- **Setup:** a cloud-init file from this repository, which the author pastes as user data. Nobody needs SSH for it.
+- **Access:** Claude connects only through the author's SSH alias `costa-rica-mcp`, as the user `deploy`, and never opens `~/.ssh`. The author approves every command on the server, one at a time.
+
+**DNS only is right, and the plan keeps it.** Proxied, Cloudflare would decrypt every request, IDs included, on a server that promises not to log them. Its bot protection could also answer Claude with a challenge page, which an MCP client can't solve. And it adds a second proxy: `--trusted-proxies 2`, Cloudflare's ranges in Caddy, and a firewall that lets in only those ranges. What it would give is protection from a flood, and a hidden IP. If a flood ever happens, turning it on is a change of those three settings, and the guide says so.
+
+The builder's, open to change:
+
+- **Only Caddy publishes ports (call).** Docker's published ports go around `ufw`, so the firewall wouldn't protect the server's. The server has none: Caddy reaches it inside Docker's network.
+- **TCP only, and IPv4 only (call).** The firewall opens 443 for TCP, so Caddy has HTTP/3 off. There is no AAAA record: Docker can hide the address of an IPv6 client, and then all of them would share one limit.
+- **`deploy` has `sudo` without a password, and isn't in the `docker` group (call).** Whoever is in that group is root anyway. This way each use of root shows in the command that the author approves. If the author's key is lost, nobody can get in, and the way back is a new droplet.
+- **Security updates restart the machine when they need to, at 3:00 in Costa Rica (call).** That is about a minute down. Without it, a fixed kernel waits for someone to remember.
+- **Caddy logs no request (call).** Its access log is off by default, but its errors carry the client's IP, so a filter removes the request from them.
+- **Images are pinned by digest,** Caddy's too. Dependabot proposes Caddy's updates. Each new version of the server is deployed by hand, with one command.
+
+## External actions
+
+Each one waits for its own approval, when its turn comes. Approving this plan approves none.
+
+| Action | Who does it |
+|---|---|
+| Create the droplet, with the cloud-init file | The author |
+| Create the DNS record | The author |
+| Every command on the server, copies included | Claude, after the author approves that command |
+| Set up the uptime check | The author, after choosing the option |
+| Add the connector in claude.ai, and use it there | The author, or Claude in the author's browser if they prefer |
+| Push, open the pull request, merge | Claude, after the author approves each one |
+| Sign in to the MCP registry | The author |
+| Publish to the MCP registry | Claude, after the author approves it |
+
+Nothing here needs a secret on the server. The BCCR's token never goes there.
+
+### Task 20: The files, tried on this computer
+
+**Files:** Create `deploy/cloud-init.yaml`, `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/update`, `scripts/deploy-check.sh`. Modify `.github/workflows/ci.yml`, `.github/dependabot.yml`, `Makefile`, `docs/deployment.md`, `CONTRIBUTING.md`, the design (8.3 and 12).
+
+**Interfaces:** On the server, `/opt/costa-rica-mcp` holds `compose.yaml`, `Caddyfile`, `update` and `deploy.env`. That last file has `PUBLIC_HOST` and `IMAGE`, as `ghcr.io/arielcr/costa-rica-mcp:v0.2.0@sha256:...`, and no secret.
+
+- [ ] **Step 1: Failing check.** `scripts/deploy-check.sh` starts both containers here, with the image of `make image`, `PUBLIC_HOST=localhost` and free ports. It expects:
+  - `/healthz` answers over HTTPS, with Caddy's own certificate, and HTTP redirects to HTTPS.
+  - `tools/list` has the seven tools, without `get_indicator`.
+  - Only Caddy publishes ports.
+  - A forged `X-Forwarded-For` doesn't get a new limit. Another `Host`, sent straight to the server, gets a 403.
+  - With the server stopped, a request gets a 502, and Caddy's log has no address, header or path.
+  - After `down` and `up`, Caddy still has its certificate, so a restart doesn't ask for a new one.
+- [ ] **Step 2: `compose.yaml` and `Caddyfile`.** One server, with the options of the guide's `docker run`: read-only, no capabilities, 256 MB, 30 seconds to stop, limited logs, and `restart: unless-stopped`. `--trusted-proxies 1` and no `--bccr`. Caddy keeps its certificates in a volume.
+- [ ] **Step 3: `update vX.Y.Z`.** It pulls that version, writes its digest to `deploy.env`, starts it, and waits until the public address reports that version. If it doesn't within a minute, it goes back to the digest before and exits with 1. Going back by hand is the same command with the older version. Failing checks first:
+  - A version that doesn't exist changes nothing.
+  - An image that doesn't answer brings the old one back.
+  - A good one prints the old digest and the new one.
+- [ ] **Step 4: `cloud-init.yaml`,** with `SSH_PUBLIC_KEY` as a placeholder:
+  - The user `deploy`, with that key and no password. Root can't log in, and no one can with a password. These settings go in `/etc/ssh/sshd_config.d/00-costa-rica-mcp.conf`: `sshd` keeps the first value it reads, and the files that the image brings have higher numbers.
+  - `ufw` denies what comes in except 22, 80 and 443 over TCP. Port 22 is allowed before it is turned on.
+  - Automatic security updates, Docker's packages included, with the restart above.
+  - Docker and Compose from Docker's own repository. `live-restore` keeps the containers up while Docker updates.
+
+  Check it with `cloud-init schema` in an `ubuntu:24.04` container, and there read the result with `sshd -T`.
+- [ ] **Step 5: CI** runs both checks. Dependabot watches `deploy/`.
+- [ ] **Step 6: The guide.** `docs/deployment.md` gets "A server of your own, step by step": the droplet, the DNS record, the first deployment, updating, going back, and what to do in a flood. It works for any domain and any provider with cloud-init. "Releasing", in `CONTRIBUTING.md`, ends with the update. The design says which platform was chosen and why.
+- [ ] **Step 7: Verify and commit,** in two commits: `build: add the files to run the public server` and `docs: explain how to deploy it step by step`.
+
+**Stop here and show the author the cloud-init file,** which is what they paste.
+
+### Task 21: The droplet
+
+- [ ] **Step 1, the author:** create the droplet with the file and their public key, in the project `costa-rica-mcp`. The copy with the key isn't committed.
+- [ ] **Step 2, the author:** point the alias at the new address, connect once and accept the server's key, after comparing it with the one that cloud-init prints in the droplet's console.
+- [ ] **Step 3: Make sure that every command asks.** Auto mode runs commands without asking, except those with an `ask` rule. So before Claude's first connection, `ssh`, `scp` and `rsync` get that rule in the author's own settings, which aren't committed. Claude says the exact rule and where it goes, and the author adds it: Claude doesn't edit the settings that limit it. Each prompt shows the whole command, and one approval is never for the next.
+- [ ] **Step 4: Can it reach Hacienda?** One request from the droplet for today's rate. **If Hacienda refuses that address, stop:** another region or another host is the author's decision, and it is cheaper before anything else exists.
+- [ ] **Step 5: Check the setup.** On the server, cloud-init ended without errors, and `sshd -T`, `ufw status`, the automatic updates and Docker are as in Task 20. From this computer, root and passwords are refused, and only 22, 80 and 443 answer.
+
+### Task 22: Deploy
+
+- [ ] **Step 1, the author:** create the A record for `mcp`, as DNS only. Then check from here that the name gives the droplet's address, that it has no AAAA, and that no CAA record forbids Let's Encrypt.
+- [ ] **Step 2: First deployment.** Copy the files, set `PUBLIC_HOST` and run `update v0.2.0`.
+- [ ] **Step 3: Every check of the guide,** from outside. The one that counts proxies needs a second network, such as a phone's: the author runs that part.
+- [ ] **Step 4: Read both logs** after real calls. They have no IP, ID, name or parameter.
+- [ ] **Step 5: Try the update path for real:** `update v0.2.0-rc1`, then `update v0.2.0`. Write down how long it is down.
+- [ ] **Step 6: Restart the droplet.** The server comes back by itself, with the same certificate.
+
+### Task 23: The alert and the test from end to end
+
+- [ ] **Step 1: Propose the alert, and wait.** The recommendation is DigitalOcean Uptime on `https://mcp.arielorozco.com/healthz`. It is in the account already, one check a month is free, it asks from up to four regions, and it warns by email or Slack when the server is down or the certificate is about to expire. Before the author sets it up, confirm what it costs on their account: the free check may be in use already. The author sets it up, so nobody creates an API token. If they prefer another one, it has to be free, ask over HTTPS from outside and warn by email.
+
+  It doesn't see whether Hacienda works: `/healthz` asks no source, on purpose. That shows in the server's log.
+- [ ] **Step 2: Try it.** Stop the server until the warning arrives, then start it.
+- [ ] **Step 3: In claude.ai,** with web search and every other connector off, and then **in Claude Code** by URL, with no other tool. The same questions in both:
+
+| Question | Expected |
+|---|---|
+| The official rate of March 16, 2026 | While Hacienda's history is down, an error and no number |
+| The CABYS code for web development | `8314100000200`, 13% IVA, with its source |
+| The taxpayer with cédula jurídica 4-000-042149 | Universidad de Costa Rica, with its source |
+| Today's dollar rate | Buy and sell, with date and source |
+| Today's tasa básica pasiva | "I can't look that up": there is no `get_indicator` |
+
+- [ ] **Step 4: Fix what misleads the model.** A change in a description needs a release, v0.2.1, and goes out with `update`.
+
+### Task 24: The READMEs and the second GIF
+
+- [ ] **Step 1: Record the GIF in claude.ai,** with the live connector and the question of the first GIF, for the remote connector section. First take, unedited. The sidebar is closed, and no frame shows a name, an email, a plan or another conversation. VHS only records terminals, so try the browser extension's recorder first. If it can't be read, the author records that part of the screen, and Claude converts it.
+- [ ] **Step 2: Both READMEs, in one commit:**
+  - The real URL instead of the placeholder, and no warning.
+  - "won't have" becomes "doesn't have", and the introduction and the roadmap stop saying that the connector is planned.
+  - The command for Claude Code by URL.
+  - One sentence that says the public server is free and may be down.
+  - "On a Free, Pro or Max plan" goes, and so does the sentence about Team and Enterprise in `docs/deployment.md`, for the reason the others went.
+- [ ] **Step 3: Verify.** The links work, and this finds nothing:
+
+  ```sh
+  grep -rn -e 'NOT-DEPLOYED' -e 'no public server' -e 'is planned' -e "won't have" -e 'odavía no hay un servidor' -e 'está en los planes' -e 'no va a tener' README.md README.es.md docs/deployment.md
+  ```
+
+- [ ] **Step 4: Show the author the GIF and both sections** before the commit. Then ask to push, open the pull request and merge.
+
+### Task 25: The MCP registry
+
+The registry is in preview, and it can lose its data. A published version can't be changed. It can be hidden, and never removed. So this comes last, when the address has worked for some days.
+
+- [ ] **Step 1: `server.json`,** checked against the registry's schema. The name is `io.github.arielcr/costa-rica-mcp`, the version is the one deployed, and the only entry is the remote server. The description has 100 characters at most and starts with "Unofficial".
+- [ ] **Step 2, the author:** sign in to the registry with GitHub, in the browser.
+- [ ] **Step 3: Publish,** after the author reads the file. Then ask the registry for the entry, and connect to the URL that it gives.
+- [ ] **Step 4:** "Releasing", in `CONTRIBUTING.md`, says when to publish a new version there.
+
+**Close the milestone and stop for review.** Report the answers of Task 23, how long an update is down, and what the droplet costs a month.
