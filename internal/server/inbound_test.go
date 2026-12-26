@@ -1,15 +1,22 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
+
+	"github.com/arielcr/costa-rica-mcp/internal/tools"
 )
 
 // send makes one request through h as the client at ip.
@@ -176,4 +183,32 @@ func TestTheIdlestAddressIsForgottenFirst(t *testing.T) {
 		assert.NotContains(t, l.clients, idle)
 		assert.Contains(t, l.clients, number(maxClients))
 	})
+}
+
+// Every client of the SDK numbers its requests from 1, so calls made at the
+// same time often have the same ID. Each one gets its own answer.
+func TestManyCallsAtOnce(t *testing.T) {
+	log := slog.New(slog.DiscardHandler)
+	l := newLimits()
+	l.total.SetLimit(rate.Inf)
+	h := handler(New("v0", log, tools.ValidateID()), HTTPConfig{Log: log}, l)
+
+	var wg sync.WaitGroup
+	for i := range 100 {
+		wg.Go(func() {
+			id := "3101" + strconv.Itoa(100000+i)
+			r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
+				`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate_id","arguments":{"id":"`+id+`"}}}`))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Accept", "application/json, text/event-stream")
+			r.RemoteAddr = "192.0.2." + strconv.Itoa(i) + ":1234"
+			w := httptest.NewRecorder()
+
+			h.ServeHTTP(w, r)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, w.Body.String(), id)
+		})
+	}
+	wg.Wait()
 }

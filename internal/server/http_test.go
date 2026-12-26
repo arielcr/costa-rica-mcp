@@ -1,0 +1,389 @@
+package server_test
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/rates"
+	"github.com/arielcr/costa-rica-mcp/internal/server"
+	"github.com/arielcr/costa-rica-mcp/internal/tools"
+)
+
+const (
+	toolsList  = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+	validation = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate_id","arguments":{"id":"4000004017"}}}`
+)
+
+// remote is a server with offline tools, and its log. None of them makes a
+// request: the conversions are of colones into colones.
+func remote(t *testing.T, c server.HTTPConfig) (*mcp.Server, server.HTTPConfig, *bytes.Buffer) {
+	t.Helper()
+	var log bytes.Buffer
+	c.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	served := append(offlineTools(t), tools.ConvertCurrency(rates.NewService(time.Now), time.Now))
+	return server.New("v1.2.3", c.Log, served...), c, &log
+}
+
+// listening serves over a loopback connection and returns its URL and its log.
+func listening(t *testing.T, c server.HTTPConfig) (string, *bytes.Buffer) {
+	t.Helper()
+	s, c, log := remote(t, c)
+	ts := httptest.NewUnstartedServer(nil)
+	ts.Config = server.NewHTTPServer(s, c)
+	ts.Start()
+	t.Cleanup(ts.Close)
+	return ts.URL, log
+}
+
+// post is a request as an MCP client makes it.
+func post(t *testing.T, url, body string) *http.Request {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(body))
+	require.NoError(t, err)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	return r
+}
+
+type reply struct {
+	status int
+	header http.Header
+	body   string
+}
+
+func do(t *testing.T, r *http.Request) reply {
+	t.Helper()
+	res, err := http.DefaultClient.Do(r)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, res.Body.Close()) }()
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	return reply{res.StatusCode, res.Header, string(body)}
+}
+
+func TestASessionOverHTTP(t *testing.T) {
+	url, _ := listening(t, server.HTTPConfig{})
+
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).
+		Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: url + "/mcp"}, nil)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, cs.Close()) }()
+	listed, err := cs.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "validate_id", Arguments: map[string]any{"id": "4000004017"}})
+	require.NoError(t, err)
+
+	assert.Equal(t, "v1.2.3", cs.InitializeResult().ServerInfo.Version)
+	assert.Len(t, listed.Tools, 3)
+	assert.False(t, res.IsError)
+	assert.Empty(t, cs.ID(), "no session")
+}
+
+func TestRoutes(t *testing.T) {
+	url, _ := listening(t, server.HTTPConfig{})
+
+	for _, body := range []string{toolsList, validation} {
+		got := do(t, post(t, url+"/mcp", body))
+		assert.Equal(t, http.StatusOK, got.status, got.body)
+		assert.Equal(t, "application/json", got.header.Get("Content-Type"))
+		assert.Empty(t, got.header.Get("Mcp-Session-Id"))
+		assert.Contains(t, got.body, `"result"`)
+	}
+
+	tests := []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodGet, "/mcp", http.StatusMethodNotAllowed},
+		{http.MethodDelete, "/mcp", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/", http.StatusNotFound},
+		{http.MethodPost, "/mcp/", http.StatusNotFound},
+		{http.MethodPost, "/healthz", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		r, err := http.NewRequestWithContext(t.Context(), tt.method, url+tt.path, nil)
+		require.NoError(t, err)
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		assert.Equal(t, tt.status, do(t, r).status, "%s %s", tt.method, tt.path)
+	}
+}
+
+// items is a conversion of n amounts that need no rate, each with a long ref.
+func items(n int) string {
+	item := `{"amount":"1234567890123.12","currency":"CRC","date":"2026-01-01","ref":"` + strings.Repeat("ñ", 64) + `"}`
+	return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"convert_currency","arguments":{"to":"CRC","items":[` +
+		strings.Repeat(item+",", n-1) + item + `]}}}`
+}
+
+func TestTheSizeOfABody(t *testing.T) {
+	url, _ := listening(t, server.HTTPConfig{})
+
+	got := do(t, post(t, url+"/mcp", items(100)))
+	assert.Equal(t, http.StatusOK, got.status)
+	assert.NotContains(t, got.body, `"isError":true`)
+
+	padded := func(size int) string { return toolsList + strings.Repeat(" ", size-len(toolsList)) }
+	assert.Equal(t, http.StatusOK, do(t, post(t, url+"/mcp", padded(64<<10))).status)
+	for _, size := range []int{64<<10 + 1, 65 << 10, 8 << 20} {
+		got := do(t, post(t, url+"/mcp", padded(size)))
+		assert.Equal(t, http.StatusRequestEntityTooLarge, got.status, "%d bytes", size)
+		assert.Equal(t, "the body is over 64 KB\n", got.body)
+	}
+
+	// Without a Content-Length, the limit is found while reading.
+	r := post(t, url+"/mcp", padded(65<<10))
+	r.ContentLength = -1
+	assert.Equal(t, http.StatusRequestEntityTooLarge, do(t, r).status)
+}
+
+// One request with hundreds of calls would count as one in the limits.
+func TestNoBatches(t *testing.T) {
+	url, log := listening(t, server.HTTPConfig{})
+	batch := "[" + validation + "," + strings.Replace(validation, `"id":1`, `"id":2`, 1) + "]"
+
+	for name, version := range map[string]string{"without a version": "", "an old version": "2025-03-26", "a new one": "2025-11-25"} {
+		for _, body := range []string{batch, " \t\r\n" + batch, "[]", "["} {
+			r := post(t, url+"/mcp", body)
+			if version != "" {
+				r.Header.Set("Mcp-Protocol-Version", version)
+			}
+
+			got := do(t, r)
+
+			assert.Equal(t, http.StatusBadRequest, got.status, name)
+			assert.Equal(t, "batches aren't supported: send one message in each request\n", got.body, name)
+		}
+	}
+	// What isn't a space in JSON can't hide a list from the check and not from
+	// the SDK.
+	for _, prefix := range []string{"\ufeff", "\v", "\f", "\u00a0", "\x00"} {
+		assert.Equal(t, http.StatusBadRequest, do(t, post(t, url+"/mcp", prefix+batch)).status, "%q", prefix)
+	}
+	assert.NotContains(t, log.String(), "tool call", "nothing of a batch runs")
+}
+
+func TestHosts(t *testing.T) {
+	tests := []struct {
+		public, host string
+		status       int
+	}{
+		// Without a public host, the SDK refuses any other name on a loopback
+		// connection, against DNS rebinding.
+		{"", "127.0.0.1:80", http.StatusOK},
+		{"", "mcp.example.com", http.StatusForbidden},
+		{"mcp.example.com", "mcp.example.com", http.StatusOK},
+		{"mcp.example.com", "MCP.Example.com:8443", http.StatusOK},
+		{"mcp.example.com", "localhost", http.StatusOK},
+		{"mcp.example.com", "LocalHost:8080", http.StatusOK},
+		{"mcp.example.com", "127.0.0.2:8080", http.StatusOK},
+		{"mcp.example.com", "[::1]:8080", http.StatusOK},
+		{"mcp.example.com", "[::1]", http.StatusOK},
+		{"mcp.example.com", "other.example.com", http.StatusForbidden},
+		{"mcp.example.com", "mcp.example.com.evil.example", http.StatusForbidden},
+		{"mcp.example.com", "localhost.evil.example", http.StatusForbidden},
+		{"mcp.example.com", "192.0.2.1", http.StatusForbidden},
+		{"2001:db8::1", "[2001:db8::1]:443", http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.public+" "+tt.host, func(t *testing.T) {
+			url, _ := listening(t, server.HTTPConfig{PublicHost: tt.public})
+			r := post(t, url+"/mcp", toolsList)
+			r.Host = tt.host
+
+			assert.Equal(t, tt.status, do(t, r).status)
+
+			// A platform calls it by IP.
+			health, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/healthz", nil)
+			require.NoError(t, err)
+			health.Host = tt.host
+			assert.Equal(t, http.StatusOK, do(t, health).status)
+		})
+	}
+}
+
+// A page of another site must not use a visitor's browser to call the server.
+func TestCrossOriginRequests(t *testing.T) {
+	url, _ := listening(t, server.HTTPConfig{})
+	tests := map[string]struct {
+		header map[string]string
+		status int
+	}{
+		"not a browser":  {nil, http.StatusOK},
+		"the same site":  {map[string]string{"Origin": url}, http.StatusOK},
+		"another site":   {map[string]string{"Origin": "https://evil.example"}, http.StatusForbidden},
+		"an opaque one":  {map[string]string{"Origin": "null"}, http.StatusForbidden},
+		"fetch metadata": {map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			r := post(t, url+"/mcp", toolsList)
+			for k, v := range tt.header {
+				r.Header.Set(k, v)
+			}
+
+			assert.Equal(t, tt.status, do(t, r).status)
+		})
+	}
+}
+
+func TestHealthHasNoLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, c, log := remote(t, server.HTTPConfig{PublicHost: "mcp.example.com"})
+		h := server.NewHTTPHandler(s, c)
+		get := func(path string) int {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://10.0.0.1"+path, nil))
+			return w.Code
+		}
+
+		for range 200 {
+			require.Equal(t, http.StatusOK, get("/healthz"))
+		}
+		// The host is checked before the limits, so a refused one uses none.
+		for range 200 {
+			require.Equal(t, http.StatusForbidden, get("/mcp"))
+		}
+		assert.Empty(t, log.String())
+	})
+}
+
+const (
+	listen = `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true}}}`
+	// The same as the protocol of 2026-07-28 writes it.
+	newListen = `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},` +
+		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",` +
+		`"io.modelcontextprotocol/clientInfo":{"name":"test","version":"0"},` +
+		`"io.modelcontextprotocol/clientCapabilities":{}}}}`
+)
+
+// subscription is a request that waits for notifications, which never come.
+func subscription(ctx context.Context, body, version string) *http.Request {
+	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/mcp", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	if version != "" {
+		r.Header.Set("Mcp-Protocol-Version", version)
+		r.Header.Set("Mcp-Method", "subscriptions/listen")
+	}
+	return r
+}
+
+// The test ends only when every goroutine of the request has ended.
+func TestARequestEnds(t *testing.T) {
+	protocols := map[string]struct{ body, version string }{
+		"an old protocol": {listen, ""},
+		"the new one":     {newListen, "2026-07-28"},
+	}
+	for name, p := range protocols {
+		for _, tt := range []struct {
+			name   string
+			leaves time.Duration // when the client goes away, or never
+			want   time.Duration
+		}{
+			{"the client stays", time.Hour, 25 * time.Second},
+			{"the client leaves", time.Second, time.Second},
+		} {
+			t.Run(name+", "+tt.name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					s, c, _ := remote(t, server.HTTPConfig{})
+					h := server.NewHTTPHandler(s, c)
+					w := httptest.NewRecorder()
+					ctx, leave := context.WithCancel(t.Context())
+					timer := time.AfterFunc(tt.leaves, leave)
+					defer timer.Stop()
+					start := time.Now()
+
+					h.ServeHTTP(w, subscription(ctx, p.body, p.version))
+
+					assert.Equal(t, tt.want, time.Since(start))
+					assert.Contains(t, w.Body.String(), "subscriptions/acknowledged", "it did wait")
+				})
+			})
+		}
+	}
+}
+
+func TestTimeouts(t *testing.T) {
+	s, c, _ := remote(t, server.HTTPConfig{})
+
+	got := server.NewHTTPServer(s, c)
+
+	assert.Equal(t, 5*time.Second, got.ReadHeaderTimeout)
+	assert.Equal(t, 10*time.Second, got.ReadTimeout)
+	assert.Equal(t, 30*time.Second, got.WriteTimeout)
+	assert.Equal(t, 120*time.Second, got.IdleTimeout)
+	assert.Equal(t, 16<<10, got.MaxHeaderBytes)
+}
+
+// net/http writes the client's address in its errors.
+func TestTheErrorsOfHTTPAreLoggedWithoutTheirText(t *testing.T) {
+	s, c, log := remote(t, server.HTTPConfig{})
+
+	server.NewHTTPServer(s, c).ErrorLog.Printf("http: panic serving %s: %s", "192.0.2.1:1234", "4000004017")
+
+	assert.Contains(t, log.String(), `msg="an HTTP error happened"`)
+	assert.Equal(t, 1, strings.Count(log.String(), "\n"))
+	assert.NotContains(t, log.String(), "192.0.2.1")
+	assert.NotContains(t, log.String(), "4000004017")
+}
+
+func TestLogsOfRequestsThatFail(t *testing.T) {
+	url, log := listening(t, server.HTTPConfig{PublicHost: "mcp.example.com"})
+	const id = "198760543"
+	call := func(name, arguments string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":` + arguments + `}}`
+	}
+	send := func(body string, change func(*http.Request)) {
+		r := post(t, url+"/mcp", body)
+		if change != nil {
+			change(r)
+		}
+		do(t, r)
+	}
+	header := func(k, v string) func(*http.Request) { return func(r *http.Request) { r.Header.Set(k, v) } }
+
+	send(call("validate_id", `{"id":"`+id+`","`+id+`":1}`), nil)
+	send(call("lookup_"+id, `{}`), nil)
+	send(call("find_territory", `{"query":"`+id+`"}`), nil)
+	send(`{"jsonrpc":"2.0","id":1,"method":"`+id+`"}`, nil)
+	send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":"`+id+`"}`, nil)
+	send(`{"jsonrpc":"`+id, nil)
+	send(`["`+id+`"]`, nil)
+	send(id+strings.Repeat(" ", 65<<10), nil)
+	send(id, header("Content-Type", id))
+	send(id, header("Accept", id))
+	send(id, header("Mcp-Protocol-Version", id))
+	send(id, header("Last-Event-ID", id))
+	send(id, header("Origin", "https://"+id+".example"))
+	send(id, func(r *http.Request) { r.Host = id + ".example" })
+	for range 60 {
+		send(validation, header("X-Forwarded-For", id))
+	}
+	// Not HTTP at all, which net/http answers by itself.
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+	require.NoError(t, err)
+	_, err = io.WriteString(conn, id+"\r\n\r\n")
+	require.NoError(t, err)
+	_, err = io.ReadAll(conn)
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+
+	assert.Contains(t, log.String(), "tool call")
+	for _, secret := range []string{id, "127.0.0.1", "example", "4000004017"} {
+		assert.NotContains(t, log.String(), secret)
+	}
+}
