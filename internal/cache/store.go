@@ -21,7 +21,8 @@ const Forever = time.Duration(math.MaxInt64)
 const loadTimeout = 10 * time.Second
 
 // Store keeps up to a number of values, each for its own time, and forgets the
-// least recently used one first. A value is shared with everyone who reads it,
+// least recently used one first. A value leaves memory when its time ends,
+// whether or not anyone asks for it. A value is shared with everyone who reads it,
 // so nothing may write to it, to what its slices and pointers hold included.
 type Store[V any] struct {
 	size  int
@@ -37,6 +38,7 @@ type entry[V any] struct {
 	value  V
 	stored time.Time
 	ttl    time.Duration
+	timer  *time.Timer // removes the entry when it expires; nil for Forever
 }
 
 // NewStore makes a Store of up to size values.
@@ -75,15 +77,36 @@ func (s *Store[V]) Put(key string, v V, ttl time.Duration) {
 	if el, ok := s.entries[key]; ok {
 		s.remove(el)
 	}
-	s.entries[key] = s.recent.PushFront(&entry[V]{key: key, value: v, stored: time.Now(), ttl: ttl})
+	e := &entry[V]{key: key, value: v, stored: time.Now(), ttl: ttl}
+	el := s.recent.PushFront(e)
+	s.entries[key] = el
+	if ttl != Forever {
+		e.timer = time.AfterFunc(ttl, func() { s.expire(el) })
+	}
 	if s.recent.Len() > s.size {
 		s.remove(s.recent.Back())
 	}
 }
 
+// expire removes el when its timer fires.
+func (s *Store[V]) expire(el *list.Element) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// The timer may have fired just as el left, and its key may hold a newer
+	// value by now.
+	if s.entries[el.Value.(*entry[V]).key] == el {
+		s.remove(el)
+	}
+}
+
 // remove needs s.mu.
 func (s *Store[V]) remove(el *list.Element) {
-	delete(s.entries, s.recent.Remove(el).(*entry[V]).key)
+	e := s.recent.Remove(el).(*entry[V])
+	delete(s.entries, e.key)
+	if e.timer != nil {
+		e.timer.Stop()
+	}
 }
 
 // Do returns the cached value or loads it once for all concurrent callers. The

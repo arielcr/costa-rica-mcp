@@ -329,3 +329,103 @@ func TestPutReplaces(t *testing.T) {
 		assert.Equal(t, "new", v)
 	})
 }
+
+// held returns how many values s has in memory.
+func held(t *testing.T, s *Store[string]) int {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	require.Equal(t, len(s.entries), s.recent.Len())
+	return len(s.entries)
+}
+
+// timerOf returns the timer that removes key, or nil if nothing will.
+func timerOf(s *Store[string], key string) *time.Timer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.entries[key].Value.(*entry[string]).timer
+}
+
+func TestExpiredValuesLeaveWithoutARead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := NewStore[string](10)
+		s.Put("a", "a", time.Minute)
+		s.Put("b", "b", time.Hour)
+
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		assert.Equal(t, 1, held(t, s))
+
+		time.Sleep(time.Hour - time.Minute)
+		synctest.Wait()
+		assert.Zero(t, held(t, s))
+	})
+}
+
+func TestAnExpiredValuePushesNoLiveOneOut(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := NewStore[string](2)
+		s.Put("live", "v", time.Hour)
+		s.Put("short", "v", time.Minute)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+
+		s.Put("new", "v", time.Hour)
+
+		_, ok := s.Get("live")
+		assert.True(t, ok)
+	})
+}
+
+func TestATimerThatFiresLateLeavesTheNewerValue(t *testing.T) {
+	s := NewStore[string](10)
+	s.Put("key", "old", time.Minute)
+	old := s.entries["key"]
+	s.Put("key", "new", time.Hour)
+
+	// What the old timer does if it had already fired when it was stopped.
+	s.expire(old)
+
+	v, ok := s.Get("key")
+	assert.True(t, ok)
+	assert.Equal(t, "new", v)
+}
+
+func TestTheTimerStopsWhenItsValueLeaves(t *testing.T) {
+	tests := map[string]func(*Store[string]){
+		"replaced": func(s *Store[string]) { s.Put("key", "new", time.Hour) },
+		"evicted":  func(s *Store[string]) { s.Put("other", "v", time.Hour) },
+	}
+	for name, leave := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := NewStore[string](1)
+			s.Put("key", "v", time.Hour)
+			timer := timerOf(s, "key")
+
+			leave(s)
+
+			assert.False(t, timer.Stop(), "it was still running")
+		})
+	}
+}
+
+func TestForeverHasNoTimer(t *testing.T) {
+	s := NewStore[string](1)
+	s.Put("key", "v", Forever)
+
+	assert.Nil(t, timerOf(s, "key"))
+}
+
+// A timer stops while a computer sleeps, so it can be late.
+func TestAnExpiredValueIsNotReturnedBeforeItsTimerFires(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := NewStore[string](10)
+		s.Put("key", "v", time.Minute)
+		timerOf(s, "key").Stop()
+		time.Sleep(time.Minute)
+
+		_, ok := s.Get("key")
+
+		assert.False(t, ok)
+	})
+}
