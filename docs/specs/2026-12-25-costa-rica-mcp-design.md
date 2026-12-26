@@ -412,8 +412,8 @@ type TaxpayerFinder interface {
 }
 
 type CabysCatalog interface {
-    Search(ctx context.Context, query string) (domain.CabysPage, error)
-    Item(ctx context.Context, code string) (domain.CabysItem, error)
+    SearchCabys(ctx context.Context, query string) (domain.CabysPage, error)
+    CabysItem(ctx context.Context, code string) (domain.CabysItem, domain.Source, error)
 }
 
 type IndicatorSource interface {
