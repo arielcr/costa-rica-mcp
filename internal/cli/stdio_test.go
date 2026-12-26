@@ -8,6 +8,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 	"syscall"
 	"testing"
 	"testing/iotest"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -87,6 +90,62 @@ func TestStreamErrors(t *testing.T) {
 			assert.Equal(t, 1, code)
 			assert.Empty(t, out.String())
 			assert.Equal(t, tt.want, errOut.String())
+		})
+	}
+}
+
+// A stop signal must not wait for Hacienda, which may take seconds to answer.
+func TestStopWithACallInFlight(t *testing.T) {
+	const lookup = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lookup_taxpayer","arguments":{"id":"4000004017"}}}`
+	tests := map[string]struct {
+		takes time.Duration // how long Hacienda takes to answer; 0 is never
+		want  []int         // the requests that were answered
+	}{
+		"an answer in time is sent":   {500 * time.Millisecond, []int{1, 3}},
+		"a source that never answers": {0, []int{1}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				asked := make(chan struct{})
+				recorded := fixtures(t)
+				srv, err := newServer(slog.New(slog.DiscardHandler), roundTripper(func(r *http.Request) (*http.Response, error) {
+					close(asked)
+					var answer <-chan time.Time
+					if tt.takes > 0 {
+						answer = time.After(tt.takes)
+					}
+					select {
+					case <-answer:
+						return recorded.RoundTrip(r)
+					case <-r.Context().Done():
+						return nil, r.Context().Err()
+					}
+				}))
+				require.NoError(t, err)
+
+				ctx, stop := context.WithCancel(t.Context())
+				stdin, client := io.Pipe()
+				var out bytes.Buffer
+				served := make(chan error)
+				go func() { served <- serve(ctx, srv, stdin, &out) }()
+				_, err = io.WriteString(client, initialize+"\n"+lookup+"\n")
+				require.NoError(t, err)
+				<-asked
+				start := time.Now()
+
+				stop()
+
+				require.NoError(t, <-served)
+				assert.Equal(t, time.Second, time.Since(start))
+				synctest.Wait() // orders the writes to out before this read
+				assert.ElementsMatch(t, tt.want, checkProtocol(t, out.String()))
+
+				// The process would end here. The test has to let the call end.
+				require.NoError(t, client.Close())
+				time.Sleep(time.Minute)
+				synctest.Wait()
+			})
 		})
 	}
 }
