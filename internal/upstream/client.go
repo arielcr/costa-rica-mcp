@@ -281,7 +281,8 @@ func causeOf(ctx context.Context, err error) string {
 // settle turns the last answer of a call into its result, and counts it for the
 // pauses.
 func (c *Client) settle(ctx context.Context, op string, a answer, out any) error {
-	// A 429 comes first: it counts even if the caller is gone.
+	// A 429 is about this server's IP, not about this call, so it pauses the
+	// host even if the caller is gone.
 	if a.status == http.StatusTooManyRequests {
 		return c.throttled(ctx, op, pauseAfter(a.retryAfter, time.Now()))
 	}
