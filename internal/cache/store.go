@@ -1,0 +1,143 @@
+// Package cache keeps in memory what the sources answered, so that the same
+// question isn't asked twice.
+package cache
+
+import (
+	"container/list"
+	"context"
+	"fmt"
+	"math"
+	"runtime/debug"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+)
+
+// Forever is the ttl of a value that doesn't change.
+const Forever = time.Duration(math.MaxInt64)
+
+// loadTimeout bounds a load, which no caller can cancel.
+const loadTimeout = 10 * time.Second
+
+// Store keeps up to a number of values, each for its own time, and forgets the
+// least recently used one first. A value is shared with everyone who reads it,
+// so nothing may write to it, to what its slices and pointers hold included.
+type Store[V any] struct {
+	size  int
+	loads singleflight.Group
+
+	mu      sync.Mutex // guards the two below, and is never held during a load
+	entries map[string]*list.Element
+	recent  *list.List // of *entry[V], the most recently used first
+}
+
+type entry[V any] struct {
+	key    string
+	value  V
+	stored time.Time
+	ttl    time.Duration
+}
+
+// NewStore makes a Store of up to size values.
+func NewStore[V any](size int) *Store[V] {
+	return &Store[V]{size: size, entries: map[string]*list.Element{}, recent: list.New()}
+}
+
+// Get returns the value of key, unless it has expired.
+func (s *Store[V]) Get(key string) (V, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var zero V
+	el, ok := s.entries[key]
+	if !ok {
+		return zero, false
+	}
+	e := el.Value.(*entry[V])
+	// The age is compared, because the time of expiry would overflow with
+	// Forever.
+	if time.Since(e.stored) >= e.ttl {
+		s.remove(el)
+		return zero, false
+	}
+	s.recent.MoveToFront(el)
+	return e.value, true
+}
+
+// Put keeps v for ttl. A ttl of zero or less keeps nothing.
+func (s *Store[V]) Put(key string, v V, ttl time.Duration) {
+	if ttl <= 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if el, ok := s.entries[key]; ok {
+		s.remove(el)
+	}
+	s.entries[key] = s.recent.PushFront(&entry[V]{key: key, value: v, stored: time.Now(), ttl: ttl})
+	if s.recent.Len() > s.size {
+		s.remove(s.recent.Back())
+	}
+}
+
+// remove needs s.mu.
+func (s *Store[V]) remove(el *list.Element) {
+	delete(s.entries, s.recent.Remove(el).(*entry[V]).key)
+}
+
+// Do returns the cached value or loads it once for all concurrent callers. The
+// ttl that load returns is how long the value is kept, and zero means not at
+// all. Errors are never kept.
+//
+// The load belongs to no caller. A caller whose context ends gets that error at
+// once, and the load goes on for the others, with the values of the context of
+// the caller that started it and a time limit of its own.
+func (s *Store[V]) Do(ctx context.Context, key string, load func(context.Context) (V, time.Duration, error)) (V, error) {
+	var zero V
+	if v, ok := s.Get(key); ok {
+		return v, nil
+	}
+	// Nothing is asked of a source for a caller that is already gone.
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	done := s.loads.DoChan(key, func() (any, error) {
+		// A load may have ended since the lookup above.
+		if v, ok := s.Get(key); ok {
+			return v, nil
+		}
+		v, ttl, err := s.load(context.WithoutCancel(ctx), load)
+		if err != nil {
+			return nil, err
+		}
+		s.Put(key, v, ttl)
+		return v, nil
+	})
+	select {
+	case <-ctx.Done():
+		return zero, ctx.Err()
+	case r := <-done:
+		if r.Err != nil {
+			return zero, r.Err
+		}
+		v, _ := r.Val.(V) // fails only for a nil interface, which is zero
+		return v, nil
+	}
+}
+
+// load runs one load. It recovers a panic itself, because singleflight would
+// raise it again in a new goroutine, where nothing can recover it and the
+// process would end.
+func (s *Store[V]) load(ctx context.Context, load func(context.Context) (V, time.Duration, error)) (v V, ttl time.Duration, err error) {
+	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
+	defer cancel()
+	defer func() {
+		// The value of the panic is left out: it can hold anything.
+		if recover() != nil {
+			err = fmt.Errorf("load panicked\n%s", debug.Stack())
+		}
+	}()
+	return load(ctx)
+}
