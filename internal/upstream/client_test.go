@@ -795,7 +795,9 @@ func TestLaterTooManyRequests(t *testing.T) {
 				s := &source{reply: func(n int, _ *http.Request) (*http.Response, error) {
 					res := response(429, "")
 					res.Header.Set("Retry-After", []string{tc.first, tc.second}[n])
-					time.Sleep(time.Duration(n) * time.Second)
+					// Both are in flight before either answers. Without that, the
+					// first 429 could pause the host before the second is made.
+					time.Sleep(time.Duration(n+1) * time.Second)
 					return res, nil
 				}}
 				cfg := config(s)
