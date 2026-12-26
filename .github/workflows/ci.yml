@@ -46,7 +46,8 @@ jobs:
       - run: make image
       - run: scripts/image-check.sh
 
-  # A broken release config fails here, not on release day.
+  # So that a mistake in .goreleaser.yaml shows in the pull request that makes
+  # it, and not when a tag is pushed.
   goreleaser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

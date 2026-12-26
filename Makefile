@@ -1,9 +1,8 @@
 .PHONY: build test lint integration data image release-check snapshot
 
-# Keep in step with the version in .github/workflows/. GoReleaser is installed
-# into bin/ and run from there, so a snapshot builds the binaries with the Go
-# on your PATH, as the release workflow does, and not with the Go that
-# GoReleaser itself needs.
+# The version that the workflows name too: change them together. `go install`
+# puts it in bin/, and it then builds with whatever Go is on your PATH, even
+# though GoReleaser itself may need a newer one to be compiled.
 GORELEASER_VERSION = v2.20.7
 GORELEASER = bin/goreleaser
 
@@ -33,11 +32,11 @@ data:
 bin/goreleaser: Makefile
 	GOBIN=$(CURDIR)/bin go install github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION)
 
-# Checks .goreleaser.yaml.
+# Reads .goreleaser.yaml and builds nothing.
 release-check: bin/goreleaser
 	$(GORELEASER) check
 
-# Builds a release into dist/ without publishing anything. It needs Docker, for
-# the images.
+# Everything a release builds, into dist/ and into Docker, and nothing is
+# published.
 snapshot: bin/goreleaser
 	$(GORELEASER) release --snapshot --clean

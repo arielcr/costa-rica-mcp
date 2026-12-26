@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-# Releases are built by .github/workflows/release.yml on a v*.*.* tag.
-# Check this file with `make release-check`, and try a release without
-# publishing anything with `make snapshot`.
+# What a tag publishes, through .github/workflows/release.yml. `make snapshot`
+# builds all of it and publishes nothing.
 version: 2
 
 project_name: costa-rica-mcp
@@ -14,14 +13,14 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
-    # Releases are reproducible: the same commit gives the same archives.
+    # Times come from the commit, so that building it again gives the same
+    # bytes.
     mod_timestamp: "{{ .CommitTimestamp }}"
     goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w
-      # A release prints "v0.2.0", as `go install` does. A snapshot of the
-      # commits after v0.2.0 prints "v0.2.1-SNAPSHOT-<commit>".
+      # With the v, so that `version` says the same as after `go install`.
       - -X github.com/arielcr/costa-rica-mcp/internal/cli.buildVersion=v{{ .Version }}
 
 archives:
@@ -62,33 +61,29 @@ checksum:
 
 release:
   prerelease: auto
-  # A re-run after a failed upload continues with the draft that GoReleaser
-  # left, instead of creating a second release, and uploads over the files that
-  # got there.
+  # So that a release that failed half way can be run again: it takes up the
+  # draft that is there and uploads over the files that already got to it.
   use_existing_draft: true
   replace_existing_artifacts: true
 
 snapshot:
   version_template: "{{ incpatch .Version }}-SNAPSHOT-{{ .ShortCommit }}"
 
-# Homebrew publishes pre-built binaries as a cask. The "brews" formula
-# publisher is deprecated in GoReleaser v2.
+# A cask, because GoReleaser v2 has deprecated its formulas.
 homebrew_casks:
   - name: costa-rica-mcp
     ids: [costa-rica-mcp]
     binaries: [costa-rica-mcp]
     description: "Unofficial MCP server for Costa Rican public data"
     homepage: "https://github.com/arielcr/costa-rica-mcp"
-    # Casks have no license stanza, so the license isn't set here.
     repository:
       owner: arielcr
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    # A tag such as v0.3.0-rc1 doesn't update the tap. A snapshot never
-    # publishes anything.
+    # The tap keeps the last final release: a prerelease leaves it alone.
     skip_upload: auto
-    # The binary isn't signed or notarized, so macOS would block it
-    # after a download. Remove the quarantine flag on install.
+    # macOS refuses to run a downloaded binary that nobody signed, and these
+    # aren't, so installing takes the quarantine mark off.
     hooks:
       post:
         install_steps: |
