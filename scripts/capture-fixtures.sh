@@ -36,3 +36,7 @@ capture cabys-search-empty.json 200 "$base/fe/cabys?q=zzzqqq&top=25"
 capture cabys-code.json 200 "$base/fe/cabys?codigo=8314100000200"
 capture cabys-code-unknown.json 200 "$base/fe/cabys?codigo=9999999999999"
 capture rate-dolar.json 200 "$base/indicadores/tc/dolar"
+# The history has answered 503 every time, which would stop this script. When it
+# answers, enable this line, count it above, and use the recording instead of
+# rate-history.synthetic.json.
+# capture rate-history.json 200 "$base/indicadores/tc/dolar/historico?d=2026-03-14&h=2026-03-18"

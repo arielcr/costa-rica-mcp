@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,15 +29,7 @@ import (
 // tests also run on GitHub, and Hacienda may block its IPs.
 func live(t *testing.T) (*hacienda.Client, func(error)) {
 	t.Helper()
-	var log bytes.Buffer
-	client := hacienda.New(upstream.New(upstream.Config{
-		Source:    domain.Hacienda,
-		BaseURL:   "https://api.hacienda.go.cr",
-		PerSecond: 2,
-		Burst:     4,
-		UserAgent: "costa-rica-mcp/integration (+https://github.com/arielcr/costa-rica-mcp)",
-		Log:       slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), &log), nil)),
-	}))
+	client, log := logged(t)
 	return client, func(err error) {
 		t.Helper()
 		if errors.Is(err, context.Canceled) { // oneRequest stopped a retry
@@ -49,6 +42,20 @@ func live(t *testing.T) (*hacienda.Client, func(error)) {
 			"It may be down, or blocking the IP of this computer, which is likely on GitHub. "+
 			"Run make integration from another network before looking for a bug.", err)
 	}
+}
+
+// logged is the live client with its log, which says why a call got no answer.
+func logged(t *testing.T) (*hacienda.Client, *bytes.Buffer) {
+	t.Helper()
+	log := &bytes.Buffer{}
+	return hacienda.New(upstream.New(upstream.Config{
+		Source:    domain.Hacienda,
+		BaseURL:   "https://api.hacienda.go.cr",
+		PerSecond: 2,
+		Burst:     4,
+		UserAgent: "costa-rica-mcp/integration (+https://github.com/arielcr/costa-rica-mcp)",
+		Log:       slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), log), nil)),
+	})), log
 }
 
 // oneRequest is a context that ends if a second request starts. The client
@@ -99,4 +106,34 @@ func TestIntegrationCabysItem(t *testing.T) {
 	assert.Equal(t, webCode, got.Code)
 	assert.NotEmpty(t, got.Description)
 	assert.NotEmpty(t, got.Categories)
+}
+
+func TestIntegrationRateToday(t *testing.T) {
+	client, check := live(t)
+
+	got, err := client.Today(oneRequest(t))
+
+	check(err)
+	assert.True(t, got.Buy.Value.IsPositive())
+	assert.True(t, got.Sell.Value.IsPositive())
+	assert.NotZero(t, got.Buy.Date)
+	assert.NotZero(t, got.Sell.Date)
+}
+
+// The history has never answered, so its fixture is synthetic. This test is
+// skipped until it answers, and then fails to have the fixture replaced.
+func TestIntegrationRateHistory(t *testing.T) {
+	client, log := logged(t)
+	from := domain.Date{Year: 2026, Month: time.March, Day: 14}
+
+	got, err := client.History(oneRequest(t), from, from.AddDays(4))
+
+	// An unusable body is a 200 too: an answer of another shape.
+	failed := errors.Is(err, context.Canceled) || strings.Contains(log.String(), "upstream call failed")
+	if failed && !strings.Contains(log.String(), "unusable body") {
+		t.Skipf("Hacienda's rate history still doesn't answer: %v", err)
+	}
+	t.Fatalf("Hacienda's rate history answered. Record the answer with scripts/capture-fixtures.sh, "+
+		"replace testdata/rate-history.synthetic.json with it, and look at section 5.7 of the design. "+
+		"This client read %d days, with the error: %v", len(got), err)
 }
