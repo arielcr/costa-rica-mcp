@@ -1,0 +1,136 @@
+package upstream
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+const (
+	maxFailures   = 3 // in a row, to pause an endpoint
+	maxRefusals   = 5 // the same, for 403s
+	endpointPause = time.Minute
+	hostPause     = 10 * time.Minute // at least, after a 429
+	maxHostPause  = 24 * time.Hour
+)
+
+// endpoint is what is known about one operation of the source.
+//
+// Refusals are apart from failures because the source's firewall answers 403 to
+// input it dislikes, so anyone can cause one. They never pause more than the
+// endpoint they happen on.
+type endpoint struct {
+	failures, refusals int
+	until              time.Time // paused before this time
+}
+
+// pauseLeft says how long op stays paused, by itself or with the whole host.
+func (c *Client) pauseLeft(op string) time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	until := c.endpoints[op].until
+	if c.hostUntil.After(until) {
+		until = c.hostUntil
+	}
+	return max(0, time.Until(until))
+}
+
+func (c *Client) succeeded(op string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	e := c.endpoints[op]
+	e.failures, e.refusals = 0, 0
+	c.endpoints[op] = e
+}
+
+// failed counts a failure of the source.
+func (c *Client) failed(ctx context.Context, op, cause string) error {
+	c.warnFailed(ctx, op, cause)
+	c.count(ctx, op, false)
+
+	what := c.source + " didn't give a usable answer"
+	if cause == causeTimeout {
+		what = c.source + " didn't answer in time"
+	}
+	return c.unavailable(what, c.pauseLeft(op))
+}
+
+// refused counts a 403.
+func (c *Client) refused(ctx context.Context, op string) error {
+	c.warnFailed(ctx, op, "status 403")
+	c.count(ctx, op, true)
+	return c.unavailable(c.source+" refused this request, maybe because of its text. Simpler text may work",
+		c.pauseLeft(op))
+}
+
+// count adds a failure or a refusal to op, and pauses it when there are enough.
+func (c *Client) count(ctx context.Context, op string, refusal bool) {
+	if c.strike(op, refusal) {
+		c.log.WarnContext(ctx, "pausing an endpoint", "source", c.source, "op", op, "for", endpointPause)
+	}
+}
+
+// strike reports whether this one started a pause.
+func (c *Client) strike(op string, refusal bool) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	now := time.Now()
+	e := c.endpoints[op]
+	// A call that was in flight when the pause started adds nothing to it.
+	if now.Before(e.until) {
+		return false
+	}
+	n, limit := &e.failures, maxFailures
+	if refusal {
+		n, limit = &e.refusals, maxRefusals
+	}
+	*n++
+	starts := *n >= limit
+	if starts {
+		*n, e.until = 0, now.Add(endpointPause)
+	}
+	c.endpoints[op] = e
+	return starts
+}
+
+// throttled pauses the whole host: the source says that this IP is over its
+// limit.
+func (c *Client) throttled(ctx context.Context, op string, d time.Duration) error {
+	c.warnFailed(ctx, op, "status 429")
+	if c.pauseHost(d) {
+		c.log.WarnContext(ctx, "pausing every endpoint", "source", c.source, "for", d)
+	}
+	return c.unavailable(c.source+" says that this server has sent too many requests", c.pauseLeft(op))
+}
+
+// pauseHost reports whether the host wasn't paused already.
+func (c *Client) pauseHost(d time.Duration) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	now := time.Now()
+	starts := !now.Before(c.hostUntil)
+	if until := now.Add(d); until.After(c.hostUntil) {
+		c.hostUntil = until
+	}
+	return starts
+}
+
+// pauseAfter is how long a 429 pauses the host. Its Retry-After, in seconds or
+// as a date, can only make that longer, and only up to a day.
+func pauseAfter(retryAfter string, now time.Time) time.Duration {
+	var d time.Duration
+	// Out of range, ParseInt returns the closest int64, which the bounds handle.
+	if s, err := strconv.ParseInt(retryAfter, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+		// Bounded before the product, which would overflow.
+		d = time.Duration(min(max(s, 0), int64(maxHostPause/time.Second))) * time.Second
+	} else if at, err := http.ParseTime(retryAfter); err == nil {
+		d = at.Sub(now) // Sub saturates instead of overflowing
+	}
+	return min(max(d, hostPause), maxHostPause)
+}
