@@ -30,8 +30,23 @@ type lookupTaxpayerResult struct {
 	TaxOffice  *string          `json:"tax_office"`
 	Activities []activityResult `json:"activities"`
 	Notes      []string         `json:"notes" jsonschema:"Why a field is null"`
-	Source     domain.Source    `json:"source"`
+	Source     taxpayerSource   `json:"source"`
 }
+
+// taxpayerSource is a domain.Source without the time it was retrieved. Answers
+// are cached for everyone, so that time would tell whoever asks for an ID that
+// someone else had asked for it, and when.
+type taxpayerSource struct {
+	Name      string       `json:"name"`
+	Reference string       `json:"reference"`
+	URL       string       `json:"url"`
+	AsOf      *domain.Date `json:"as_of"`
+	AsOfNote  string       `json:"as_of_note"`
+}
+
+// taxpayerAge says how old an answer can be, the same for a cached one and for
+// one that just arrived.
+const taxpayerAge = "The source doesn't publish a date. This answer can be up to 12 hours old"
 
 type activityResult struct {
 	Code        string  `json:"code"`
@@ -96,7 +111,9 @@ func taxpayerResult(t domain.Taxpayer) lookupTaxpayerResult {
 		return b
 	}
 
-	result := lookupTaxpayerResult{ID: t.ID, Name: t.Name, Status: t.Status, Source: t.Source}
+	result := lookupTaxpayerResult{ID: t.ID, Name: t.Name, Status: t.Status, Source: taxpayerSource{
+		Name: t.Source.Name, Reference: t.Source.Reference, URL: t.Source.URL, AsOfNote: taxpayerAge,
+	}}
 	if t.IDType == "" {
 		missing("id_type", "Hacienda gave an ID type code that this server doesn't know.")
 	} else {
