@@ -15,7 +15,7 @@ Open-source MCP server in Go that gives AI agents official Costa Rican public da
 - Logs never hold parameters, results, IDs, names, IPs or tokens.
 - No real person's ID or name in code, fixtures or docs. Public institutions only.
 - Hacienda gets at most 2 requests per second with a burst of 4. No configuration raises it.
-- The remote server does not serve BCCR data.
+- The remote server serves no BCCR data unless `--bccr` is set, and that needs the BCCR's authorization.
 
 ## Architecture
 

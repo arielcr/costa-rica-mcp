@@ -105,7 +105,7 @@ Every successful response carries a `source` object:
 | `reference` | What the data is, such as "BCCR reference exchange rate, as published by Hacienda" |
 | `url` | The public documentation or document, never a URL with a token |
 | `as_of` | The date the data refers to or was published, when the source states one |
-| `retrieved_at` | When this server fetched it, with the Costa Rica offset. A cached answer keeps its original time |
+| `retrieved_at` | When this server fetched it, with the Costa Rica offset. A cached answer keeps its original time. For embedded data and rules, it is the day they were last checked against the source |
 
 Hacienda gives no publication date for a taxpayer or a CABYS code. There, `as_of` is `null` and `as_of_note` says "The source doesn't publish a date". The server doesn't fill the gap with today's date.
 
@@ -163,7 +163,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 - With `type`, it answers for that type. Without it, it returns every type that matches. Ten digits fit both a cédula jurídica and a NITE, and the response says that the format can't tell them apart.
 - **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-0234-0567` is `102340567`. The response says so. Without separators, `0102340567` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
 - **Missing digits are never filled in.** `3-101-1234` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
-- **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-042005`, a cédula jurídica without its `2-`, would be the cédula física `100042005`, and a lookup could name a stranger. **(call)**
+- **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-042005`, a cédula jurídica without its `2-`, would be the cédula física `100042005`, and a lookup could name a stranger. This rule is the server's own, not Hacienda's, and the reason of a rejection says so. **(call)**
 - The response shows the normalized value of an ID that fits a type. For one that doesn't, it shows none, and the message says not to retry with the digits alone.
 - An ID that fits no format is a success with `valid: false` and the reason. It isn't an error: the question was answered.
 - Every response says that a valid format doesn't prove that the ID exists.
@@ -375,7 +375,7 @@ Ports and adapters, with each interface declared in the package that uses it. Th
 ```
 cmd/costa-rica-mcp/     main: calls cli.Execute
 internal/
-  domain/               Date, Rate, Quote, Currency, Taxpayer, CabysItem, Territory, NationalID,
+  domain/               Date, Rate, Quote, Currency, Taxpayer, CabysItem, IDCheck,
                         Source, Error and its kinds
   rates/                the chain, the date rule, conversion and rounding; declares Source
   territory/            the embedded dataset and its search
@@ -406,7 +406,7 @@ type Source interface {
 
 // package tools
 type TaxpayerFinder interface {
-    Taxpayer(ctx context.Context, id domain.NationalID) (domain.Taxpayer, error)
+    Taxpayer(ctx context.Context, number string) (domain.Taxpayer, error)
 }
 
 type CabysCatalog interface {

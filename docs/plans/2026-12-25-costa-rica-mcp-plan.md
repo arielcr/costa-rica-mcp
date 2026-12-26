@@ -202,7 +202,6 @@ type Result struct{ Places []Place; Total int; Truncated bool; Notes []string }
 func Load() (*Dataset, error)
 func (d *Dataset) Find(q Query) (Result, error)
 func (d *Dataset) Source() domain.Source
-func (d *Dataset) Documents() []Document
 ```
 
 - [ ] **Step 1: Failing parser test** on an excerpt of the decree's text with the canton of Barva, `205 06: SAN JOSÉ:` (the source has a stray colon) and a vacant code (`desierto`). Expected: 7 districts in Barva, `San José` for 205 06, no entry for the vacant one. The method is in `bin/extract-dta-2025.py` of the author's Checkout plugin: port the idea and its proper-case exceptions, not the code.
@@ -355,8 +354,8 @@ func NewCabys(search func(context.Context, string) (domain.CabysPage, error),
 	item func(context.Context, string) (domain.CabysItem, domain.Source, error), log *slog.Logger) *Cabys
 ```
 
-- [ ] **Step 1: Failing tests** with `synctest`: an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value.
-- [ ] **Step 2: Implement** with `container/list` and `singleflight.DoChan`, loading on `context.WithoutCancel`.
+- [ ] **Step 1: Failing tests** with `synctest`: a load that panics gives an `internal` error to every caller, and the next call works; an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value.
+- [ ] **Step 2: Implement** with `container/list` and `singleflight.DoChan`, loading on `context.WithoutCancel`. The load recovers its own panics: `singleflight` raises them again in a new goroutine, where the server's middleware can't reach them and the process would end.
 - [ ] **Step 3: Failing tests for the wrappers:** a taxpayer is kept for 12 hours and a `not_found` for 1 hour; `source_unavailable` isn't kept; CABYS results are kept for 24 hours; two searches that differ only in case, accents or spaces share an entry; a cached result keeps its first `RetrievedAt`; each call logs the source, the operation and `hit` or `miss`, and never the key.
 - [ ] **Step 4: Implement the wrappers.** They take functions, so the package declares no interface. A `not_found` is stored as a value next to the taxpayer, because `Do` never keeps errors. Up to 5,000 taxpayers, 2,000 searches and 2,000 codes.
 - [ ] **Step 5: Verify and commit** `feat(cache): add an expiring store that merges identical requests`.
@@ -414,7 +413,7 @@ func GetCabys(c CabysCatalog) Tool
   - `83141 0000 0200` is accepted as a code, and 12 digits aren't.
 - [ ] **Step 2: Implement.** The search description says to use specific words, to compare several results and that the order is Hacienda's.
 - [ ] **Step 3: Failing test of the whole server** `TestAttackThroughTheTools`: the real server, adapter, cache and client over a fake transport that answers 403 to every search. Six different searches fail, and then `lookup_taxpayer` and `get_cabys` still work.
-- [ ] **Step 4: Wire it.** Hacienda's client gets 2 requests per second and a burst of 4.
+- [ ] **Step 4: Wire it.** Hacienda's client gets 2 requests per second and a burst of 4. `newServer` also takes an `http.RoundTripper`, so the tests that call every wired tool answer from fixtures and never reach the network.
 - [ ] **Step 5: Integration tests** (`integration` tag): one taxpayer, one search and one code against the real API. Add a CI workflow that runs them weekly and by hand, never on a push.
 - [ ] **Step 6: Verify.** `make lint test` passes, and `make integration` passes once.
 - [ ] **Step 7: Commit** `feat(tools): add taxpayer and CABYS lookups`.
@@ -536,7 +535,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 
 - [ ] **Step 2: Failing test `TestRange`:** 93 days, `from` after `to` and a future `to` are `invalid_input`. A range that ends today joins history and today's rate. **With history down it fails, and today's rate alone isn't returned.** Days missing in Hacienda are filled from the BCCR, each with its own source. If the BCCR is down, a range with a gap fails, because the BCCR might have the day. Days that every source answered without are left out of the result.
 - [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates up to 366 days apart share one. No window is longer than 366 days. The order and repetition of the input don't matter.
-- [ ] **Step 4: Implement.** Each source has 10 seconds, and windows run at the same time. `not_found` needs every source to have answered.
+- [ ] **Step 4: Implement.** Each source has 10 seconds, and windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered.
 - [ ] **Step 5: Failing test `TestCachedRates`:**
   - a published past rate is never requested again, and a missing one is requested again after 1 hour;
   - a window with some cached days requests only the span that isn't;
@@ -579,10 +578,10 @@ type Config struct { BCCRToken string; Remote bool; BCCROnRemote bool; Addr, Pub
   - `rate_type: "buy"` uses 444.60;
   - a batch of three with `date: "03/04/2026"` in the second returns two results and one error with `kind: invalid_input`, `isError` false, and a total over 2 items that says 1 failed;
   - the same for `currency: "EUR"` and for `amount: "1,000"`;
-  - every item fails: `isError` is true;
+  - every item fails: the result has the same shape, with the error of each item, and `isError` is true. The log's outcome is the kind they share, or `invalid_input`;
   - two USD items and one in CRC, to CRC: the total has all three;
   - 0 and 101 items are `invalid_input`; `ref` is returned as is, repeated ones included, and one over 64 characters fails its item.
-- [ ] **Step 3: Implement.** Limits inside `items` are in the descriptions, not in the schema. The description of `date` says that Article 15 asks for the date of the taxable event.
+- [ ] **Step 3: Implement.** Limits inside `items` are in the descriptions, not in the schema. Dates are strings in the inputs, because a bad `domain.Date` fails in the SDK with plain text. `define` needs a way to return a result and mark it as an error. The description of `date` says that Article 15 asks for the date of the taxable event.
 - [ ] **Step 4: Failing test of the wiring:** stdio without a token uses Hacienda only; with `BCCR_TOKEN`, Hacienda then BCCR. The token isn't in any log.
 - [ ] **Step 5: Verify.** `make lint test` passes. Commit `feat(tools): add exchange rates and batch conversion`.
 
@@ -605,7 +604,7 @@ func GetIndicator(s IndicatorSource, now func() time.Time) Tool
 
 - [ ] **Step 1: Verify the codes.** Download `indicadoresEconomicos/descargar`, find the four indicators and read `/{codigo}/metadata` for each. Record code, official name, unit, frequency and date in `testdata/README.md`. Leave out any that isn't clear, and tell the author.
 - [ ] **Step 2: Capture fixtures** for each, and the rates of December 24 to 27, 2026, to see how the BCCR publishes a holiday. Update table 5.2 with the result.
-- [ ] **Step 3: Failing tests:** for a monthly series, `2026-03-16` returns the latest value on or before it, with its period; without a date, the latest; 367 days is `invalid_input`; an unknown indicator fails with the list of valid ones; `null` values are skipped; results are kept for 6 hours. The tool exists with a token and doesn't without one.
+- [ ] **Step 3: Failing tests:** for a monthly series, `2026-03-16` returns the latest value on or before it, with its period; without a date, the latest; 367 days is `invalid_input`; an unknown indicator fails with the list of valid ones; `null` values are skipped; results are kept for 6 hours. The tool exists with a token and doesn't without one. The golden file comes from a server with a token, so this definition is reviewed too.
 - [ ] **Step 4: Implement, verify and commit** `feat(tools): add key BCCR indicators`.
 
 ### Task 15: Quick start for v0.1.0
