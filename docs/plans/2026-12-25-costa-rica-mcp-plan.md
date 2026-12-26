@@ -589,7 +589,7 @@ func ConvertCurrency(s RateService, now func() time.Time) Tool
 
 ### Task 14: Indicators
 
-Needs a BCCR token from the author, in `BCCR_TOKEN`. **Ask before using it.** Without one, skip this task, say so at the review, and leave `get_indicator` out of the README.
+Needs a BCCR token from the author. The author gave one on 2026-12-26, for up to 10 requests, after Milestone 3 was merged. Steps 1 and 2 are done: the codes are in section 5.6 of the design, which also says what a date means and when a value is too old. No `metadata` was needed for the interest rates, because the catalog says that they are percentages.
 
 **Files:** Create `internal/domain/indicator.go`, `internal/adapter/bccr/indicators.go`, `internal/tools/get_indicator.go`, fixtures and tests. Modify `internal/cache/lookups.go`, `internal/cli/wire.go`, the golden file.
 

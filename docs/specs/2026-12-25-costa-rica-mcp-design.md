@@ -201,10 +201,12 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | Source | Weekend | Holiday |
 |---|---|---|
 | Hacienda, today's rate | Published: Saturday 2026-10-31 has its own date | Published: 2026-12-25 has its own date |
-| BCCR, history | Published: Saturday 3 to Monday 5 October 2026 share one rate, which **differs from Friday's** | Not verified, needs a token |
+| BCCR, history | Published: Saturday 3 to Monday 5 October 2026 share one rate, which **differs from Friday's** | Published: 2026-12-25 has its own, the same as Hacienda's |
 | Hacienda, history | Not verified, the endpoint returns 503 | Not verified |
 
 So a weekend has its own official rate, and assuming Friday's would be wrong: 462.29 on Friday 2 October, 462.08 from Saturday to Monday.
+
+The BCCR's history from 2025-12-24 to 2026-12-26, read on 2026-12-26, has a buy and a sell rate for each of its 368 days, with no gap and no null.
 
 The rules:
 
@@ -212,7 +214,7 @@ The rules:
 2. **If no source shows today's rate yet**, the latest one published in the 7 days before is used, and the response says so with a note. A source that is late doesn't prove that the rate isn't out, because the BCCR publishes it the afternoon before, so the next source is asked first. If that one fails or is late too, the newest rate found is used. The note says what was found, not that the rate isn't out.
 3. **If a past date is missing, no other day's rate takes its place.** The next source is tried, and if none has it, the result is `not_found`, with the closest published rates before and after and their dates. Closest means at most 7 days away: a source that cuts a long range short could otherwise offer a rate from months before. The user can then choose one and ask for that date.
 
-Rule 3 exists because every calendar day seems to have an official rate. A missing one means that the source is incomplete, and the previous day's rate would be a wrong number with a note next to it. The alternative, which was rejected, is to apply the previous published rate and state its date. It always gives a number, but for a Saturday it would give Friday's, which isn't the rate in force that Article 15 asks for (5.3).
+Rule 3 exists because every calendar day has an official rate. A missing one means that the source is incomplete, and the previous day's rate would be a wrong number with a note next to it. The alternative, which was rejected, is to apply the previous published rate and state its date. It always gives a number, but for a Saturday it would give Friday's, which isn't the rate in force that Article 15 asks for (5.3).
 
 If Hacienda's history turns out to have business days only, rule 3 would reject every weekend on the remote server, so the rule is checked again after 5.7.
 
@@ -229,7 +231,7 @@ The law sets the date by the taxable event (hecho generador), which may not be t
 ### 5.4 Money
 
 - **No `float32` or `float64` holds an amount or a rate, anywhere**, including JSON decoding and tests. Values use `shopspring/decimal`. A test fails if a float type appears in the packages that handle money. **(call)**
-- Amounts come in as a JSON string or number and are read from their raw text. They must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. The SDK keeps the raw text of a JSON number, except that it writes a whole one as an integer: `1e3` arrives as `1000`, `100.000000` as `100` and `-0` as `0`. All are exact, so they are accepted. It rejects `1e999999999` by itself, and a test keeps it that way.
+- Amounts come in as a JSON string or number and are read from their raw text. They must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. **So is an amount with exactly three decimals:** `1.500` is 1500 to many people in Costa Rica and 1.5 to a program, and a guess would be off by a thousand. The error gives both readings, `1500` and `1.50`, so the model can send the right one. Three real decimals are sent as four: `1.1250`. The SDK keeps the raw text of a JSON number, except that it writes a whole one as an integer: `1e3` arrives as `1000`, `100.000000` as `100` and `-0` as `0`. All are exact, so they are accepted. It rejects `1e999999999` by itself, and a test keeps it that way.
 - Amounts and rates go out as JSON strings, so no client rounds them.
 - **Rounding is half-up to 2 decimals, for CRC and USD.** Hacienda defines the same method for invoices: a digit of 5 or more raises the previous one. Its invoice fields carry up to 5 decimals, and the README says that invoicing software should use the rate, which is never rounded, and compute its own lines.
 - USD to CRC multiplies and rounds once. CRC to USD divides and rounds once, directly at 2 decimals.
@@ -248,11 +250,21 @@ Tests cover the boundaries: x.xx4, x.xx5, x.xx49999, 0, the largest amount, and 
 
 ### 5.6 `get_indicator`
 
-A small fixed list: tasa básica pasiva, tasa de política monetaria, tasa efectiva en dólares and year-on-year inflation. `indicator` is an enum, so the model can't request arbitrary codes. Each value comes with its date, unit and frequency.
+A small fixed list. `indicator` is an enum, so the model can't request arbitrary codes. The codes come from the BCCR's own catalog (`indicadoresEconomicos/descargar`), read on 2026-12-26, and each one was tried:
 
-Most of these aren't daily, so a date means **the latest value published for that date or before**, always with the period it belongs to. Without a date it returns the latest one. A range has up to 366 days. **(call)**
+| `indicator` | Code | Official name | Unit | Frequency |
+|---|---|---|---|---|
+| `tasa_basica_pasiva` | 423 | Tasa básica pasiva calculada por el BCCR | percent | daily |
+| `tasa_politica_monetaria` | 3541 | Tasa política monetaria | percent | daily |
+| `tasa_efectiva_dolares` | 23698 | Tasa efectiva en dólares | percent | daily |
+| `inflacion_interanual` | 98407 | Índice de Precios al Consumidor (IPC), (Junio 2026 = 100) variación interanual | percent, year on year | monthly |
 
-The BCCR codes aren't in this document because they haven't been verified. That needs a token, and it is the first step of that task: read them from the BCCR's own catalog (`indicadoresEconomicos/descargar`) and record the response as a fixture. An indicator that can't be verified is left out.
+They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters of 7.1. Values are shown as published, without the zeros at the end, and can be negative.
+
+- **A date means the latest value dated that day or before**, because inflation has one value for each month, dated on its last day. Each value has its date and, for a monthly one, its month. When it isn't dated on the day asked, or in the month asked, a note says so. Without a date it is today. **(call)**
+- **A value that is too old isn't given as the latest.** It looks 7 days back for a daily indicator and 75 for the monthly one. The BCCR changes the code when the index changes its base: the former series of inflation, 89638, stopped in October 2026 and still answers. Without this limit, that would turn into an old value presented as the current one. With it, it is `not_found`. **(call)**
+- **A value dated after today is never shown.** On 2026-12-26 the three interest rates already had one for the 27th.
+- A range has up to 366 days and returns the values dated in it. One without values is `not_found`. **(call)**
 
 ### 5.7 Open checks
 
@@ -261,7 +273,7 @@ These are done before this section is final:
 1. Whether Hacienda's history endpoint recovers. It still returned 503 on 2026-12-25 at 21:47. More tries are scheduled for 2026-12-26.
 2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
-4. With a token: how the BCCR publishes holidays, and the indicator codes.
+4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
 
 If the endpoint stays down, its adapter is written from the parameters that Hacienda documents and the shape that public projects read from it, because Hacienda doesn't document the answer: a list of `{"fecha", "compra", "venta"}`, with `fecha` as `2019-12-01 00:00:00` or `2019-12-01`. Anything else is `source_unavailable`. Its fixture is labeled as synthetic, and is replaced with a real one when the weekly test first gets an answer. The rest of the design doesn't change. The remote server launches with today's rate only, returns `source_unavailable` for other dates, and the README says so.
 
