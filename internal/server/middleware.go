@@ -47,7 +47,7 @@ func observe(log *slog.Logger) mcp.Middleware {
 					res, err = tools.ErrorResult(tools.InternalError()), nil
 				}
 
-				outcome := outcomeOf(res, err)
+				outcome, source := outcomeOf(res, err)
 				attrs := []any{"tool", name, "duration", time.Since(start)}
 				switch {
 				case err == nil:
@@ -65,30 +65,35 @@ func observe(log *slog.Logger) mcp.Middleware {
 				if outcome != "ok" && errors.Is(ctx.Err(), context.Canceled) {
 					outcome = canceled
 				}
-				log.InfoContext(ctx, "tool call", append(attrs, "outcome", outcome)...)
+				attrs = append(attrs, "outcome", outcome)
+				if source != "" {
+					attrs = append(attrs, "source", source)
+				}
+				log.InfoContext(ctx, "tool call", attrs...)
 			}()
 			return next(ctx, method, req)
 		}
 	}
 }
 
-// outcomeOf is "ok", the kind of the error or invalidArguments.
-func outcomeOf(res mcp.Result, err error) string {
+// outcomeOf is "ok", the kind of the error or invalidArguments. source is where
+// a failure came from, a fixed name and never input.
+func outcomeOf(res mcp.Result, err error) (outcome, source string) {
 	if err != nil {
 		var rejected *jsonrpc.Error
 		if errors.As(err, &rejected) && rejected.Code == jsonrpc.CodeInvalidParams {
-			return invalidArguments
+			return invalidArguments, ""
 		}
-		return string(domain.KindInternal)
+		return string(domain.KindInternal), ""
 	}
 	result, ok := res.(*mcp.CallToolResult)
 	if !ok || !result.IsError {
-		return "ok"
+		return "ok", ""
 	}
 	var e *domain.Error
 	if errors.As(result.GetError(), &e) {
-		return string(e.Kind)
+		return string(e.Kind), e.Source
 	}
 	// Only the SDK makes other errors: the arguments didn't match the schema.
-	return invalidArguments
+	return invalidArguments, ""
 }

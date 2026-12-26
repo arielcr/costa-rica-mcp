@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/server"
 	"github.com/arielcr/costa-rica-mcp/internal/territory"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
@@ -45,6 +46,15 @@ func panicking(s *mcp.Server, _ *slog.Logger) {
 	mcp.AddTool(s, &mcp.Tool{Name: "panics"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
 		panic("the ID is 1-1234-0567")
 	})
+}
+
+// failing is a tool that always fails with e.
+func failing(e *domain.Error) tools.Tool {
+	return func(s *mcp.Server, _ *slog.Logger) {
+		mcp.AddTool(s, &mcp.Tool{Name: "fails"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
+			return tools.ErrorResult(e), nil, nil
+		})
+	}
 }
 
 func TestServerIdentity(t *testing.T) {
@@ -116,4 +126,26 @@ func TestLogsOfAnUnknownTool(t *testing.T) {
 	assert.Contains(t, log.String(), "outcome=invalid_arguments")
 	assert.NotContains(t, log.String(), "112340567")
 	assert.NotContains(t, log.String(), "tool=")
+}
+
+func TestLogsHaveTheSourceOfAFailure(t *testing.T) {
+	tests := map[string]struct{ source, want string }{
+		"from a source":  {"Ministerio de Hacienda", `source="Ministerio de Hacienda"`},
+		"from no source": {},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cs, log := connect(t, failing(&domain.Error{Kind: domain.KindNotFound, Message: "no such thing", Source: tt.source}))
+
+			_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "fails"})
+
+			require.NoError(t, err)
+			assert.Contains(t, log.String(), "outcome=not_found")
+			if tt.want == "" {
+				assert.NotContains(t, log.String(), "source=")
+			} else {
+				assert.Contains(t, log.String(), tt.want)
+			}
+		})
+	}
 }
