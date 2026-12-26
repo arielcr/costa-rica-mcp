@@ -450,8 +450,11 @@ func TestNowIsReadOncePerCall(t *testing.T) {
 	assert.Equal(t, 1, reads, "On")
 	_, _ = s.Range(t.Context(), d, d)
 	assert.Equal(t, 2, reads, "Range")
-	s.lookup(t.Context(), []domain.Date{d, date(t, "2026-10-01")})
-	assert.Equal(t, 3, reads, "lookup")
+	_, err := s.Convert(t.Context(), []Item{
+		item(t, "1", domain.USD, "2026-10-06"), item(t, "1", domain.USD, "2026-10-01"),
+	}, domain.CRC, domain.Sell)
+	require.NoError(t, err)
+	assert.Equal(t, 3, reads, "Convert")
 }
 
 func TestOnACallThatEnds(t *testing.T) {
@@ -652,6 +655,14 @@ func TestRangeContainsAPanic(t *testing.T) {
 	assert.Equal(t, domain.KindInternal, domain.KindOf(err))
 }
 
+// lookup is Service.lookup of dates that need few enough requests.
+func lookup(t *testing.T, s *Service, dates []domain.Date) map[domain.Date]result {
+	t.Helper()
+	got, err := s.lookup(t.Context(), s.today(), dates)
+	require.NoError(t, err)
+	return got
+}
+
 func TestLookup(t *testing.T) {
 	q := func(day string) domain.Quote { return quote(t, hacienda, day, "460") }
 	f := &fake{name: hacienda, today: q("2026-10-06"), days: []domain.Quote{q("2025-01-10"), q("2026-10-01")}}
@@ -660,7 +671,7 @@ func TestLookup(t *testing.T) {
 		dates = append(dates, date(t, d))
 	}
 
-	got := service(f).lookup(t.Context(), dates)
+	got := lookup(t, service(f), dates)
 
 	require.Len(t, got, 6)
 	for _, d := range []string{"2026-10-06", "2026-10-01", "2025-01-10"} {
@@ -683,7 +694,7 @@ func TestLookupAsksEachDateInItsOwnWindow(t *testing.T) {
 	f := &fake{name: hacienda, days: []domain.Quote{quote(t, hacienda, "2025-12-31", "460")}}
 	dates := []domain.Date{date(t, "2025-01-10"), date(t, "2025-12-17"), date(t, "2025-12-28")}
 
-	got := service(f).lookup(t.Context(), append(dates, date(t, "2025-12-22")))
+	got := lookup(t, service(f), append(dates, date(t, "2025-12-22")))
 
 	assert.Equal(t, []string{"history 2025-01-03 2025-12-29", "history 2025-12-21 2026-01-04"}, f.requests())
 	assert.Len(t, got, 4)
@@ -699,7 +710,7 @@ func TestLookupAsksAllAtOnce(t *testing.T) {
 			dates = append(dates, date(t, d))
 		}
 
-		got := service(f).lookup(t.Context(), dates)
+		got := lookup(t, service(f), dates)
 
 		assert.Len(t, got, 4)
 		assert.Len(t, f.requests(), 4)
@@ -711,7 +722,7 @@ func TestLookupContainsAPanic(t *testing.T) {
 	f := &fake{name: hacienda, panics: true}
 	dates := []domain.Date{date(t, "2020-01-01"), date(t, "2026-10-06"), date(t, "2026-10-07")}
 
-	got := service(f).lookup(t.Context(), dates)
+	got := lookup(t, service(f), dates)
 
 	require.Len(t, got, 3)
 	for _, d := range dates[:2] {

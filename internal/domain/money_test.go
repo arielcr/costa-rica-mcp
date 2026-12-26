@@ -94,6 +94,14 @@ func TestToUSD(t *testing.T) {
 	}
 }
 
+func TestRoundMoney(t *testing.T) {
+	for in, want := range map[string]string{"1.005": "1.01", "2.675": "2.68", "1.00499": "1", "7": "7"} {
+		got := RoundMoney(decimal.RequireFromString(in))
+
+		assert.True(t, got.Equal(decimal.RequireFromString(want)), "%s gave %s", in, got)
+	}
+}
+
 func TestFormatMoney(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{"0", "0.00"},

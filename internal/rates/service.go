@@ -19,6 +19,8 @@ const (
 	maxAge = 7
 	// maxRange is the most days that Range takes, both ends counted.
 	maxRange = 92
+	// maxWindows is the most ranges of history that one batch asks for.
+	maxWindows = 4
 )
 
 // No rate is older, and a source that fails on a strange year would be paused
@@ -107,9 +109,9 @@ func (s *Service) Range(ctx context.Context, from, to domain.Date) ([]domain.Quo
 	return quotes, nil
 }
 
-// lookup answers many dates at once, with the past ones grouped in windows.
-func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Date]result {
-	today := s.today()
+// lookup answers many dates at once, with the past ones grouped in windows. It
+// asks for nothing if they need too many.
+func (s *Service) lookup(ctx context.Context, today domain.Date, dates []domain.Date) (map[domain.Date]result, error) {
 	results := map[domain.Date]result{}
 	var past []domain.Date
 	askToday := false
@@ -123,8 +125,13 @@ func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Da
 			past = append(past, d)
 		}
 	}
-	maps.Copy(results, s.ask(ctx, windows(past, today.AddDays(-1)), today, askToday))
-	return results
+	ws := windows(past, today.AddDays(-1))
+	if len(ws) > maxWindows {
+		return nil, invalid("these dates are too far apart for one call: they need %d ranges of history, "+
+			"and the most is %d. Split the items into several calls, for example one for each year", len(ws), maxWindows)
+	}
+	maps.Copy(results, s.ask(ctx, ws, today, askToday))
+	return results, nil
 }
 
 // ask answers the dates of the windows and, if askToday, today, all at the same

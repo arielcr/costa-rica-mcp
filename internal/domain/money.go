@@ -35,6 +35,12 @@ func ParseAmount(s string) (decimal.Decimal, error) {
 	return decimal.NewFromString(s)
 }
 
+// RoundMoney rounds an amount that needs no conversion the way a converted one
+// is, so that a total is the sum of what the reader sees.
+func RoundMoney(d decimal.Decimal) decimal.Decimal {
+	return d.Round(moneyPlaces)
+}
+
 // ToCRC converts dollars to colones at a rate in colones per dollar, rounding
 // once, half-up.
 func ToCRC(usd, rate decimal.Decimal) decimal.Decimal {
