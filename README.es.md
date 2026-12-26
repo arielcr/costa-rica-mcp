@@ -17,62 +17,34 @@
   </p>
 </div>
 
+![Se le pide a Claude Code el código CABYS para desarrollo de páginas web. Llama dos veces a search_cabys y responde 8314100000200, con IVA del 13% y su fuente](docs/demo.gif)
+
+<sub>Una sesión real de Claude Code con este servidor como única herramienta, mostrada por [`docs/demo.sh`](docs/demo.sh). Grabada con [VHS](https://github.com/charmbracelet/vhs) a partir de [`docs/demo.tape`](docs/demo.tape).</sub>
+
 costa-rica-mcp es un servidor [MCP](https://modelcontextprotocol.io) de código abierto, escrito en Go, que le da a un agente de IA datos públicos oficiales de Costa Rica: el tipo de cambio del dólar, los contribuyentes inscritos en Hacienda, el CABYS (el catálogo oficial de bienes y servicios, con la tarifa de IVA de cada uno), la división territorial y los formatos de identificación. Un agente los necesita para preparar una factura, revisar a un proveedor o convertir un precio.
 
 Cuando el servidor no puede obtener el dato de una fuente, la respuesta es un error y no una suposición. Es un proyecto independiente, sin relación con el BCCR (Banco Central de Costa Rica), el Ministerio de Hacienda ni ninguna institución del Gobierno.
 
 Funciona en su computadora, y su cliente MCP lo inicia por stdio. También puede [correrlo como servidor HTTP](#correr-el-servidor-por-su-cuenta). Un [conector remoto público](#conector-remoto), para usarlo sin instalar nada, está en los planes y todavía no existe.
 
+## Qué le puede preguntar
+
+Una pregunta por cada herramienta. En [Uso](#uso) están las herramientas y las respuestas grabadas.
+
+- "¿A cuánto está el dólar hoy?"
+- "¿Cuánto suman en colones estas cinco facturas en dólares?"
+- "¿Cuál es la tasa básica pasiva hoy?" (necesita un [token gratuito del BCCR](#token-del-bccr-opcional))
+- "¿Qué actividades económicas tiene la cédula jurídica 4-000-042149?"
+- "¿Qué código CABYS es el desarrollo web?"
+- "¿Qué IVA tiene el código 8314100000200?"
+- "¿Qué distritos tiene el cantón de Barva?"
+- "¿Es válida la cédula 4-000-042149?"
+
 ```sh
 # Una vez instalado: vea más abajo.
 claude mcp add costa-rica -- costa-rica-mcp
 claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 ```
-
-![Se le pide a Claude Code el código CABYS para desarrollo de páginas web. Llama dos veces a search_cabys y responde 8314100000200, con IVA del 13% y su fuente](docs/demo.gif)
-
-<sub>Una sesión real de Claude Code con este servidor como única herramienta, mostrada por [`docs/demo.sh`](docs/demo.sh). Grabada con [VHS](https://github.com/charmbracelet/vhs) a partir de [`docs/demo.tape`](docs/demo.tape).</sub>
-
-## Por qué costa-rica-mcp
-
-El autor le hizo tres preguntas a un agente que solo tenía búsqueda web, y después a un agente con este servidor.
-
-### El tipo de cambio oficial del 16 de marzo de 2026
-
-**Solo con búsqueda web:** noticias con precios de Monex y rangos de los bancos, ninguno de ellos el tipo de cambio de referencia del BCCR, y resultados de Bolivia y República Dominicana para la misma fecha.
-
-**Con este servidor**, ante la pregunta, hecha en inglés, de cuál fue el tipo de cambio oficial del dólar ese día: compra ₡466,60 y venta ₡472,88, del Banco Central de Costa Rica. Para eso hizo falta un token gratuito del BCCR en la computadora del autor, porque el histórico de Hacienda estaba caído. Sin token, el agente recibió un error y no dio ningún número. [Ambas respuestas están más abajo](#get_exchange_rate-y-convert_currency).
-
-### El código CABYS para desarrollo web
-
-**Solo con búsqueda web:** explicaciones generales y códigos de otros servicios, nunca el código que se pidió.
-
-**Con este servidor**, ante la pregunta "¿Cuál es el código CABYS para desarrollo de páginas web?", el agente buscó dos veces en el catálogo y respondió:
-
-> El código CABYS es 8314100000200: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", con IVA del 13%.
->
-> Si también cobra el hospedaje del sitio, ese va aparte con el 8315100000000: "Servicios de hospedaje (hosting) de sitios web", también con IVA del 13%.
->
-> Fuente: catálogo CABYS del Ministerio de Hacienda, consultado el 26 de diciembre de 2026 (la fuente no publica fecha de actualización).
-
-### El contribuyente detrás de la cédula jurídica de una institución pública
-
-**Solo con búsqueda web:** todos los resultados eran de Colombia (DIAN) o de Perú (SUNAT), ninguno de Costa Rica.
-
-**Con este servidor**, se le preguntó si la cédula jurídica 4-000-042149, de una universidad pública, está inscrita en Hacienda y cuáles son sus actividades económicas. La pregunta y la respuesta fueron en inglés; esta es una traducción:
-
-> Sí. 4-000-042149 es la **Universidad de Costa Rica**, y su estado en Hacienda es "Inscrito".
->
-> Tiene una actividad económica: **8530.1, Enseñanza universitaria**, activa y principal.
->
-> - **Régimen:** Régimen general
-> - **Moroso:** no
-> - **Omiso:** no
-> - **Administración tributaria:** Dirección de Grandes Contribuyentes Nacionales
->
-> Fuente: [Ministerio de Hacienda](https://api.hacienda.go.cr/docs/). No publica una fecha para estos datos, y la respuesta puede tener hasta 12 horas de antigüedad.
-
-Las respuestas con este servidor son reales, grabadas con `claude-opus-5-6` y este servidor como única herramienta. Las del CABYS y del contribuyente son del 26 de diciembre de 2026. La redacción es del modelo, así que la suya va a ser distinta. Las traducidas están en su idioma original en el [README en inglés](README.md).
 
 ## Instalación
 
@@ -195,6 +167,47 @@ En Claude Desktop:
 
 El token queda en el archivo de configuración de ese cliente, como texto sin cifrar. El comando `claude` queda también en el historial de su terminal. El servidor lee el token solo del entorno y nunca lo escribe en los registros.
 
+## Por qué costa-rica-mcp
+
+El autor le hizo tres preguntas a un agente que solo tenía búsqueda web, y después a un agente con este servidor.
+
+### El tipo de cambio oficial del 16 de marzo de 2026
+
+**Solo con búsqueda web:** noticias con precios de Monex y rangos de los bancos, ninguno de ellos el tipo de cambio de referencia del BCCR, y resultados de Bolivia y República Dominicana para la misma fecha.
+
+**Con este servidor**, ante la pregunta, hecha en inglés, de cuál fue el tipo de cambio oficial del dólar ese día: compra ₡466,60 y venta ₡472,88, del Banco Central de Costa Rica. Para eso hizo falta un token gratuito del BCCR en la computadora del autor, porque el histórico de Hacienda estaba caído. Sin token, el agente recibió un error y no dio ningún número. [Ambas respuestas están más abajo](#get_exchange_rate-y-convert_currency).
+
+### El código CABYS para desarrollo web
+
+**Solo con búsqueda web:** explicaciones generales y códigos de otros servicios, nunca el código que se pidió.
+
+**Con este servidor**, ante la pregunta "¿Cuál es el código CABYS para desarrollo de páginas web?", el agente buscó dos veces en el catálogo y respondió:
+
+> El código CABYS es 8314100000200: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", con IVA del 13%.
+>
+> Si también cobra el hospedaje del sitio, ese va aparte con el 8315100000000: "Servicios de hospedaje (hosting) de sitios web", también con IVA del 13%.
+>
+> Fuente: catálogo CABYS del Ministerio de Hacienda, consultado el 26 de diciembre de 2026 (la fuente no publica fecha de actualización).
+
+### El contribuyente detrás de la cédula jurídica de una institución pública
+
+**Solo con búsqueda web:** todos los resultados eran de Colombia (DIAN) o de Perú (SUNAT), ninguno de Costa Rica.
+
+**Con este servidor**, se le preguntó si la cédula jurídica 4-000-042149, de una universidad pública, está inscrita en Hacienda y cuáles son sus actividades económicas. La pregunta y la respuesta fueron en inglés; esta es una traducción:
+
+> Sí. 4-000-042149 es la **Universidad de Costa Rica**, y su estado en Hacienda es "Inscrito".
+>
+> Tiene una actividad económica: **8530.1, Enseñanza universitaria**, activa y principal.
+>
+> - **Régimen:** Régimen general
+> - **Moroso:** no
+> - **Omiso:** no
+> - **Administración tributaria:** Dirección de Grandes Contribuyentes Nacionales
+>
+> Fuente: [Ministerio de Hacienda](https://api.hacienda.go.cr/docs/). No publica una fecha para estos datos, y la respuesta puede tener hasta 12 horas de antigüedad.
+
+Las respuestas con este servidor son reales, grabadas con `claude-opus-5-6` y este servidor como única herramienta. Las del CABYS y del contribuyente son del 26 de diciembre de 2026. La redacción es del modelo, así que la suya va a ser distinta. Las traducidas están en su idioma original en el [README en inglés](README.md).
+
 ## Uso
 
 Pregunte en español o en inglés. El cliente escoge la herramienta.
@@ -204,7 +217,7 @@ Pregunte en español o en inglés. El cliente escoge la herramienta.
 | `get_exchange_rate` | Tipo de cambio de referencia del dólar, compra y venta: hoy, una fecha o hasta 92 días | "¿A cuánto está el dólar hoy?" |
 | `convert_currency` | Convierte hasta 100 montos entre dólares y colones, cada uno con su propia fecha | "¿Cuánto suman en colones estas cinco facturas en dólares?" |
 | `get_indicator` | Tres tasas de interés (tasa básica pasiva, tasa de política monetaria y tasa efectiva en dólares) o la inflación interanual. Necesita un [token del BCCR](#token-del-bccr-opcional) | "¿Cuál es la tasa básica pasiva hoy?" |
-| `lookup_taxpayer` | Nombre, régimen, situación tributaria y actividades económicas de una cédula en el registro de Hacienda | "¿Qué actividades económicas tiene la cédula jurídica 4-000-042149?" |
+| `lookup_taxpayer` | Nombre, régimen, situación tributaria y actividades económicas de una identificación en el registro de Hacienda | "¿Qué actividades económicas tiene la cédula jurídica 4-000-042149?" |
 | `search_cabys` | Busca por descripción en el catálogo CABYS de bienes y servicios | "¿Qué código CABYS es el desarrollo web?" |
 | `get_cabys` | Descripción, tarifa de IVA y categorías de un código CABYS de 13 dígitos | "¿Qué IVA tiene el código 8314100000200?" |
 | `find_territory` | Provincias, cantones y distritos, con sus códigos | "¿Qué distritos tiene el cantón de Barva?" |

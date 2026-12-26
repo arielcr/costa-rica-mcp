@@ -476,7 +476,8 @@ type IndicatorSource interface {
 
 `README.md` is in English and `README.es.md` is the same document in Spanish, with the same facts. A change to one goes to the other in the same commit. Besides the usual content (header, quick start for Claude Code, Claude Desktop and the remote connector, tools table, example conversations, sources and dates, license), it must have:
 
-- **Why:** the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
+- **What you can ask:** right after the introduction, one question for each tool, with no answers. They are the questions of the tools table.
+- **Why**, after the quick start: the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
 - **What the remote connector doesn't have**, stated before the instructions to add it: BCCR indicators, and historical rates while Hacienda's endpoint is down. Next to it, how to get both locally: create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set `BCCR_TOKEN`.
 - **Limitations:** ID checks are format only, a cédula jurídica with a digit too many can pass as a DIMEX, IDs with letters can't be looked up yet, CABYS results follow Hacienda's order, the date of the territorial data, and USD and CRC only.
 - **Independence:** not affiliated with the BCCR, Hacienda or any government body.

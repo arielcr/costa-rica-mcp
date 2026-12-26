@@ -17,68 +17,34 @@
   </p>
 </div>
 
+![Claude Code is asked, in Spanish, for the CABYS code of web page development. It calls search_cabys twice, and answers 8314100000200, with 13% IVA and its source](docs/demo.gif)
+
+<sub>A real session of Claude Code with this server as its only tool, printed by [`docs/demo.sh`](docs/demo.sh). Recorded with [VHS](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape). The question is "What is the CABYS code for web page development?"</sub>
+
 costa-rica-mcp is an open-source [MCP](https://modelcontextprotocol.io) server, written in Go, that gives an AI agent Costa Rica's official public data: the exchange rate of the US dollar, the taxpayers registered with Hacienda (the finance ministry and tax authority), CABYS (the official catalog of goods and services, with the VAT rate, or IVA, of each one), the territorial division and ID formats. An agent needs them to prepare an invoice, check a supplier or convert a price.
 
 When the server can't get the data from a source, the answer is an error and not a guess. It is an independent project, not affiliated with the BCCR (Banco Central de Costa Rica), the Ministerio de Hacienda or any government body.
 
 It runs on your computer, and your MCP client starts it over stdio. You can also [run it as an HTTP server](#run-the-server-yourself). A [public remote connector](#remote-connector), to use without installing anything, is planned and there is none yet.
 
+## What you can ask
+
+One question for each tool. [Usage](#usage) has the tools and recorded answers.
+
+- "What is the dollar rate today?"
+- "What do these five dollar invoices add up to in colones?"
+- "What is the tasa básica pasiva today?" (an interest rate; needs a free [BCCR token](#bccr-token-optional))
+- "What are the economic activities of cédula jurídica 4-000-042149?" (the ID of a company or an institution)
+- "Which CABYS code is web development?"
+- "What IVA does code 8314100000200 have?"
+- "Which districts does the canton of Barva have?"
+- "Is 4-000-042149 a valid cédula?"
+
 ```sh
 # Once it is installed: see below.
 claude mcp add costa-rica -- costa-rica-mcp
 claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 ```
-
-![Claude Code is asked, in Spanish, for the CABYS code of web page development. It calls search_cabys twice, and answers 8314100000200, with 13% IVA and its source](docs/demo.gif)
-
-<sub>A real session of Claude Code with this server as its only tool, printed by [`docs/demo.sh`](docs/demo.sh). Recorded with [VHS](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape). The question is "What is the CABYS code for web page development?"</sub>
-
-## Why costa-rica-mcp
-
-The author asked three questions to an agent that only had web search, and then to an agent with this server.
-
-### The official rate of March 16, 2026
-
-**Web search only:** news articles with Monex prices and bank ranges, none of them the BCCR reference rate, and results from Bolivia and the Dominican Republic for the same date.
-
-**With this server**, asked "What was Costa Rica's official USD exchange rate on March 16, 2026?": buy ₡466.60 and sell ₡472.88, from the Banco Central de Costa Rica. This needed a free BCCR token on the author's computer, because Hacienda's rate history was down. Without one, the agent got an error and gave no number. [Both answers are below](#get_exchange_rate-and-convert_currency).
-
-### The CABYS code for web development
-
-**Web search only:** general explanations and codes of other services, never the code asked for.
-
-**With this server**, asked "What's the CABYS code for web development services?", the agent searched the catalog twice and answered:
-
-> **`8314100000200`**: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", 13% IVA.
->
-> Related codes, also 13%, if the work isn't strictly a website:
->
-> | Code | Description |
-> |---|---|
-> | `8314100000100` | Servicios de diseño y desarrollo de tecnologías de información para aplicaciones |
-> | `8314100009900` | Servicios de diseño y desarrollo de aplicaciones informáticas, n.c.p. |
-> | `8315100000000` | Servicios de hospedaje (hosting) de sitios web |
->
-> Source: Ministerio de Hacienda, CABYS catalog (https://api.hacienda.go.cr/docs/), retrieved 2026-12-26. The source doesn't publish a date for the catalog.
-
-### The taxpayer behind a public institution's cédula jurídica
-
-**Web search only:** every result was from Colombia (DIAN) or Peru (SUNAT), none from Costa Rica.
-
-**With this server**, asked "Is cédula jurídica 4-000-042149 registered with Hacienda, and what are its economic activities?", about a public university (a cédula jurídica is the ID of a company or an institution):
-
-> Yes. 4-000-042149 is **Universidad de Costa Rica**, and its status with Hacienda is "Inscrito" (registered).
->
-> It has one economic activity: **8530.1, Enseñanza universitaria** (university education), which is active and primary.
->
-> - **Regime:** Régimen general
-> - **Delinquent (moroso):** no
-> - **Non-filer (omiso):** no
-> - **Tax office:** Dirección de Grandes Contribuyentes Nacionales
->
-> Source: [Ministerio de Hacienda](https://api.hacienda.go.cr/docs/). It publishes no date for this data, and the answer can be up to 12 hours old.
-
-The answers with this server are real, recorded with `claude-opus-5-6` and this server as its only tool. The CABYS and taxpayer answers are from 2026-12-26. The wording is the model's, so yours will differ.
 
 ## Installation
 
@@ -200,6 +166,53 @@ In Claude Desktop:
 ```
 
 The token stays in that client's config file, in plain text. The `claude` command also stays in your shell's history. The server reads the token from the environment only and never logs it.
+
+## Why costa-rica-mcp
+
+The author asked three questions to an agent that only had web search, and then to an agent with this server.
+
+### The official rate of March 16, 2026
+
+**Web search only:** news articles with Monex prices and bank ranges, none of them the BCCR reference rate, and results from Bolivia and the Dominican Republic for the same date.
+
+**With this server**, asked "What was Costa Rica's official USD exchange rate on March 16, 2026?": buy ₡466.60 and sell ₡472.88, from the Banco Central de Costa Rica. This needed a free BCCR token on the author's computer, because Hacienda's rate history was down. Without one, the agent got an error and gave no number. [Both answers are below](#get_exchange_rate-and-convert_currency).
+
+### The CABYS code for web development
+
+**Web search only:** general explanations and codes of other services, never the code asked for.
+
+**With this server**, asked "What's the CABYS code for web development services?", the agent searched the catalog twice and answered:
+
+> **`8314100000200`**: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", 13% IVA.
+>
+> Related codes, also 13%, if the work isn't strictly a website:
+>
+> | Code | Description |
+> |---|---|
+> | `8314100000100` | Servicios de diseño y desarrollo de tecnologías de información para aplicaciones |
+> | `8314100009900` | Servicios de diseño y desarrollo de aplicaciones informáticas, n.c.p. |
+> | `8315100000000` | Servicios de hospedaje (hosting) de sitios web |
+>
+> Source: Ministerio de Hacienda, CABYS catalog (https://api.hacienda.go.cr/docs/), retrieved 2026-12-26. The source doesn't publish a date for the catalog.
+
+### The taxpayer behind a public institution's cédula jurídica
+
+**Web search only:** every result was from Colombia (DIAN) or Peru (SUNAT), none from Costa Rica.
+
+**With this server**, asked "Is cédula jurídica 4-000-042149 registered with Hacienda, and what are its economic activities?", about a public university:
+
+> Yes. 4-000-042149 is **Universidad de Costa Rica**, and its status with Hacienda is "Inscrito" (registered).
+>
+> It has one economic activity: **8530.1, Enseñanza universitaria** (university education), which is active and primary.
+>
+> - **Regime:** Régimen general
+> - **Delinquent (moroso):** no
+> - **Non-filer (omiso):** no
+> - **Tax office:** Dirección de Grandes Contribuyentes Nacionales
+>
+> Source: [Ministerio de Hacienda](https://api.hacienda.go.cr/docs/). It publishes no date for this data, and the answer can be up to 12 hours old.
+
+The answers with this server are real, recorded with `claude-opus-5-6` and this server as its only tool. The CABYS and taxpayer answers are from 2026-12-26. The wording is the model's, so yours will differ.
 
 ## Usage
 
