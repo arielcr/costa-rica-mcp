@@ -77,7 +77,9 @@ func (s *Store[V]) Put(key string, v V, ttl time.Duration) {
 	if el, ok := s.entries[key]; ok {
 		s.remove(el)
 	}
-	e := &entry[V]{key: key, value: v, stored: time.Now(), ttl: ttl}
+	// Round(0) leaves the monotonic clock behind, so that the age is of the wall
+	// clock. The other one stops while a computer sleeps.
+	e := &entry[V]{key: key, value: v, stored: time.Now().Round(0), ttl: ttl}
 	el := s.recent.PushFront(e)
 	s.entries[key] = el
 	if ttl != Forever {

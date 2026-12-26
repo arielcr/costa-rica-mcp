@@ -429,3 +429,14 @@ func TestAnExpiredValueIsNotReturnedBeforeItsTimerFires(t *testing.T) {
 		assert.False(t, ok)
 	})
 }
+
+// The monotonic clock stops during a sleep too, and Round(0) is how a time
+// leaves it behind.
+func TestAgeIsOfTheWallClock(t *testing.T) {
+	s := NewStore[string](1)
+	s.Put("key", "v", time.Hour)
+
+	stored := s.entries["key"].Value.(*entry[string]).stored
+
+	assert.Equal(t, stored.Round(0), stored)
+}
