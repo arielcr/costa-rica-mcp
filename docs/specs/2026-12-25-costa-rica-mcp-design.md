@@ -350,8 +350,11 @@ Rates are stored by their own date, never as "the current one", so a cached rate
 - `POST /mcp`, stateless Streamable HTTP with JSON responses. No sessions means nothing to lose on a restart. `GET /healthz` says that the process is up and never calls a source.
 - No sign-in, since the data is public. The server holds no user secrets.
 - Request bodies are limited to 64 KB. Header, read and write timeouts are set. SIGTERM drains requests before exiting.
+- **One message for each request.** The SDK accepts a list of messages from a client that sends no protocol version, so one body could carry hundreds of tool calls and count as one in 8.2. A list is a 400.
+- **Each request ends in 25 seconds**, more than the 20 of a call. A subscription would otherwise wait for its client for ever, and a few clients could hold every connection.
 - It listens on `127.0.0.1:8080` by default, and on all interfaces in the Docker image. TLS belongs to the platform.
-- The SDK rejects requests that reach a loopback address with another `Host`, as a defense against DNS rebinding. Behind a proxy on the same machine that would reject every call, so `--public-host` names the one public host to accept.
+- The SDK rejects requests that reach a loopback address with another `Host`, as a defense against DNS rebinding. Behind a proxy on the same machine that would reject every call, so `--public-host` names the one public host to accept, besides the loopback names. `/healthz` accepts any, because platforms call it by IP.
+- A request that a browser makes from another site is rejected, so that a web page can't use a visitor's browser to reach a server on their computer. Claude's requests don't come from a browser.
 
 ### 8.2 Inbound limits
 
@@ -359,7 +362,10 @@ Claude on the web connects from Anthropic's infrastructure, not from the user's 
 
 - 10 requests per second per IP with a burst of 40, and 50 per second in total. Above that, HTTP 429 with `Retry-After`. **(call)**
 - The client IP comes from `X-Forwarded-For` only when the number of trusted proxies is configured. Otherwise it is the connection's address, because the header can be forged.
-- The table of IPs has a maximum size and forgets idle ones.
+- An IPv6 client is counted by its /64, because it owns all of it.
+- The table of IPs has at most 10,000 entries and forgets idle ones first.
+- A request refused by the limit of its IP doesn't use the total, so one client can't spend it for the rest.
+- A refused request isn't logged, or an attacker would fill the log.
 
 These limits protect this server. Hacienda is protected by 7.2, whatever happens here. Someone who sends many different searches can still use up the shared budget and make others see `busy`. That is accepted for a free service: it recovers by itself and never reaches Hacienda.
 
