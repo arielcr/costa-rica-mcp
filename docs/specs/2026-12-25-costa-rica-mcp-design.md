@@ -161,7 +161,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | NITE | 04 | 10 digits |
 
 - With `type`, it answers for that type. Without it, it returns every type that matches. Ten digits fit both a cédula jurídica and a NITE, and the response says that the format can't tell them apart.
-- **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-0234-0567` is `102340567`. The response says so, and also lists the types that fit the ten digits as written. A lookup uses the nine digits. **(call)**
+- **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-0234-0567` is `102340567`. The response says so. Without separators, `0102340567` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
 - **Missing digits are never filled in.** `3-101-1234` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
 - **An ID written in three groups must have the groups of its type**: 1-4-4 for a cédula física (2-4-4 with its leading zero), and 1-3-6 for a cédula jurídica or a NITE. Without this, `3-101-12345`, a cédula jurídica that lost a digit, would pass as the cédula física `310112345` and a lookup could name a stranger. DIMEX has no usual grouping, so any is accepted. **(call)**
 - The response always shows the normalized value.

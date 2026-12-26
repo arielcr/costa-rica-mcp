@@ -160,7 +160,8 @@ func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid
 | Input | Normalized | Types |
 |---|---|---|
 | `1-1234-0567` | `112340567` | fisica |
-| `01-0234-0567` | `102340567`, with `0102340567` in `Written` | fisica, juridica, nite, and a note about the leading zero |
+| `01-0234-0567` | `102340567`, with `0102340567` in `Written` | fisica, and a note about the leading zero |
+| `0102340567` | the same | fisica, juridica, nite, with the same note and one that says why the other two are listed |
 | `4-000-004017`, and the same with U+2011 or U+2013 dashes, or with non-breaking spaces | `4000004017` | juridica, nite, and a note that the format can't tell them apart |
 | `3-101-a00001` | `3101A00001` | juridica |
 | `155812345678` | same | dimex |
@@ -254,7 +255,7 @@ func New(version string, log *slog.Logger, tools ...tools.Tool) *mcp.Server
 ```
 
 - [ ] **Step 1: Failing tests** through `mcp.NewInMemoryTransports`:
-  - `TestValidateID`: `1-1234-0567` returns `valid: true`, type `fisica` and the note that a valid format doesn't prove that the ID exists. `123` returns `valid: false` with a reason and `isError` false. `4000004017` with `type: "juridica"` is valid, and with `type: "fisica"` isn't, with the reason. `01-0234-0567` with `type: "nite"` shows `0102340567`. The source is Anexos y Estructuras v4.4, `as_of` `2026-04-22`.
+  - `TestValidateID`: `1-1234-0567` returns `valid: true`, type `fisica` and the note that a valid format doesn't prove that the ID exists. `123` returns `valid: false` with a reason and `isError` false. `4000004017` with `type: "juridica"` is valid, and with `type: "fisica"` isn't, with the reason. `0102340567` with `type: "nite"` is valid and shows `0102340567`, not the nine digits. The source is Anexos y Estructuras v4.4, `as_of` `2026-04-22`.
   - `TestFindTerritory`: Barva as a canton returns 7 districts, a source with the decree's URL and `as_of` `2025-05-30`.
   - `TestErrorsAreJSON`: a handler that returns a `domain.Error` gives `isError`, one text content that decodes to `kind`, `message`, `source` and `retry_after_seconds`, and no structured content. A plain `error` gives `internal` with a generic message, and its text goes to the log only.
   - `TestPanicIsContained`: a tool that panics gives `internal`, and the next call works. The log has the stack and not the panic's value.
