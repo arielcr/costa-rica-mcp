@@ -332,3 +332,14 @@ func TestConvertCurrencySchema(t *testing.T) {
 		})
 	}
 }
+
+// The total is the sum of what the items show.
+func TestConvertCurrencyTotalOfRoundedItems(t *testing.T) {
+	res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":"0.005","currency":"CRC"},{"amount":"0.005","currency":"CRC"}]}`)
+
+	got := decoded(t, res)
+	for _, item := range got["items"].([]any) {
+		assert.Equal(t, "0.01", item.(map[string]any)["converted"])
+	}
+	assert.Equal(t, "0.02", got["total"])
+}

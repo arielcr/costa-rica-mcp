@@ -177,3 +177,16 @@ func TestConvertStopsWithTheCall(t *testing.T) {
 	require.NoError(t, err)
 	assert.ErrorIs(t, got[0].Err, context.Canceled)
 }
+
+// An item that needs no conversion is rounded too. Otherwise a total would not
+// be the sum of what is shown: 0.005 twice would show as 0.01 and add up to 0.01.
+func TestConvertRoundsWhatPassesThrough(t *testing.T) {
+	items := []Item{item(t, "0.005", domain.CRC, "2026-10-01"), item(t, "0.005", domain.CRC, "2026-10-01")}
+
+	got, err := service(&fake{name: hacienda}).Convert(t.Context(), items, domain.CRC, domain.Sell)
+
+	require.NoError(t, err)
+	// The amount itself, which FormatMoney would round on its own.
+	assert.Equal(t, "0.01", got[0].Amount.String())
+	assert.Equal(t, "0.02", got[0].Amount.Add(got[1].Amount).String())
+}

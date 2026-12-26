@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
@@ -91,4 +92,25 @@ func cited(name string, asOf any, hour string) map[string]any {
 		source["as_of_note"] = "Each rate has its own date"
 	}
 	return source
+}
+
+// A rate is shown and applied with all its decimals.
+func TestARateIsNeverRounded(t *testing.T) {
+	source := hacienda(t)
+	source.today = quoteOf(t, domain.Hacienda, "2026-12-25", "444.6025", "451.8125", 9)
+
+	t.Run("get_exchange_rate", func(t *testing.T) {
+		got := structured(t, call(t, exchangeRate(t, source), "get_exchange_rate", map[string]any{}))
+
+		entry := got["rates"].([]any)[0].(map[string]any)
+		assert.Equal(t, "444.6025", entry["buy"].(map[string]any)["rate"])
+		assert.Equal(t, "451.8125", entry["sell"].(map[string]any)["rate"])
+	})
+	t.Run("convert_currency", func(t *testing.T) {
+		res, _ := convert(t, serviceOf([]rateSource{source}), `{"to":"CRC","items":[{"amount":"100","currency":"USD"}]}`)
+
+		item := decoded(t, res)["items"].([]any)[0].(map[string]any)
+		assert.Equal(t, "451.8125", item["rate"])
+		assert.Equal(t, "45181.25", item["converted"])
+	})
 }
