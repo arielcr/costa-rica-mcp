@@ -304,6 +304,18 @@ func TestLeastRecentlyUsedLeavesFirst(t *testing.T) {
 	}
 }
 
+func TestWhatIsNotKeptEvictsNothing(t *testing.T) {
+	for _, ttl := range []time.Duration{0, -time.Second} {
+		s := NewStore[string](1)
+		s.Put("a", "a", time.Hour)
+
+		s.Put("b", "b", ttl)
+
+		_, ok := s.Get("a")
+		assert.True(t, ok, ttl)
+	}
+}
+
 func TestPutReplaces(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := NewStore[string](2)
