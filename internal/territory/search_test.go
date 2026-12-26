@@ -226,8 +226,11 @@ func TestFindErrors(t *testing.T) {
 			domain.KindNotFound,
 			`no place matches "Cantón de Barva". Give the name alone and use level for the kind of place`,
 		},
-		"the kind of a province": {Query{Text: "provincia de Heredia"}, domain.KindNotFound, "use level"},
-		"the kind of a district": {Query{Text: "DISTRITO DE Carmen"}, domain.KindNotFound, "use level"},
+		"the kind of a province":        {Query{Text: "provincia de Heredia"}, domain.KindNotFound, "use level"},
+		"the kind of a district":        {Query{Text: "DISTRITO DE Carmen"}, domain.KindNotFound, "use level"},
+		"the kind without de":           {Query{Text: "canton Barva"}, domain.KindNotFound, "use level"},
+		"the kind without de, district": {Query{Text: "Distrito Carmen"}, domain.KindNotFound, "use level"},
+		"the kind without de within":    {Query{Within: "cantón Barva"}, domain.KindNotFound, "without the kind of place"},
 		"the kind within": {
 			Query{Within: "cantón de Barva"},
 			domain.KindNotFound,

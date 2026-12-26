@@ -224,12 +224,11 @@ func withinHint(within string) string {
 	return "within takes a province or a canton, by name or code (1 or 3 digits)"
 }
 
-// namesItsKind reports whether text is written like "cantón de Barva".
+// namesItsKind reports whether text is written like "cantón de Barva" or
+// "distrito Carmen".
 func namesItsKind(text string) bool {
-	key := normalize(text)
-	return slices.ContainsFunc([]string{"provincia de ", "canton de ", "distrito de "}, func(prefix string) bool {
-		return strings.HasPrefix(key, prefix)
-	})
+	first, _, _ := strings.Cut(normalize(text), " ")
+	return first == "provincia" || first == "canton" || first == "distrito"
 }
 
 // describe names a place in a message, such as "canton 402 (Barva)".
