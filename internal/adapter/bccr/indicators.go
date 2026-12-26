@@ -51,7 +51,7 @@ func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to dom
 	var observations []domain.Observation
 	if len(r.Data) == 1 {
 		var ok bool
-		if observations, ok = r.Data[0].observations(s.code, from, to); !ok {
+		if observations, ok = r.Data[0].observations(s, from, to); !ok {
 			return domain.Series{}, incomplete()
 		}
 	}
@@ -66,10 +66,11 @@ func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to dom
 }
 
 // observations reads the days from from to to that have a value, in the order of
-// their dates. A day out of that range is left out, not refused: a month's value
-// is dated on its last day, which can be after to.
-func (r indicatorRecord) observations(code string, from, to domain.Date) ([]domain.Observation, bool) {
-	if r.Code != code || r.Series == nil {
+// their dates. A day out of that range makes a daily series doubtful, as in the
+// rates. A monthly one is left without it: a month's value is dated on its last
+// day, which can be after to.
+func (r indicatorRecord) observations(s series, from, to domain.Date) ([]domain.Observation, bool) {
+	if r.Code != s.code || r.Series == nil {
 		return nil, false
 	}
 	var observations []domain.Observation
@@ -80,7 +81,13 @@ func (r indicatorRecord) observations(code string, from, to domain.Date) ([]doma
 			return nil, false
 		}
 		seen[date] = true
-		if date.Compare(from) < 0 || date.Compare(to) > 0 || string(day.Value) == "null" {
+		if date.Compare(from) < 0 || date.Compare(to) > 0 {
+			if s.frequency == domain.Monthly {
+				continue
+			}
+			return nil, false
+		}
+		if string(day.Value) == "null" {
 			continue
 		}
 		value, ok := parseValue(day.Value)

@@ -114,13 +114,6 @@ func TestIndicatorValues(t *testing.T) {
 		"a null is a day without one": {
 			indicatorAnswer(`[{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`), []string{},
 		},
-		// Whatever it holds, it is never shown.
-		"days out of the range are left out": {
-			indicatorAnswer(`[{"fecha":"2026-03-13","valorDatoPorPeriodo":1},` +
-				`{"fecha":"2026-03-14","valorDatoPorPeriodo":2},` +
-				`{"fecha":"2026-03-19","valorDatoPorPeriodo":"3"}]`),
-			[]string{"2026-03-14 2"},
-		},
 		"in the order of their dates": {
 			indicatorAnswer(`[{"fecha":"2026-03-18","valorDatoPorPeriodo":-0.00000001},` +
 				`{"fecha":"2026-03-14","valorDatoPorPeriodo":0.00000000},` +
@@ -162,7 +155,10 @@ func TestIndicatorFailures(t *testing.T) {
 			ok(`{"estado":true,"datos":[{"codigoIndicador":"423","series":[]},{"codigoIndicador":"423","series":[]}]}`),
 			incomplete,
 		},
-		"a bad date":                       {ok(indicatorAnswer(`[` + day("2026/03/16") + `]`)), incomplete},
+		"a bad date": {ok(indicatorAnswer(`[` + day("2026/03/16") + `]`)), incomplete},
+		// A daily series has no reason to send a day that wasn't asked for.
+		"a day before":                     {ok(indicatorAnswer(`[` + day("2026-03-13") + `]`)), incomplete},
+		"a day after":                      {ok(indicatorAnswer(`[` + day("2026-03-19") + `]`)), incomplete},
 		"a repeated day outside the range": {ok(indicatorAnswer(`[` + day("2026-03-19") + `,` + day("2026-03-19") + `]`)), incomplete},
 		"a repeated date":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,` + day("2026-03-16") + `]`)), incomplete},
 		"a repeated null":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`)), incomplete},
@@ -185,9 +181,11 @@ func TestIndicatorFailures(t *testing.T) {
 }
 
 // A month's value is dated on its last day, which can be after the range asked.
-// It is left out, and the others are not lost with it.
-func TestIndicatorOfARangeThatEndsInsideAMonth(t *testing.T) {
+// Whatever a day out of the range holds, it is left out, and the others are not
+// lost with it.
+func TestMonthlyIndicatorLeavesOutDaysOutOfTheRange(t *testing.T) {
 	f := always(t, ok(`{"estado":true,"datos":[{"codigoIndicador":"98407","series":[`+
+		`{"fecha":"2026-02-28","valorDatoPorPeriodo":"x"},`+
 		`{"fecha":"2026-03-31","valorDatoPorPeriodo":-2.09312134},`+
 		`{"fecha":"2026-04-30","valorDatoPorPeriodo":-1.63898115}]}]}`))
 
