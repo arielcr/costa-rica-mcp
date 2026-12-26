@@ -18,8 +18,8 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/server"
 )
 
-// drainTimeout is how long a stop waits for the requests in flight, which each
-// end by themselves in this time.
+// drainTimeout is how long a stop waits for the requests in flight: the time
+// that a request gets.
 const drainTimeout = 25 * time.Second
 
 // newServeCmd is the remote server. transport is nil except in tests.
