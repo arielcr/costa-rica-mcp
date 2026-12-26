@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
@@ -32,6 +33,7 @@ type Rates struct {
 	days *Store[cachedDay]
 	// answers merges the requests in flight, and holds today's answer.
 	answers *Store[[]domain.Quote]
+	filing  sync.Mutex // makes the look and the keeping of file one step
 }
 
 // cachedDay is the rates of a day, or that the source has none.
@@ -72,7 +74,7 @@ func (r *Rates) Today(ctx context.Context) (domain.Quote, error) {
 				return nil, 0, err
 			}
 			if q.Buy.Date == q.Sell.Date && q.Sell.Date.Compare(today) <= 0 {
-				r.days.Put(q.Sell.Date.String(), cachedDay{q, true}, Forever)
+				r.file([]domain.Quote{q})
 			}
 			return []domain.Quote{q}, currentTTL, nil
 		})
@@ -133,16 +135,18 @@ func (r *Rates) History(ctx context.Context, from, to domain.Date) ([]domain.Quo
 // for a day only if the same answer has one before it and one after it. Any
 // other absent day isn't kept, because the source may not have got that far.
 func (r *Rates) file(quotes []domain.Quote) {
+	r.filing.Lock()
+	defer r.filing.Unlock()
+
+	var next domain.Date // the day after the rate before
 	for i, q := range quotes {
 		r.days.Put(q.Sell.Date.String(), cachedDay{q, true}, Forever)
-		if i == 0 {
-			continue
-		}
-		for d := quotes[i-1].Sell.Date.AddDays(1); d.Compare(q.Sell.Date) < 0; d = d.AddDays(1) {
+		for d := next; i > 0 && d.Compare(q.Sell.Date) < 0; d = d.AddDays(1) {
 			// A published rate doesn't change, so leaving it out doesn't remove it.
 			if c, ok := r.days.Get(d.String()); !ok || !c.found {
 				r.days.Put(d.String(), cachedDay{}, missingTTL)
 			}
 		}
+		next = q.Sell.Date.AddDays(1)
 	}
 }

@@ -453,3 +453,28 @@ func TestTomorrowsRateDoesNotHideTodaysThatWasSeen(t *testing.T) {
 		assert.Equal(t, []string{"today"}, f.requests())
 	})
 }
+
+// Two loads can overlap, one with a day and one with a gap on it. In whatever
+// order they file, the published day stays. There is no hook between the look
+// and the keeping of file, so the race is run many times over.
+func TestCachedRatesDoNotLoseADayToALoadThatOverlaps(t *testing.T) {
+	first, last := day("2020-01-01"), day("2020-12-31")
+	ends := []domain.Quote{quoteOf(first.String(), first.String()), quoteOf(last.String(), last.String())}
+	var between []domain.Quote
+	for d := first.AddDays(1); d.Compare(last) < 0; d = d.AddDays(1) {
+		between = append(between, quoteOf(d.String(), d.String()))
+	}
+
+	for range 200 {
+		r := newRates(&fakeRates{}, time.Now)
+		var wg sync.WaitGroup
+		wg.Go(func() { r.file(ends) })
+		wg.Go(func() { r.file(between) })
+		wg.Wait()
+
+		for _, q := range between {
+			c, ok := r.days.Get(q.Sell.Date.String())
+			require.True(t, ok && c.found, "lost %s", q.Sell.Date)
+		}
+	}
+}
