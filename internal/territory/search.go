@@ -47,40 +47,17 @@ func (d *Dataset) Find(q Query) (Result, error) {
 		return Result{}, err
 	}
 
-	var result Result
-	var parent *Place
-	entries := d.entries
-	if q.Within != "" {
-		p, note, err := d.parent(q.Within)
-		if err != nil {
-			return Result{}, err
-		}
-		if q.Level != "" && depth(q.Level) <= depth(p.Level) {
-			below := "district"
-			if p.Level == LevelProvince {
-				below = "canton or district"
-			}
-			return Result{}, invalidInput("level %s is not below %s: use %s, or omit level", q.Level, describe(p), below)
-		}
-		if note != "" {
-			result.Notes = []string{note}
-		}
-		parent = &p
-		entries = filter(entries, func(e entry) bool {
-			return e.place.Code != p.Code && strings.HasPrefix(e.place.Code, p.Code)
-		})
+	parent, entries, notes, err := d.scope(q)
+	if err != nil {
+		return Result{}, err
 	}
 
 	level := q.Level
 	if level == "" && q.Text == "" {
 		// A list shows one level: the one just below the parent.
-		switch {
-		case parent == nil:
-			level = LevelProvince
-		case parent.Level == LevelProvince:
-			level = LevelCanton
-		default:
-			level = LevelDistrict
+		level = LevelProvince
+		if parent != nil {
+			level = levelBelow(parent.Level)
 		}
 	}
 	if level != "" {
@@ -93,12 +70,38 @@ func (d *Dataset) Find(q Query) (Result, error) {
 		}
 	}
 
-	result.Total = len(entries)
-	result.Truncated = len(entries) > maxResults
+	result := Result{Total: len(entries), Truncated: len(entries) > maxResults, Notes: notes}
 	for _, e := range entries[:min(len(entries), maxResults)] {
 		result.Places = append(result.Places, e.place.clone())
 	}
 	return result, nil
+}
+
+// scope returns what q.Within narrows the search to: the parent it names, nil
+// without one, the entries to search and what to say about the choice.
+func (d *Dataset) scope(q Query) (*Place, []entry, []string, error) {
+	if q.Within == "" {
+		return nil, d.entries, nil, nil
+	}
+	p, note, err := d.parent(q.Within)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if q.Level != "" && depth(q.Level) <= depth(p.Level) {
+		use := string(levelBelow(p.Level))
+		if p.Level == LevelProvince {
+			use += " or district"
+		}
+		return nil, nil, nil, invalidInput("level %s is not below %s: use %s, or omit level", q.Level, describe(p), use)
+	}
+	var notes []string
+	if note != "" {
+		notes = []string{note}
+	}
+	inside := filter(d.entries, func(e entry) bool {
+		return e.place.Code != p.Code && strings.HasPrefix(e.place.Code, p.Code)
+	})
+	return &p, inside, notes, nil
 }
 
 // parent returns the province or canton that within names, and a note if it had
@@ -139,7 +142,7 @@ func (d *Dataset) parent(within string) (Place, string, error) {
 // by name or alias. Partial names count only when no name is exact.
 func match(entries []entry, text string) []entry {
 	key := normalize(text)
-	if strings.Trim(key, "0123456789") == "" {
+	if isCode(key) {
 		return filter(entries, func(e entry) bool { return e.place.Code == key })
 	}
 	exact := filter(entries, func(e entry) bool { return slices.Contains(e.keys, key) })
@@ -149,6 +152,11 @@ func match(entries []entry, text string) []entry {
 	return filter(entries, func(e entry) bool {
 		return slices.ContainsFunc(e.keys, func(k string) bool { return strings.Contains(k, key) })
 	})
+}
+
+// isCode reports whether a normalized text is a code and not a name.
+func isCode(key string) bool {
+	return strings.Trim(key, "0123456789") == ""
 }
 
 // filter returns the entries to keep, in their order.
@@ -203,7 +211,7 @@ func notFound(q Query, parent *Place) error {
 		hint = "Give the name alone and use level for the kind of place"
 	default:
 		hint = "Matching ignores case and accents: check the spelling or try part of the name"
-		if strings.Trim(normalize(q.Text), "0123456789") == "" {
+		if isCode(normalize(q.Text)) {
 			hint = "A code has 1 digit for a province, 3 for a canton and 5 for a district"
 		}
 		if q.Level != "" || parent != nil {
@@ -247,6 +255,14 @@ func quote(s string) string {
 	}, strings.Join(strings.Fields(norm.NFC.String(s)), " "))
 	runes := []rune(s)
 	return `"` + string(runes[:min(len(runes), maxQuery)]) + `"`
+}
+
+// levelBelow returns the level of what a province or a canton contains.
+func levelBelow(l Level) Level {
+	if l == LevelProvince {
+		return LevelCanton
+	}
+	return LevelDistrict
 }
 
 // depth returns 1 for a province, 2 for a canton, 3 for a district and 0 for
