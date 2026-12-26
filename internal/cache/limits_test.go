@@ -100,7 +100,7 @@ func TestASlowSourceIsNotPausedUnderALongQueue(t *testing.T) {
 			select {
 			case <-r.Context().Done():
 				return nil, r.Context().Err()
-			case <-time.After(7 * time.Second):
+			case <-time.After(7900 * time.Millisecond): // nearly a whole attempt
 				return ok()
 			}
 		}, &log)
