@@ -508,18 +508,19 @@ func TestStopWithAnHTTPCallInFlight(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows has no such signals")
 	}
-	const lookup = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lookup_taxpayer","arguments":{"id":"4000004017"}}}`
 	self, err := os.Executable()
 	require.NoError(t, err)
 
-	// inFlight is a server with a call that waits for Hacienda, after a first
-	// signal. answered gets the body of that call.
-	inFlight := func(t *testing.T) (*process, <-chan string) {
+	// Of public institutions. As many as Hacienda is asked at once.
+	ids := []string{"4000004017", "4000000001", "4000000002", "4000000003"}
+	// inFlight is a server with calls that wait for Hacienda, one for each ID,
+	// after a first signal. answered gets the body of each.
+	inFlight := func(t *testing.T, ids ...string) (*process, <-chan string) {
 		t.Helper()
 		p, url := startServe(t, self, []string{helperEnv + "=1"}, "--addr", "127.0.0.1:0")
-		answered := make(chan string, 1)
-		go func() {
-			defer close(answered)
+		answered := make(chan string, len(ids))
+		call := func(id string) {
+			lookup := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lookup_taxpayer","arguments":{"id":"` + id + `"}}}`
 			r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/mcp", strings.NewReader(lookup))
 			if !assert.NoError(t, err) {
 				return
@@ -533,31 +534,47 @@ func TestStopWithAnHTTPCallInFlight(t *testing.T) {
 			defer func() { _ = res.Body.Close() }()
 			body, _ := io.ReadAll(res.Body)
 			answered <- res.Status + " " + string(body)
+		}
+		var wg sync.WaitGroup
+		for _, id := range ids {
+			wg.Go(func() { call(id) })
+		}
+		go func() {
+			wg.Wait()
+			close(answered)
 		}()
-		line, err := p.stdout.ReadString('\n')
-		require.NoError(t, err)
-		require.Equal(t, "asked\n", line)
+		for range ids {
+			line, err := p.stdout.ReadString('\n')
+			require.NoError(t, err)
+			require.Equal(t, "asked\n", line)
+		}
 		require.NoError(t, p.cmd.Process.Signal(syscall.SIGTERM))
 		p.until(t, "stopping")
 		return p, answered
 	}
 
-	t.Run("the call finishes", func(t *testing.T) {
-		p, answered := inFlight(t)
+	t.Run("the calls finish", func(t *testing.T) {
+		p, answered := inFlight(t, ids...)
 
 		require.NoError(t, p.stdin.Close()) // Hacienda answers
-		got := <-answered
+		finished := 0
+		for got := range answered {
+			finished++
+			assert.Contains(t, got, "200 OK")
+			assert.Contains(t, got, "BANCO CENTRAL")
+		}
 		_, err := p.wait(t)
 
 		require.NoError(t, err, p.log.String())
-		assert.Contains(t, got, "200 OK")
-		assert.Contains(t, got, "BANCO CENTRAL")
-		assert.Contains(t, p.log.String(), "outcome=ok")
-		assert.NotContains(t, p.log.String(), "4000004017")
+		assert.Equal(t, len(ids), finished)
+		assert.Equal(t, len(ids), strings.Count(p.log.String(), "outcome=ok"))
+		for _, id := range ids {
+			assert.NotContains(t, p.log.String(), id)
+		}
 	})
 
 	t.Run("a second signal ends it", func(t *testing.T) {
-		p, answered := inFlight(t)
+		p, answered := inFlight(t, ids[0])
 
 		require.NoError(t, p.cmd.Process.Signal(syscall.SIGTERM))
 		_, err := p.wait(t)

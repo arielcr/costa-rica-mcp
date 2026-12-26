@@ -65,13 +65,21 @@ func serveHTTP(cmd *cobra.Command, transport http.RoundTripper) error {
 	defer stop()
 
 	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", c.Addr)
+	if ctx.Err() != nil && err != nil {
+		return nil // asked to stop while it looked the address up
+	}
 	if err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}
 	log.Info("serving over HTTP. Run only one instance: the limits and the cache live in memory",
 		"addr", l.Addr().String(), "version", version(), "bccr", c.BCCROnRemote)
 	srv := server.NewHTTPServer(s, server.HTTPConfig{PublicHost: c.PublicHost, TrustedProxies: c.TrustedProxies, Log: log})
+	return serveUntil(ctx, stop, srv, l, log)
+}
 
+// serveUntil serves on l until ctx ends, and then lets the requests in flight
+// finish. stop gives the signals back to the system.
+func serveUntil(ctx context.Context, stop func(), srv *http.Server, l net.Listener, log *slog.Logger) error {
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(l) }()
 	select {
