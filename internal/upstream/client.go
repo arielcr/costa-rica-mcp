@@ -128,7 +128,11 @@ func (c *Client) GetJSON(ctx context.Context, op, path string, q url.Values, out
 	a := c.send(req)
 	// One retry. If it gets no turn, the first answer stands.
 	if a.transient() && c.turnToRetry(ctx, op) == nil {
-		a = c.send(req)
+		// A retry that the caller cut short says nothing, so the first answer
+		// stands then too.
+		if again := c.send(req); !again.cut {
+			a = again
+		}
 	}
 	return c.settle(ctx, op, a, out)
 }
@@ -195,6 +199,7 @@ type answer struct {
 	retryAfter string
 	body       []byte
 	cause      string // why the response isn't complete, or empty
+	cut        bool   // the caller's deadline ended the attempt before its time
 }
 
 // transient reports whether a second attempt may fare better. Timeouts aren't
@@ -212,12 +217,19 @@ func (a answer) transient() bool {
 // send makes one attempt. The errors of the transport stop here: their text can
 // hold the URL, and so an ID.
 func (c *Client) send(req *http.Request) answer {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(req.Context(), attemptTimeout)
 	defer cancel()
 
+	// An attempt that had its whole time counts, even if the caller's deadline
+	// passed with it.
+	cut := func() bool {
+		return errors.Is(req.Context().Err(), context.DeadlineExceeded) && time.Since(start) < attemptTimeout
+	}
+
 	res, err := c.transport.RoundTrip(req.Clone(ctx))
 	if err != nil {
-		return answer{cause: causeOf(ctx, err)}
+		return answer{cause: causeOf(ctx, err), cut: cut()}
 	}
 	defer func() { _ = res.Body.Close() }() // nothing to do about it
 
@@ -229,7 +241,7 @@ func (c *Client) send(req *http.Request) answer {
 	a.body, err = io.ReadAll(io.LimitReader(res.Body, maxBody+1))
 	switch {
 	case err != nil:
-		a.cause = causeOf(ctx, err)
+		a.cause, a.cut = causeOf(ctx, err), cut()
 	case len(a.body) > maxBody:
 		a.cause = causeTooLarge
 	}
@@ -275,6 +287,8 @@ func (c *Client) settle(ctx context.Context, op string, a answer, out any) error
 	switch {
 	case a.status == http.StatusForbidden:
 		return c.refused(ctx, op)
+	case a.cut:
+		return c.cutShort(ctx, op)
 	case a.cause != "":
 		return c.failed(ctx, op, a.cause)
 	case a.status == http.StatusOK:
