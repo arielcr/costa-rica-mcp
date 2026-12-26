@@ -132,27 +132,39 @@ func TestLookupsAreKept(t *testing.T) {
 // With a fixed time, whoever keeps asking for an ID until its answer is dropped
 // would know when someone else looked it up.
 func TestTaxpayersStoredAtOnceAreNotDroppedAtOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		const stored = 256 // so many that chance never leaves an hour without any
-		l := newLookups(&fakeHacienda{}, slog.New(slog.DiscardHandler))
-		for i := range stored {
-			_, err := l.taxpayers.Taxpayer(t.Context(), fmt.Sprintf("19876%04d", i)) // nobody's: design 8.4
-			require.NoError(t, err)
-		}
-		left := func() int {
-			synctest.Wait()
-			return held(t, l.taxpayers.store)
-		}
+	tests := map[string]struct {
+		err           error
+		kept, dropped time.Duration
+	}{
+		"found":     {kept: 6 * time.Hour, dropped: 12 * time.Hour},
+		"not found": {err: &domain.Error{Kind: domain.KindNotFound}, kept: 30 * time.Minute, dropped: time.Hour},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				const stored = 256 // so many that chance never leaves a sixth of the range without any
+				l := newLookups(&fakeHacienda{err: tt.err}, slog.New(slog.DiscardHandler))
+				for i := range stored {
+					_, err := l.taxpayers.Taxpayer(t.Context(), fmt.Sprintf("19876%04d", i)) // nobody's: design 8.4
+					require.Equal(t, tt.err, err)
+				}
+				left := func() int {
+					synctest.Wait()
+					return held(t, l.taxpayers.store)
+				}
+				sixth := (tt.dropped - tt.kept) / 6
 
-		time.Sleep(6*time.Hour - time.Nanosecond)
-		assert.Equal(t, stored, left(), "just before 6 hours")
-		time.Sleep(time.Hour)
-		assert.Less(t, left(), stored, "some are gone after 7 hours")
-		time.Sleep(4 * time.Hour)
-		assert.Greater(t, left(), 0, "some are left after 11 hours")
-		time.Sleep(time.Hour)
-		assert.Zero(t, left(), "just before 12 hours")
-	})
+				time.Sleep(tt.kept - time.Nanosecond)
+				assert.Equal(t, stored, left(), "none is dropped before the range")
+				time.Sleep(sixth)
+				assert.Less(t, left(), stored, "some are dropped early in it")
+				time.Sleep(4 * sixth)
+				assert.Greater(t, left(), 0, "some are left late in it")
+				time.Sleep(sixth)
+				assert.Zero(t, left(), "none is left after it")
+			})
+		})
+	}
 }
 
 func TestFailuresThatAreKept(t *testing.T) {
@@ -161,12 +173,13 @@ func TestFailuresThatAreKept(t *testing.T) {
 	busy := &domain.Error{Kind: domain.KindBusy, Message: "busy"}
 
 	tests := map[string]struct {
-		op   string
-		err  error
-		kept time.Duration // zero if not at all
+		op      string
+		err     error
+		kept    time.Duration // for this long at least, or zero if not at all
+		dropped time.Duration // and never this long
 	}{
-		"taxpayer not found":      {op: "taxpayer", err: notFound, kept: time.Hour},
-		"code not found":          {op: "cabys-code", err: notFound, kept: time.Hour},
+		"taxpayer not found":      {op: "taxpayer", err: notFound, kept: 30 * time.Minute, dropped: time.Hour},
+		"code not found":          {op: "cabys-code", err: notFound, kept: time.Hour, dropped: time.Hour},
 		"search not found":        {op: "cabys-search", err: notFound},
 		"taxpayer unavailable":    {op: "taxpayer", err: down},
 		"search unavailable":      {op: "cabys-search", err: down},
@@ -192,7 +205,7 @@ func TestFailuresThatAreKept(t *testing.T) {
 				time.Sleep(tt.kept - time.Nanosecond)
 				call()
 				assert.Len(t, f.requests(), 1)
-				time.Sleep(time.Nanosecond)
+				time.Sleep(tt.dropped - tt.kept + time.Nanosecond)
 				call()
 				assert.Len(t, f.requests(), 2)
 			})

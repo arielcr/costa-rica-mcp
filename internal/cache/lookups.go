@@ -11,12 +11,14 @@ import (
 )
 
 const (
-	// A found taxpayer is kept for a random time between these two.
-	minTaxpayerTTL = 6 * time.Hour
-	maxTaxpayerTTL = 12 * time.Hour
+	// A taxpayer is kept for a random time between each two.
+	minTaxpayerTTL   = 6 * time.Hour
+	maxTaxpayerTTL   = 12 * time.Hour
+	minNoTaxpayerTTL = 30 * time.Minute // of an ID that isn't found
+	maxNoTaxpayerTTL = time.Hour
 
-	cabysTTL    = 24 * time.Hour
-	notFoundTTL = time.Hour
+	cabysTTL   = 24 * time.Hour
+	noCabysTTL = time.Hour
 	// The rates change daily at most, and inflation monthly.
 	indicatorTTL = 6 * time.Hour
 
@@ -46,7 +48,7 @@ func (t *Taxpayers) Taxpayer(ctx context.Context, number string) (domain.Taxpaye
 	a, err := logged(ctx, t.store, t.log, domain.Hacienda, "taxpayer", number,
 		func(ctx context.Context) (answer[domain.Taxpayer], time.Duration, error) {
 			found, err := t.find(ctx, number)
-			return answered(found, err, taxpayerTTL())
+			return answered(found, err, between(minTaxpayerTTL, maxTaxpayerTTL), between(minNoTaxpayerTTL, maxNoTaxpayerTTL))
 		})
 	if err != nil {
 		return domain.Taxpayer{}, err
@@ -54,11 +56,11 @@ func (t *Taxpayers) Taxpayer(ctx context.Context, number string) (domain.Taxpaye
 	return a.value, a.notFound
 }
 
-// taxpayerTTL is random because the cache is shared: whoever keeps asking for an
-// ID sees when its answer is dropped, and a fixed time would tell them when
+// between is a random time, because the cache is shared: whoever keeps asking for
+// an ID sees when its answer is dropped, and a fixed time would tell them when
 // someone else looked it up.
-func taxpayerTTL() time.Duration {
-	return minTaxpayerTTL + rand.N(maxTaxpayerTTL-minTaxpayerTTL) //nolint:gosec // the runtime's ChaCha8, which can't be predicted
+func between(least, most time.Duration) time.Duration {
+	return least + rand.N(most-least) //nolint:gosec // the runtime's ChaCha8, which can't be predicted
 }
 
 // Cabys searches the catalog and keeps the answers. What it returns is shared
@@ -105,7 +107,7 @@ func (c *Cabys) CabysItem(ctx context.Context, code string) (domain.CabysItem, d
 	a, err := logged(ctx, c.codes, c.log, domain.Hacienda, "cabys-code", code,
 		func(ctx context.Context) (answer[sourcedItem], time.Duration, error) {
 			item, source, err := c.item(ctx, code)
-			return answered(sourcedItem{item, source}, err, cabysTTL)
+			return answered(sourcedItem{item, source}, err, cabysTTL, noCabysTTL)
 		})
 	if err != nil {
 		return domain.CabysItem{}, domain.Source{}, err
@@ -152,12 +154,13 @@ type answer[T any] struct {
 	notFound error
 }
 
-func answered[T any](value T, err error, ttl time.Duration) (answer[T], time.Duration, error) {
+// answered keeps value for ttl, or that there is none for noneTTL.
+func answered[T any](value T, err error, ttl, noneTTL time.Duration) (answer[T], time.Duration, error) {
 	switch {
 	case err == nil:
 		return answer[T]{value: value}, ttl, nil
 	case domain.KindOf(err) == domain.KindNotFound:
-		return answer[T]{notFound: err}, notFoundTTL, nil
+		return answer[T]{notFound: err}, noneTTL, nil
 	}
 	return answer[T]{}, 0, err
 }
