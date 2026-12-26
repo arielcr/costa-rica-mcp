@@ -72,7 +72,7 @@ func (d *Dataset) Find(q Query) (Result, error) {
 
 	result := Result{Total: len(entries), Truncated: len(entries) > maxResults, Notes: notes}
 	for _, e := range entries[:min(len(entries), maxResults)] {
-		result.Places = append(result.Places, e.place.clone())
+		result.Places = append(result.Places, e.place)
 	}
 	return result, nil
 }

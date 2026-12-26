@@ -74,7 +74,7 @@ func TestAliases(t *testing.T) {
 }
 
 func TestDocuments(t *testing.T) {
-	docs := dataset(t).Documents()
+	docs := dataset(t).documents
 
 	require.Len(t, docs, 2)
 	for _, doc := range docs {

@@ -249,30 +249,3 @@ func TestFindErrors(t *testing.T) {
 		})
 	}
 }
-
-func TestResultsAreCopies(t *testing.T) {
-	d := dataset(t)
-	query := Query{Text: "30403"}
-	got, err := d.Find(query)
-	require.NoError(t, err)
-
-	got.Places[0].Aliases[0] = "changed"
-	got.Places[0].Path[0] = "changed"
-	got.Places[0].Law.Name = "changed"
-
-	again, err := d.Find(query)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"Pejibaye"}, again.Places[0].Aliases)
-	assert.Equal(t, []string{"Cartago", "Jiménez", "Pejivalle"}, again.Places[0].Path)
-	assert.Equal(t, "Ley 10694", again.Places[0].Law.Name)
-
-	canton, err := d.Find(Query{Text: "304"})
-	require.NoError(t, err)
-	canton.Places[0].Children[0].Name = "changed"
-	canton, err = d.Find(Query{Text: "304"})
-	require.NoError(t, err)
-	assert.Equal(t, "Juan Viñas", canton.Places[0].Children[0].Name)
-
-	d.Documents()[0].URL = "changed"
-	assert.NotEqual(t, "changed", d.Documents()[0].URL)
-}

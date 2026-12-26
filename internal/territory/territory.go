@@ -108,10 +108,11 @@ func load(data []byte) (*Dataset, error) {
 		return nil, errors.New("no documents or no places")
 	}
 
-	places := map[string]*Place{}
+	d := &Dataset{documents: file.Documents, checked: file.Checked.Date}
+	index := map[string]int{} // of each code in d.entries
 	var previous string
 	for _, p := range file.Places {
-		place := &Place{Code: p.Code, Name: p.Name, Aliases: p.Aliases, Law: p.Law}
+		place := Place{Code: p.Code, Name: p.Name, Aliases: p.Aliases, Law: p.Law}
 		var parent string
 		switch len(p.Code) {
 		case 1:
@@ -130,37 +131,39 @@ func load(data []byte) (*Dataset, error) {
 		}
 		previous = p.Code
 		if parent != "" {
-			up := places[parent]
-			if up == nil {
+			i, ok := index[parent]
+			if !ok {
 				return nil, fmt.Errorf("code %s has no parent before it", p.Code)
 			}
+			up := &d.entries[i].place
 			up.Children = append(up.Children, Ref{Code: p.Code, Name: p.Name})
 			place.Path = slices.Clone(up.Path)
 		}
 		place.Path = append(place.Path, p.Name)
-		places[p.Code] = place
+		index[p.Code] = len(d.entries)
+		d.entries = append(d.entries, entry{place: place, keys: matchKeys(place)})
 	}
 
-	d := &Dataset{documents: file.Documents, checked: file.Checked.Date}
-	for _, p := range places {
-		e := entry{place: *p}
-		for _, name := range append([]string{p.Name}, p.Aliases...) {
-			key := normalize(name)
-			e.keys = append(e.keys, key)
-			// "Guadalupe o Arenilla" is two names, and either one is enough.
-			if first, second, ok := strings.Cut(key, " o "); ok {
-				e.keys = append(e.keys, first, second)
-			}
-		}
-		d.entries = append(d.entries, e)
-	}
-	slices.SortFunc(d.entries, func(a, b entry) int {
-		return cmp.Or(
-			cmp.Compare(len(a.place.Code), len(b.place.Code)),
-			strings.Compare(a.place.Code, b.place.Code),
-		)
+	// The file is in code order, so each province is followed by its cantons.
+	// Results show the widest level first.
+	slices.SortStableFunc(d.entries, func(a, b entry) int {
+		return cmp.Compare(len(a.place.Code), len(b.place.Code))
 	})
 	return d, nil
+}
+
+// matchKeys returns what an exact match of p can be.
+func matchKeys(p Place) []string {
+	var keys []string
+	for _, name := range append([]string{p.Name}, p.Aliases...) {
+		key := normalize(name)
+		keys = append(keys, key)
+		// "Guadalupe o Arenilla" is two names, and either one is enough.
+		if first, second, ok := strings.Cut(key, " o "); ok {
+			keys = append(keys, first, second)
+		}
+	}
+	return keys
 }
 
 // Source says where the data comes from.
@@ -176,22 +179,4 @@ func (d *Dataset) Source() domain.Source {
 		AsOf:        &latest,
 		RetrievedAt: time.Date(d.checked.Year, d.checked.Month, d.checked.Day, 0, 0, 0, 0, domain.Location()),
 	}
-}
-
-// Documents returns the publications that the data comes from, the decree
-// first.
-func (d *Dataset) Documents() []Document {
-	return slices.Clone(d.documents)
-}
-
-// clone returns a copy that shares no memory with the dataset.
-func (p Place) clone() Place {
-	p.Aliases = slices.Clone(p.Aliases)
-	p.Path = slices.Clone(p.Path)
-	p.Children = slices.Clone(p.Children)
-	if p.Law != nil {
-		law := *p.Law
-		p.Law = &law
-	}
-	return p
 }
