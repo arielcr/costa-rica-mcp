@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -342,4 +343,23 @@ func TestConvertCurrencyTotalOfRoundedItems(t *testing.T) {
 		assert.Equal(t, "0.01", item.(map[string]any)["converted"])
 	}
 	assert.Equal(t, "0.02", got["total"])
+}
+
+// The SDK checks no result that is an error, so this does.
+func TestConvertCurrencyFailedBatchFitsItsSchema(t *testing.T) {
+	cs, _ := connect(t, tools.ConvertCurrency(today(t), clock))
+	listed, err := cs.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	raw, err := json.Marshal(listed.Tools[0].OutputSchema)
+	require.NoError(t, err)
+	var schema jsonschema.Schema
+	require.NoError(t, json.Unmarshal(raw, &schema))
+	resolved, err := schema.Resolve(nil)
+	require.NoError(t, err)
+
+	res := call(t, cs, "convert_currency", json.RawMessage(`{"to":"CRC","items":[`+
+		`{"amount":"1","currency":"USD","date":"2026-12-24","ref":"a"},{"amount":"x"}]}`))
+
+	require.True(t, res.IsError)
+	assert.NoError(t, resolved.Validate(res.StructuredContent))
 }
