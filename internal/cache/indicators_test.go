@@ -66,6 +66,13 @@ func TestIndicatorsAreKept(t *testing.T) {
 	})
 }
 
+// A range of a year is large: 2,000 of them would take 76 MB.
+func TestIndicatorStoreSize(t *testing.T) {
+	f := &fakeIndicators{}
+
+	assert.Equal(t, 300, NewIndicators(f.Indicator, slog.New(slog.DiscardHandler)).store.size)
+}
+
 // A value can be published at any time, and a kept answer without one would be
 // not_found for hours.
 func TestAnIndicatorAnswerWithoutValuesIsNotKept(t *testing.T) {

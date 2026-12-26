@@ -19,8 +19,9 @@ const (
 	maxTaxpayers = 5000
 	maxSearches  = 2000
 	maxCodes     = 2000
-	// Any range of dates can be asked for, so there is a limit.
-	maxSeries = 2000
+	// Any range of dates can be asked for, and a long one is large: 2,000 of
+	// them would take 76 MB.
+	maxSeries = 300
 )
 
 // Taxpayers looks up taxpayers and keeps the answers. What it returns is shared
