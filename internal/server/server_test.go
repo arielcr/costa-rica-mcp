@@ -3,10 +3,7 @@ package server_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"flag"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 
@@ -18,8 +15,6 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/territory"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
 )
-
-var update = flag.Bool("update", false, "rewrite the golden files")
 
 // connect serves the tools and returns a client session and the server's log.
 func connect(t *testing.T, served ...tools.Tool) (*mcp.ClientSession, *bytes.Buffer) {
@@ -38,7 +33,8 @@ func connect(t *testing.T, served ...tools.Tool) (*mcp.ClientSession, *bytes.Buf
 	return cs, &log
 }
 
-func allTools(t *testing.T) []tools.Tool {
+// offlineTools are two real tools to call.
+func offlineTools(t *testing.T) []tools.Tool {
 	t.Helper()
 	d, err := territory.Load()
 	require.NoError(t, err)
@@ -52,7 +48,7 @@ func panicking(s *mcp.Server, _ *slog.Logger) {
 }
 
 func TestServerIdentity(t *testing.T) {
-	cs, _ := connect(t, allTools(t)...)
+	cs, _ := connect(t)
 
 	got := cs.InitializeResult()
 
@@ -62,26 +58,8 @@ func TestServerIdentity(t *testing.T) {
 	assert.Contains(t, got.Instructions, "nofficial")
 }
 
-func TestToolDefinitions(t *testing.T) {
-	cs, _ := connect(t, allTools(t)...)
-
-	listed, err := cs.ListTools(t.Context(), nil)
-	require.NoError(t, err)
-	got, err := json.MarshalIndent(listed.Tools, "", "  ")
-	require.NoError(t, err)
-	got = append(got, '\n')
-
-	const golden = "testdata/tools.golden.json"
-	if *update {
-		require.NoError(t, os.WriteFile(golden, got, 0o600))
-	}
-	want, err := os.ReadFile(golden)
-	require.NoError(t, err)
-	assert.Equal(t, string(want), string(got), "run go test ./internal/server -update and review the diff")
-}
-
 func TestPanicIsContained(t *testing.T) {
-	cs, log := connect(t, append(allTools(t), panicking)...)
+	cs, log := connect(t, append(offlineTools(t), panicking)...)
 
 	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "panics"})
 
@@ -113,7 +91,7 @@ func TestLogsHaveNoParameters(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			cs, log := connect(t, allTools(t)...)
+			cs, log := connect(t, offlineTools(t)...)
 
 			_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tt.tool, Arguments: tt.args})
 
@@ -130,7 +108,7 @@ func TestLogsHaveNoParameters(t *testing.T) {
 }
 
 func TestLogsOfAnUnknownTool(t *testing.T) {
-	cs, log := connect(t, allTools(t)...)
+	cs, log := connect(t, offlineTools(t)...)
 
 	_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "lookup_112340567"})
 

@@ -9,9 +9,9 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
 )
 
-const instructions = "Unofficial server for Costa Rican public data. " +
-	"validate_id checks the format of a national ID. " +
-	"find_territory searches provinces, cantons and districts. " +
+// It names no tool: each one describes itself, and this stays true as they are
+// added.
+const instructions = "Unofficial server for Costa Rican public data, answered from official publications. " +
 	"Each result has a source: when you use its data, quote the source and its date."
 
 // New returns a server with the tools, ready to be connected to a transport.

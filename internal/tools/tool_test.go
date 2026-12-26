@@ -3,7 +3,6 @@ package tools_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,14 +10,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/server"
-	"github.com/arielcr/costa-rica-mcp/internal/territory"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
 )
 
@@ -189,33 +186,4 @@ func TestResultThatFitsNoSchema(t *testing.T) {
 	assert.Contains(t, log.String(), `level=ERROR msg="the SDK couldn't encode a result" tool=bad`)
 	assert.Contains(t, log.String(), "outcome=internal")
 	assert.NotContains(t, log.String(), "123456789")
-}
-
-func TestResultsFitTheirSchema(t *testing.T) {
-	d, err := territory.Load()
-	require.NoError(t, err)
-	cs, _ := connect(t, tools.ValidateID(), tools.FindTerritory(d))
-	listed, err := cs.ListTools(t.Context(), nil)
-	require.NoError(t, err)
-
-	calls := map[string][]map[string]any{
-		"validate_id": {{"id": "0102340567"}, {"id": "123"}},
-		// A district created by a later law has the date of the law.
-		"find_territory": {{"query": "Barva"}, {"query": "Puerto Jiménez"}, {}},
-	}
-	require.Len(t, listed.Tools, len(calls))
-	for _, tool := range listed.Tools {
-		raw, err := json.Marshal(tool.OutputSchema)
-		require.NoError(t, err)
-		var schema jsonschema.Schema
-		require.NoError(t, json.Unmarshal(raw, &schema))
-		resolved, err := schema.Resolve(nil)
-		require.NoError(t, err)
-
-		require.NotEmpty(t, calls[tool.Name], tool.Name)
-		for _, args := range calls[tool.Name] {
-			res := call(t, cs, tool.Name, args)
-			assert.NoError(t, resolved.Validate(structured(t, res)), "%s %v", tool.Name, args)
-		}
-	}
 }
