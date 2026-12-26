@@ -87,33 +87,27 @@ func (s *Service) Range(ctx context.Context, from, to domain.Date) ([]domain.Quo
 	for d := from; d.Compare(to) <= 0 && d.Compare(today) < 0; d = d.AddDays(1) {
 		past = append(past, d)
 	}
-	quotes := []domain.Quote{}
+	var ws []window
 	if len(past) > 0 {
-		got := s.past(ctx, window{From: from, To: past[len(past)-1], Dates: past})
-		for _, d := range past {
-			switch r := got[d]; {
-			case r.err == nil:
-				quotes = append(quotes, r.applied.Quote)
-			case domain.KindOf(r.err) != domain.KindNotFound:
-				return nil, r.err
-			}
-		}
+		// Exactly the days asked, without margins.
+		ws = []window{{From: from, To: past[len(past)-1], Dates: past}}
 	}
-	if to == today {
-		a, err := s.current(ctx, today)
-		if err != nil {
-			return nil, err
-		}
+
+	got := s.ask(ctx, ws, today, to == today)
+	quotes := []domain.Quote{}
+	for d := from; d.Compare(to) <= 0; d = d.AddDays(1) {
+		switch r := got[d]; {
 		// With a note, it is an earlier day's rate.
-		if a.Note == "" {
-			quotes = append(quotes, a.Quote)
+		case r.err == nil && r.applied.Note == "":
+			quotes = append(quotes, r.applied.Quote)
+		case r.err != nil && domain.KindOf(r.err) != domain.KindNotFound:
+			return nil, r.err
 		}
 	}
 	return quotes, nil
 }
 
-// lookup answers many dates at once. Past dates are asked in windows, and all
-// of them and today at the same time.
+// lookup answers many dates at once, with the past ones grouped in windows.
 func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Date]result {
 	today := s.today()
 	results := map[domain.Date]result{}
@@ -129,10 +123,17 @@ func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Da
 			past = append(past, d)
 		}
 	}
+	maps.Copy(results, s.ask(ctx, windows(past, today.AddDays(-1)), today, askToday))
+	return results
+}
 
-	var mu sync.Mutex // guards results from here on
+// ask answers the dates of the windows and, if askToday, today, all at the same
+// time, so that a slow source is waited for only once.
+func (s *Service) ask(ctx context.Context, ws []window, today domain.Date, askToday bool) map[domain.Date]result {
+	var mu sync.Mutex // guards results
+	results := map[domain.Date]result{}
 	var wg sync.WaitGroup
-	ask := func(dates []domain.Date, answer func() map[domain.Date]result) {
+	run := func(dates []domain.Date, answer func() map[domain.Date]result) {
 		wg.Go(func() {
 			got := contained(dates, answer)
 			mu.Lock()
@@ -140,12 +141,11 @@ func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Da
 			maps.Copy(results, got)
 		})
 	}
-
-	for _, w := range windows(past, today.AddDays(-1)) {
-		ask(w.Dates, func() map[domain.Date]result { return s.past(ctx, w) })
+	for _, w := range ws {
+		run(w.Dates, func() map[domain.Date]result { return s.past(ctx, w) })
 	}
 	if askToday {
-		ask([]domain.Date{today}, func() map[domain.Date]result {
+		run([]domain.Date{today}, func() map[domain.Date]result {
 			a, err := s.current(ctx, today)
 			return map[domain.Date]result{today: {a, err}}
 		})

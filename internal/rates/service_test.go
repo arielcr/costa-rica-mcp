@@ -552,7 +552,7 @@ func TestRange(t *testing.T) {
 			from: "2026-10-04", to: "2026-10-06",
 			sources: []*fake{{name: hacienda, today: today, historyErr: down(hacienda, 0)}},
 			kind:    domain.KindSourceUnavailable, message: "BCCR_TOKEN",
-			asked: [][]string{{"history 2026-10-04 2026-10-05"}},
+			asked: [][]string{{"history 2026-10-04 2026-10-05", "today"}},
 		},
 		"today down": {
 			from: "2026-10-05", to: "2026-10-06",
@@ -606,6 +606,34 @@ func TestRange(t *testing.T) {
 			assert.NotNil(t, got)
 		})
 	}
+}
+
+func TestRangeAsksHistoryAndTodayAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		f := &fake{
+			name: hacienda, takes: 13 * time.Second,
+			today: quote(t, hacienda, "2026-10-06", "461"),
+			days:  []domain.Quote{quote(t, hacienda, "2026-10-05", "462")},
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+
+		got, err := service(f).Range(ctx, date(t, "2026-10-05"), date(t, "2026-10-06"))
+
+		require.NoError(t, err)
+		assert.Len(t, got, 2)
+		assert.Equal(t, 13*time.Second, time.Since(start))
+	})
+}
+
+func TestRangeContainsAPanic(t *testing.T) {
+	f := &fake{name: hacienda, panics: true}
+
+	got, err := service(f).Range(t.Context(), date(t, "2026-10-05"), date(t, "2026-10-06"))
+
+	assert.Nil(t, got)
+	assert.Equal(t, domain.KindInternal, domain.KindOf(err))
 }
 
 func TestLookup(t *testing.T) {
