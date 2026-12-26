@@ -244,7 +244,7 @@ Tests cover the boundaries: x.xx4, x.xx5, x.xx49999, 0, the largest amount, and 
 - **An item already in the target currency passes through unchanged**, with no rate, and counts in the total. A mixed list of invoices gives one correct total.
 - Each item returns its amount, the converted amount, the rate, `rate_type`, `requested_date`, `rate_date` and its source.
 - **One bad item doesn't discard the rest.** Each has its own result or error. The call is an error only when all of them fail. The total covers the items that worked and says how many didn't.
-- Dates are fetched as ranges. Past dates are grouped into windows that reach 7 days before the first date and 7 after the last (never past yesterday), with at most 366 days in all, to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
+- Dates are fetched as ranges. Past dates are grouped into windows that reach 7 days before the first date and 7 after the last (never past yesterday, nor before 1900), with at most 366 days in all, to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
 
 ### 5.6 `get_indicator`
 
@@ -259,7 +259,7 @@ The BCCR codes aren't in this document because they haven't been verified. That 
 These are done before this section is final:
 
 1. Whether Hacienda's history endpoint recovers. It still returned 503 on 2026-12-25 at 21:47. More tries are scheduled for 2026-12-26.
-2. If it does: the shape of its response, whether it includes weekends, holidays and today, and the longest range it accepts.
+2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. With a token: how the BCCR publishes holidays, and the indicator codes.
 
