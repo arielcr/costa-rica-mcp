@@ -17,6 +17,10 @@ import (
 // so that one cached answer serves every limit.
 const searchSize = 25
 
+// maxRateText is more than any rate needs. Parsing a number of millions of
+// digits takes seconds.
+const maxRateText = 16
+
 const cabysReference = "CABYS catalog of goods and services, with the IVA rate of each"
 
 type searchRecord struct {
@@ -98,11 +102,11 @@ func (r itemRecord) item() (domain.CabysItem, error) {
 }
 
 // vatPercent reads a rate that can be one: a plain JSON number from 0 to 100.
-// The exponent form is refused before anything is compared, because a huge
-// exponent makes a comparison huge too.
+// A long text is refused before it is parsed, and the exponent form before
+// anything is compared, because a huge exponent makes a comparison huge too.
 func vatPercent(raw json.RawMessage) (decimal.Decimal, bool) {
 	text := string(raw)
-	if strings.ContainsAny(text, "eE") {
+	if len(text) > maxRateText || strings.ContainsAny(text, "eE") {
 		return decimal.Decimal{}, false
 	}
 	// A string, a null or a missing field doesn't parse.

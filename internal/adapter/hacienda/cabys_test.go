@@ -127,6 +127,8 @@ var brokenItems = map[string]string{
 	"an exponent":       item(webCode, "1e1"),
 	"a huge exponent":   item(webCode, "1e999999999"),
 	"a tiny exponent":   item(webCode, "1E-999999999"),
+	// Refused for its length, before the time it takes to parse.
+	"a rate too long": item(webCode, "13."+strings.Repeat("0", 30)),
 }
 
 func TestCabysFailures(t *testing.T) {
