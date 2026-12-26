@@ -109,7 +109,7 @@ func (r *Rates) History(ctx context.Context, from, to domain.Date) ([]domain.Quo
 					return nil, 0, err
 				}
 				// Here, so that it is kept even if every caller has left.
-				r.file(first, last, quotes)
+				r.file(quotes)
 				return quotes, 0, nil // the days are what is kept
 			})
 		if err != nil {
@@ -129,15 +129,20 @@ func (r *Rates) History(ctx context.Context, from, to domain.Date) ([]domain.Quo
 	return quotes, nil
 }
 
-// file keeps each day from from to to as the source answered it.
-func (r *Rates) file(from, to domain.Date, quotes []domain.Quote) {
-	for _, q := range quotes {
+// file keeps the days of one answer, which are in order. The source has no rate
+// for a day only if the same answer has one before it and one after it. Any
+// other absent day isn't kept, because the source may not have got that far.
+func (r *Rates) file(quotes []domain.Quote) {
+	for i, q := range quotes {
 		r.days.Put(q.Sell.Date.String(), cachedDay{q, true}, Forever)
-	}
-	for d := from; d.Compare(to) <= 0; d = d.AddDays(1) {
-		// A published rate doesn't change, so leaving it out doesn't remove it.
-		if c, ok := r.days.Get(d.String()); !ok || !c.found {
-			r.days.Put(d.String(), cachedDay{}, missingTTL)
+		if i == 0 {
+			continue
+		}
+		for d := quotes[i-1].Sell.Date.AddDays(1); d.Compare(q.Sell.Date) < 0; d = d.AddDays(1) {
+			// A published rate doesn't change, so leaving it out doesn't remove it.
+			if c, ok := r.days.Get(d.String()); !ok || !c.found {
+				r.days.Put(d.String(), cachedDay{}, missingTTL)
+			}
 		}
 	}
 }

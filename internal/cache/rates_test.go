@@ -124,25 +124,67 @@ func newRates(f *fakeRates, now func() time.Time) *Rates {
 	return NewRates(f, now, slog.New(slog.DiscardHandler))
 }
 
-func TestCachedRatesKeepPublishedDaysAndForgetMissingOnes(t *testing.T) {
+func TestCachedRatesKeepPublishedDays(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeRates{days: []string{"2026-10-02"}}
 		r := newRates(f, clockAt(12, 0))
-
-		assert.Equal(t, []string{"2026-10-02"}, history(t, r, "2026-10-02", "2026-10-02"))
-		assert.Equal(t, []string{}, history(t, r, "2026-10-03", "2026-10-03"))
-		time.Sleep(time.Hour - time.Nanosecond)
-		assert.Equal(t, []string{}, history(t, r, "2026-10-03", "2026-10-03"))
-		assert.Len(t, f.requests(), 2)
-
-		f.set(func() { f.days = []string{"2026-10-02", "2026-10-03"} })
-		time.Sleep(time.Nanosecond)
-		assert.Equal(t, []string{"2026-10-03"}, history(t, r, "2026-10-03", "2026-10-03"))
+		history(t, r, "2026-10-02", "2026-10-02")
 
 		time.Sleep(1000 * time.Hour)
-		assert.Equal(t, []string{"2026-10-02", "2026-10-03"}, history(t, r, "2026-10-02", "2026-10-03"))
-		assert.Len(t, f.requests(), 3)
+
+		assert.Equal(t, []string{"2026-10-02"}, history(t, r, "2026-10-02", "2026-10-02"))
+		assert.Len(t, f.requests(), 1)
 	})
+}
+
+// Only an answer with a rate on each side of a day says that the source has
+// none for it.
+func TestCachedRatesKeepAGapBetweenTwoRatesForAnHour(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeRates{days: []string{"2026-09-01", "2026-09-04"}}
+		r := newRates(f, clockAt(12, 0))
+		history(t, r, "2026-09-01", "2026-09-04")
+
+		time.Sleep(time.Hour - time.Nanosecond)
+		assert.Equal(t, []string{}, history(t, r, "2026-09-02", "2026-09-03"))
+		assert.Len(t, f.requests(), 1)
+
+		time.Sleep(time.Nanosecond)
+		history(t, r, "2026-09-02", "2026-09-03")
+		assert.Len(t, f.requests(), 2)
+	})
+}
+
+// A source can cut a long range short, or be asked for a day too early. A day
+// that it may not have got to is asked again.
+func TestCachedRatesAskAgainForADayThatTheAnswerMayNotHaveReached(t *testing.T) {
+	tests := map[string]struct {
+		has      []string // at first
+		from, to string
+		later    string // the day that shows up
+		wait     time.Duration
+	}{
+		"after a cut answer":        {has: []string{"2026-09-01", "2026-09-02"}, from: "2026-09-01", to: "2026-09-05", later: "2026-09-05"},
+		"before a cut answer":       {has: []string{"2026-09-04", "2026-09-05"}, from: "2026-09-01", to: "2026-09-05", later: "2026-09-01"},
+		"after an empty answer":     {from: "2026-09-03", to: "2026-09-03", later: "2026-09-03"},
+		"today, after midnight":     {has: []string{"2026-10-05"}, from: "2026-10-05", to: "2026-10-06", later: "2026-10-06", wait: time.Minute},
+		"today alone, after a time": {from: "2026-10-06", to: "2026-10-06", later: "2026-10-06", wait: time.Minute},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := &fakeRates{days: tt.has}
+				r := newRates(f, clockAt(23, 59))
+				history(t, r, tt.from, tt.to)
+
+				f.set(func() { f.days = append(slices.Clone(tt.has), tt.later) })
+				time.Sleep(tt.wait)
+
+				assert.Equal(t, []string{tt.later}, history(t, r, tt.later, tt.later))
+				assert.Len(t, f.requests(), 2)
+			})
+		})
+	}
 }
 
 func TestCachedRatesAskOnlyForTheDaysTheyLack(t *testing.T) {
@@ -168,9 +210,10 @@ func TestCachedRatesDoNotForgetAPublishedDay(t *testing.T) {
 		f := &fakeRates{days: []string{"2026-09-02"}}
 		r := newRates(f, clockAt(12, 0))
 		history(t, r, "2026-09-02", "2026-09-02")
-		f.set(func() { f.days = nil })
+		// The next answer has a rate on each side of the day, and not the day.
+		f.set(func() { f.days = []string{"2026-09-01", "2026-09-03"} })
 
-		assert.Equal(t, []string{"2026-09-02"}, history(t, r, "2026-09-01", "2026-09-03"))
+		assert.Equal(t, []string{"2026-09-01", "2026-09-02", "2026-09-03"}, history(t, r, "2026-09-01", "2026-09-03"))
 		assert.Equal(t, []string{"2026-09-02"}, history(t, r, "2026-09-02", "2026-09-02"))
 		assert.Len(t, f.requests(), 2)
 	})
@@ -332,9 +375,9 @@ func TestCachedRatesShareDaysBetweenTodayAndHistory(t *testing.T) {
 
 func TestCachedRatesAskForTodayEvenIfTheDayIsKeptAsMissing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := &fakeRates{today: quoteOf("2026-10-06", "2026-10-06")}
+		f := &fakeRates{today: quoteOf("2026-10-06", "2026-10-06"), days: []string{"2026-10-05", "2026-10-07"}}
 		r := newRates(f, clockAt(12, 0))
-		history(t, r, "2026-10-06", "2026-10-06")
+		history(t, r, "2026-10-05", "2026-10-07") // a gap on today
 
 		q, err := r.Today(t.Context())
 
