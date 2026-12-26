@@ -2,6 +2,7 @@ package server
 
 import (
 	"container/list"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -90,9 +91,22 @@ func (l *limits) client(address netip.Prefix) *rate.Limiter {
 
 // limit refuses a request that is over the limits. A refusal isn't logged, or
 // an attacker would fill the log.
-func limit(l *limits, trustedProxies int, next http.Handler) http.Handler {
+//
+// With the right number of proxies, and nothing else reaching the server, a
+// client can't send a header that leaves its address unread. So one that does
+// is warned of, once: it says that the setup is wrong, and more lines would add
+// nothing. The text is fixed, as nothing of the request may be logged.
+func limit(l *limits, trustedProxies int, log *slog.Logger, next http.Handler) http.Handler {
+	var misread sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if d := l.wait(clientOf(r, trustedProxies)); d > 0 {
+		address, unread := clientOf(r, trustedProxies)
+		if unread {
+			misread.Do(func() {
+				log.Warn("a client's address couldn't be read from X-Forwarded-For: " +
+					"check the number of trusted proxies, and that nothing but them reaches the port")
+			})
+		}
+		if d := l.wait(address); d > 0 {
 			// Whole seconds, rounded up.
 			w.Header().Set("Retry-After", strconv.FormatInt(int64((d+time.Second-1)/time.Second), 10))
 			http.Error(w, "too many requests, try again later", http.StatusTooManyRequests)
@@ -103,8 +117,9 @@ func limit(l *limits, trustedProxies int, next http.Handler) http.Handler {
 }
 
 // clientOf is who a request counts against: an IPv4 address, or the /64 of an
-// IPv6 one, because a client owns all of it.
-func clientOf(r *http.Request, trustedProxies int) netip.Prefix {
+// IPv6 one, because a client owns all of it. unread says that there are trusted
+// proxies and their header didn't give the address.
+func clientOf(r *http.Request, trustedProxies int) (client netip.Prefix, unread bool) {
 	address, ok := forwardedFor(r.Header, trustedProxies)
 	if !ok {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
@@ -118,7 +133,7 @@ func clientOf(r *http.Request, trustedProxies int) netip.Prefix {
 	}
 	// Fails for the zero address only, and then returns the zero prefix.
 	prefix, _ := address.Prefix(bits)
-	return prefix
+	return prefix, !ok && trustedProxies > 0
 }
 
 // forwardedFor is the client's address as the proxies saw it. Each proxy adds

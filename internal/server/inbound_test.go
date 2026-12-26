@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -32,7 +33,11 @@ func send(h http.Handler, ip string, forwarded ...string) *httptest.ResponseReco
 }
 
 func answering(proxies int) http.Handler {
-	return limit(newLimits(), proxies, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	return logging(proxies, slog.New(slog.DiscardHandler))
+}
+
+func logging(proxies int, log *slog.Logger) http.Handler {
+	return limit(newLimits(), proxies, log, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 }
 
 // pass sends n requests and requires that all get through.
@@ -124,7 +129,9 @@ func TestWhoAClientIs(t *testing.T) {
 				r.Header.Add("X-Forwarded-For", line)
 			}
 
-			assert.Equal(t, netip.MustParsePrefix(tt.want), clientOf(r, tt.proxies))
+			got, _ := clientOf(r, tt.proxies)
+
+			assert.Equal(t, netip.MustParsePrefix(tt.want), got)
 		})
 	}
 }
@@ -143,6 +150,62 @@ func TestForgedHeadersShareOneLimit(t *testing.T) {
 		assert.Equal(t, http.StatusTooManyRequests, send(direct, "192.0.2.1", "10.1.1.1").Code)
 		assert.Equal(t, http.StatusTooManyRequests, send(proxied, "192.0.2.1", "10.1.1.1, 198.51.100.7").Code)
 	})
+}
+
+// The server can tell that the number of proxies is wrong when the header
+// doesn't have an address where that number says.
+func TestAHeaderThatCannotBeReadIsWarnedOfOnce(t *testing.T) {
+	tests := []struct {
+		name    string
+		proxies int
+		lines   []string
+		warns   bool
+	}{
+		{"no proxies, no header", 0, nil, false},
+		{"no proxies, anything", 0, []string{"unknown"}, false},
+		{"the right number", 1, []string{"198.51.100.7"}, false},
+		{"the right number, an invented start", 1, []string{"unknown, , 192.0.2.9:1", "198.51.100.7"}, false},
+		{"the right number of two", 2, []string{"unknown, 198.51.100.7, 203.0.113.9"}, false},
+		{"no header", 1, nil, true},
+		{"fewer than the proxies", 2, []string{"198.51.100.7"}, true},
+		{"not an address", 1, []string{"198.51.100.7, unknown"}, true},
+		{"an address with a port", 1, []string{"198.51.100.7:80"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			h := logging(tt.proxies, slog.New(slog.NewTextHandler(&out, nil)))
+
+			for range 3 {
+				assert.Equal(t, http.StatusOK, send(h, "192.0.2.1", tt.lines...).Code)
+			}
+
+			if !tt.warns {
+				assert.Empty(t, out.String())
+				return
+			}
+			assert.Equal(t, 1, strings.Count(out.String(), "\n"))
+			assert.Contains(t, out.String(), "level=WARN")
+			assert.Contains(t, out.String(), "check the number of trusted proxies")
+			// Nothing of the request: neither the connection nor the header.
+			assert.NotContains(t, out.String(), "192.0.2.1")
+			assert.NotContains(t, out.String(), "198.51.100.7")
+			assert.NotContains(t, out.String(), "unknown")
+		})
+	}
+}
+
+func TestManyUnreadableHeadersAtOnceAreOneWarning(t *testing.T) {
+	var out bytes.Buffer
+	h := logging(1, slog.New(slog.NewTextHandler(&out, nil)))
+
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Go(func() { send(h, "192.0.2.1") })
+	}
+	wg.Wait()
+
+	assert.Equal(t, 1, strings.Count(out.String(), "\n"))
 }
 
 // number is the i-th of many addresses.

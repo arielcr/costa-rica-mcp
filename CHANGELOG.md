@@ -26,6 +26,7 @@ Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answe
 Not part of v0.1.0.
 
 - Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
+- The log warns once when a client's address can't be read from `X-Forwarded-For`, which means that the number of trusted proxies is wrong or that something else reaches the port.
 - Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
 - The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
 - When Hacienda refuses a request, only a CABYS search says that simpler words may work.

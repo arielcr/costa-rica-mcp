@@ -84,7 +84,7 @@ func handler(s *mcp.Server, c HTTPConfig, l *limits) http.Handler {
 	// add to it.
 	guarded := deadline(oneMessage(endpoint))
 	guarded = http.NewCrossOriginProtection().Handler(guarded)
-	guarded = limit(l, c.TrustedProxies, guarded)
+	guarded = limit(l, c.TrustedProxies, c.Log, guarded)
 	if c.PublicHost != "" {
 		guarded = onlyHost(c.PublicHost, guarded)
 	}
