@@ -164,13 +164,13 @@ func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid
 | `0198760543` | the same | fisica, juridica, nite, with the same note and one that says why the other two are listed |
 | `4-000-004017`, and the same with U+2011 or U+2013 dashes, or with non-breaking spaces | `4000004017` | juridica, nite, and a note that the format can't tell them apart |
 | `3-101-a00001` | `3101A00001` | juridica |
-| `155812345678` | same | dimex |
+| `100000000000` | same | dimex |
 | `012345678901` | empty | none |
 | `1-234-0` | empty | none. The reason shows `1-0234-0000` |
 | `3-101-0000` | empty | none. The reason says first that a cédula jurídica has 10 characters, then shows `3-0101-0000` |
-| `3-101-12345`, `3-10-123456`, `1-12345-0567`, `100-042005`, `100 042005`, `3101-12345`, `3-101-12-345`, `2-100-042-005` | empty | none, because of where the separators are |
+| `3-101-90000`, `3-10-120000`, `1-12345-0567`, `100-040000`, `100 040000`, `3101-90000`, `3-101-90-000`, `2-100-042-005` | empty | none, because of where the separators are |
 | `2-100-0042005`, `2-0100-042005`, `1-9876-054321`, `2-1000042005` | empty | none, for the same reason. They aren't a DIMEX |
-| `1 9876 0543`, `19876-0543`, `1-98760543`, `4 - 000 - 004017`, `4000-004017`, `4-000004017`, `1558 1234 5678` | the digits | as without separators |
+| `1 9876 0543`, `19876-0543`, `1-98760543`, `4 - 000 - 004017`, `4000-004017`, `4-000004017`, `1000 0000 0000` | the digits | as without separators |
 | `198760543; DROP`, `١٢٣٤٥٦٧٨٩`, empty, `---`, 41 characters, 200 digits | empty | none |
 
 - [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-9876-0543` gives `198760543`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-0000` and `abc` give `invalid_input`.

@@ -165,7 +165,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 - With `type`, it answers for that type. Without it, it returns every type that matches. Ten digits fit both a cédula jurídica and a NITE, and the response says that the format can't tell them apart.
 - **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-9876-0543` is `198760543`. The response says so. Without separators, `0198760543` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
 - **Missing digits are never filled in.** `3-101-0000` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
-- **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-042005`, a cédula jurídica without its `2-`, would be the cédula física `100042005`, and a lookup could name a stranger. This rule is the server's own, not Hacienda's, and the reason of a rejection says so. **(call)**
+- **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-040000`, a cédula jurídica without its `2-`, would be the cédula física `100040000`, and a lookup could name a stranger. This rule is the server's own, not Hacienda's, and the reason of a rejection says so. **(call)**
 - **Known gap:** `2100-0042005`, a cédula jurídica with a digit too many, passes as a DIMEX, because 11 digits fit one. No official source says how a DIMEX is grouped, so a stricter rule could reject real ones. The README says so.
 - The response shows the normalized value of an ID that fits a type. For one that doesn't, it shows none, and the message says not to retry with the digits alone.
 - An ID that fits no format is a success with `valid: false` and the reason. It isn't an error: the question was answered.
@@ -231,7 +231,7 @@ The law sets the date by the taxable event (hecho generador), which may not be t
 ### 5.4 Money
 
 - **No `float32` or `float64` holds an amount or a rate, anywhere**, including JSON decoding and tests. Values use `shopspring/decimal`. A test fails if a float type appears in the packages that handle money. **(call)**
-- Amounts come in as JSON strings only. The SDK writes a whole number again as an integer, so the number `85.000`, which can mean 85000, would arrive as `85` with nothing to show it. A number is rejected by the schema, with an error that names the type. The text must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. **So is an amount with exactly three decimals:** `1.500` is 1500 to many people in Costa Rica and 1.5 to a program, and a guess would be off by a thousand. The error gives both readings, `1500` and `1.50`, so the model can send the right one. Three real decimals are sent as four: `1.1250`.
+- Amounts come in as JSON strings only. The SDK writes a whole number again as an integer, so the number `85.000`, which can mean 85000, would arrive as `85` with nothing to show it. The schema lets a number through only so that it fails its own item, with an error that asks for text and doesn't repeat what arrived. The text must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. **So is an amount with exactly three decimals:** `1.500` is 1500 to many people in Costa Rica and 1.5 to a program, and a guess would be off by a thousand. The error gives both readings, `1500` and `1.50`, so the model can send the right one. Three real decimals are sent as four: `1.1250`.
 - Amounts and rates go out as JSON strings, so no client rounds them.
 - **Rounding is half-up to 2 decimals, for CRC and USD.** Hacienda defines the same method for invoices: a digit of 5 or more raises the previous one. Its invoice fields carry up to 5 decimals, and the README says that invoicing software should use the rate, which is never rounded, and compute its own lines.
 - USD to CRC multiplies and rounds once. CRC to USD divides and rounds once, directly at 2 decimals.
@@ -264,7 +264,8 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 - **A date means the latest value dated that day or before**, because inflation has one value for each month, dated on its last day. Each value has its date and, for a monthly one, its month. When it isn't dated on the day asked, or in the month asked, a note says so. Without a date it is today. **(call)**
 - **A value that is too old isn't given as the latest.** It looks 7 days back for a daily indicator and 75 for the monthly one. The BCCR changes the code when the index changes its base: the former series of inflation, 89638, stopped in October 2026 and still answers. Without this limit, that would turn into an old value presented as the current one. With it, it is `not_found`. **(call)**
 - **A value dated after today is never shown.** On 2026-12-26 the three interest rates already had one for the 27th.
-- A range has up to 366 days and returns the values dated in it. One without values is `not_found`. **(call)**
+- A range has up to 366 days and returns the values dated in it. One without values is `not_found`. If the last value is older than the limit above, counted from the end of the range, a note says where the values end. **(call)**
+- An answer without values isn't kept, for the reason in 7.3: the BCCR may answer empty once, and `not_found` tells the model not to retry.
 
 ### 5.7 Open checks
 
@@ -335,7 +336,7 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | Taxpayer | 12 hours |
 | Taxpayer or CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
-| Indicators | 6 hours |
+| Indicators, if the answer has values | 6 hours |
 | Any failure | Never cached |
 
 Any other date missing from an answer isn't kept. The source may have cut a long range short, or not have published that day yet, and `not_found` tells the model not to retry. One user's batch would otherwise make a published rate look missing to everyone.
