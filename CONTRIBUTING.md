@@ -6,7 +6,7 @@ Issues and pull requests are welcome. The [design](docs/specs/2026-12-25-costa-r
 
 - [Go](https://go.dev/dl/) 1.26 or later.
 - [golangci-lint](https://golangci-lint.run) 2.x, for `make lint`. CI uses 2.14.0.
-- Docker, `curl` and `jq`, only to build and check the image.
+- Docker, to build the image and for `make snapshot`. `scripts/image-check.sh` also needs `curl` and `jq`.
 - `pdftotext`, from poppler, only to regenerate the territorial data.
 
 No token or account is needed to build or test.
@@ -20,6 +20,8 @@ No token or account is needed to build or test.
 | `make lint` | Runs golangci-lint, which also checks the formatting and which package imports which |
 | `make integration` | Runs the tests that call the real APIs |
 | `make image` | Builds the Docker image of the remote server. Then `scripts/image-check.sh` checks it |
+| `make release-check` | Checks `.goreleaser.yaml`. It installs GoReleaser into `bin/` first |
+| `make snapshot` | Builds everything a release does, into `dist/` and Docker, and publishes nothing. It needs Docker |
 | `make data` | Regenerates the territorial division |
 
 Run `make lint test` before every commit.
@@ -73,3 +75,52 @@ To add a law that creates a district or renames a place:
 5. Update the row of the territorial division in the README's "Sources and dates", and the changelog.
 
 The program adds districts, and renames any place, a canton or a province too. Adding a canton or a province, or removing a place, needs code.
+
+## Releasing
+
+Only the owner releases. A `v*.*.*` tag runs [the release workflow](.github/workflows/release.yml). It publishes the images, then the GitHub release with its archives, then the Homebrew cask.
+
+v0.1.0 is older than this workflow, so it has no archives, cask or image.
+
+A tag is never moved or deleted. The Go module proxy and sum.golang.org remember the first commit a tag pointed to.
+
+### Before the first release
+
+- The tap repository `arielcr/homebrew-tap` exists.
+- This repository has the secret `HOMEBREW_TAP_GITHUB_TOKEN`: a fine-grained personal access token limited to `arielcr/homebrew-tap`, with Contents set to read and write. Note when it expires. The workflow's check finds an empty, expired or revoked token and nothing more: the tap is public, so any valid token passes. Confirm the repository and the permission yourself.
+
+`ghcr.io` needs no secret: the workflow uses its own `GITHUB_TOKEN`.
+
+### After the first release
+
+Open the package `costa-rica-mcp` in your GitHub packages. Check that it is linked to this repository and set its visibility to public. Then `docker pull` it while logged out of ghcr.io.
+
+### Steps
+
+Use the new version in place of `0.2.0`.
+
+1. In `CHANGELOG.md`, rename `[Unreleased]` to `[0.2.0] - <date>`, with the date as `YYYY-MM-DD`, and add an empty `[Unreleased]` above it. The section is the release notes: the workflow fails if it is missing or empty. A prerelease such as `v0.2.0-rc1` needs its own section.
+2. For the first release with binaries only: remove each "(next release)" mark from `README.md` and `docs/`, and the sentences that say `serve` is not in v0.1.0 or has to be built from `main`. In the README's Roadmap, remove the bullet "Installation with Homebrew, and binaries to download". This must print nothing:
+
+   ```sh
+   grep -rn -e 'next release' -e 'not in v0.1.0' -e "isn't in the v0.1.0" -e '@main' -e 'binaries to download' README.md docs/*.md
+   ```
+
+3. Run `make lint test release-check snapshot`. The snapshot needs Docker and publishes nothing.
+4. Run `scripts/release-notes.sh v0.2.0` and read what it prints: that is what the release page will say.
+5. Merge, wait for CI on `main`, then tag that commit and push the tag.
+6. Check the release page, the cask in the tap and `docker buildx imagetools inspect ghcr.io/arielcr/costa-rica-mcp:v0.2.0`.
+
+A tag with a suffix, such as `v0.2.0-rc1`, makes a prerelease: it moves neither the image's `latest` nor the cask.
+
+### When a release fails
+
+If the fix needs a change in the repository, release the next patch version: never move the tag.
+
+| What failed | What is public | What to do |
+|---|---|---|
+| The tests, the image check, the token check or the registry login | Nothing | Fix the secret or wait out the outage, then "Re-run failed jobs" |
+| The release notes | Nothing | A re-run reads the same changelog, the tag's. Fix it and release the next patch version |
+| The images | No release and no cask. `v0.2.0` and `latest` are pushed one by one, so one can be there without the other | Re-run |
+| The GitHub release | The images, `latest` included | Re-run. It pushes the images again, continues the draft release and replaces the files that got there. If you give up on the version, delete the draft by hand |
+| The push of the cask | The images and the release | Do not re-run: it would start a second release for the same tag. Download the artifact `costa-rica-mcp-cask` from the run and commit it to `arielcr/homebrew-tap` as `Casks/costa-rica-mcp.rb` |

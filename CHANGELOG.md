@@ -32,3 +32,5 @@ Not part of v0.1.0.
 - When Hacienda refuses a request, only a CABYS search says that simpler words may work.
 - Three answers of 401 in a row pause that kind of request for 60 seconds, as three of 500 do. While requests to the BCCR are paused after either, the message still says to check `BCCR_TOKEN`.
 - A slow Hacienda no longer uses up the whole call when it is asked for today's rate. After 14 seconds in all, the next source is asked.
+- Download a binary for macOS, Linux or Windows from the releases page, or install it with Homebrew.
+- Run the remote server from the image `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64.
