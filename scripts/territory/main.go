@@ -200,6 +200,12 @@ func amend(places []place, a amendments) ([]place, error) {
 	}
 
 	for _, l := range a.Laws {
+		// Source dates the data with the documents, so a law must come from one
+		// of them: a new gazette is added there first.
+		sourced := slices.ContainsFunc(documents, func(d document) bool { return d.URL == l.URL })
+		if l.Name == "" || l.Published == (domain.Date{}) || !sourced {
+			return nil, fmt.Errorf("law %q: needs a name, a publication date and the URL of a source document", l.Name)
+		}
 		for code, name := range l.Add {
 			_, exists := byCode[code]
 			_, hasCanton := byCode[code[:min(3, len(code))]]

@@ -4,9 +4,12 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/domain"
 )
 
 func TestParseDecree(t *testing.T) {
@@ -38,20 +41,24 @@ func TestParseDecree(t *testing.T) {
 
 func TestParseDecreeStopsOnTheUnexpected(t *testing.T) {
 	const start, end = "N° 44882\n", "( D44882- )\n"
-	const head = "PROVINCIA DE HEREDIA\nCANTÓN 402: BARVA\n"
+	const province = "PROVINCIA DE HEREDIA\n"
+	const laws = "Leyes y decretos de creación y modificaciones:\n"
+	const head = province + "CANTÓN 402: BARVA\n\n" + laws
 
 	tests := map[string]struct{ text, want string }{
 		"no start":                 {head + end, "start"},
 		"no end":                   {start + head, "end"},
 		"canton without a colon":   {start + "PROVINCIA DE HEREDIA\nCANTÓN 402 BARVA\n" + end, "canton"},
 		"canton before a province": {start + "CANTÓN 402: BARVA\n" + end, "province"},
-		"province digit changes":   {start + head + "CANTÓN 503: SANTA CRUZ\n" + end, "province"},
-		"province without cantons": {start + "PROVINCIA DE HEREDIA\n" + end, "no canton"},
+		"province digit changes":   {start + head + "CANTÓN 503: SANTA CRUZ\n" + laws + end, "province"},
+		"province without cantons": {start + province + end, "expected a canton"},
+		"wrapped province name":    {start + "PROVINCIA DE SAN\n   JOSÉ\nCANTÓN 101: SAN JOSÉ\n" + laws + end, "expected a canton"},
+		"wrapped canton name":      {start + province + "CANTÓN 402: PÉREZ\n\n   ZELEDÓN\n" + laws + end, "expected the laws"},
 		"district without a colon": {start + head + "402 01 BARVA 0,84 km2.\n" + end, "district"},
 		"district of another":      {start + head + "403 01 BARVA: 0,84 km2.\n" + end, "canton 402"},
 		"skipped district":         {start + head + "402 02 SAN PEDRO: 2 km2.\n" + end, "40201"},
 		"odd name":                 {start + head + "402 01 BARVA (NORTE): 1 km2.\n" + end, "name"},
-		"repeated code":            {start + head + "CANTÓN 402: BARVA\n" + end, "twice"},
+		"repeated code":            {start + head + "CANTÓN 402: BARVA\n" + laws + end, "twice"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -80,7 +87,9 @@ func TestProperCase(t *testing.T) {
 
 func TestAmend(t *testing.T) {
 	base := []place{{Code: "3", Name: "Cartago"}, {Code: "304", Name: "Jiménez"}, {Code: "30403", Name: "Pejibaye"}}
-	l := law{Name: "Ley 1"}
+	published := domain.Date{Year: 2025, Month: time.May, Day: 30}
+	l := law{Name: "Ley 1", Published: published, URL: documents[1].URL}
+	added := map[string]string{"30404": "X"}
 
 	t.Run("adds, renames and gives aliases", func(t *testing.T) {
 		got, err := amend(base, amendments{
@@ -102,12 +111,16 @@ func TestAmend(t *testing.T) {
 	})
 
 	tests := map[string]amendments{
-		"adds a code that exists":  {Laws: []amendment{{law: l, Add: map[string]string{"30403": "X"}}}},
-		"adds under no canton":     {Laws: []amendment{{law: l, Add: map[string]string{"39901": "X"}}}},
-		"renames a missing code":   {Laws: []amendment{{law: l, Rename: map[string]string{"30499": "X"}}}},
-		"aliases a missing code":   {Aliases: map[string][]string{"30499": {"X"}}},
-		"adds without a name":      {Laws: []amendment{{law: l, Add: map[string]string{"30404": ""}}}},
-		"adds what is no district": {Laws: []amendment{{law: l, Add: map[string]string{"305": "X"}}}},
+		"adds a code that exists":    {Laws: []amendment{{law: l, Add: map[string]string{"30403": "X"}}}},
+		"adds under no canton":       {Laws: []amendment{{law: l, Add: map[string]string{"39901": "X"}}}},
+		"renames a missing code":     {Laws: []amendment{{law: l, Rename: map[string]string{"30499": "X"}}}},
+		"aliases a missing code":     {Aliases: map[string][]string{"30499": {"X"}}},
+		"adds without a name":        {Laws: []amendment{{law: l, Add: map[string]string{"30404": ""}}}},
+		"adds what is no district":   {Laws: []amendment{{law: l, Add: map[string]string{"305": "X"}}}},
+		"a law without a name":       {Laws: []amendment{{law: law{Published: published, URL: l.URL}, Add: added}}},
+		"a law without a date":       {Laws: []amendment{{law: law{Name: "Ley 2", URL: l.URL}, Add: added}}},
+		"a law without a URL":        {Laws: []amendment{{law: law{Name: "Ley 2", Published: published}, Add: added}}},
+		"a law from another gazette": {Laws: []amendment{{law: law{Name: "Ley 2", Published: published, URL: "https://example.com/a.pdf"}, Add: added}}},
 	}
 	for name, a := range tests {
 		t.Run(name, func(t *testing.T) {

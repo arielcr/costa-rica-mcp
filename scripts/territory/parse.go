@@ -25,6 +25,8 @@ var (
 	// "101 01 CARMEN: ...". The decree has one "205 06: SAN JOSÉ:", hence
 	// the optional colon.
 	districtRe = regexp.MustCompile(`^\s*(\d{3})\s+(\d{2}):?\s+([^:]+?):`)
+	// Follows every canton header. Some cantons lack the "y".
+	lawsRe = regexp.MustCompile(`^\s*Leyes( y)? decretos de creación y modificaciones:\s*$`)
 	// A code that lost its district says so instead of a name.
 	vacantRe = regexp.MustCompile(`^\s*(\d{3})\s+(\d{2})\s+Se declara desierto\b`)
 
@@ -37,11 +39,25 @@ var (
 	nameRe = regexp.MustCompile(`^\p{Lu}+( (o|\p{Lu}+))*$`)
 )
 
+// expectation is the only line that may follow a header, blank lines aside.
+// Anything else can be the rest of a name that wrapped, which would otherwise
+// be cut without a trace.
+type expectation struct {
+	re   *regexp.Regexp
+	what string
+}
+
+var (
+	firstCanton = &expectation{cantonStartRe, "a canton"}
+	lawsHeading = &expectation{lawsRe, "the laws of the canton"}
+)
+
 // parser reads the lines of the decree in order. Everything belongs to the last
 // province and canton seen.
 type parser struct {
 	places []place
 	seen   map[string]bool
+	next   *expectation // what the line after a header must be
 
 	province     string // name of the last header
 	provinceCode string // empty until the first canton gives it
@@ -68,18 +84,25 @@ func parseDecree(text string) ([]place, error) {
 			return nil, fmt.Errorf("line %q: %w", strings.TrimSpace(line), err)
 		}
 	}
-	if err := p.endProvince(); err != nil {
-		return nil, err
+	if p.next != nil {
+		return nil, fmt.Errorf("expected %s before the end", p.next.what)
 	}
 	return p.places, nil
 }
 
 func (p *parser) line(line string) error {
-	if m := provinceRe.FindStringSubmatch(line); m != nil {
-		if err := p.endProvince(); err != nil {
-			return err
+	if strings.TrimSpace(line) == "" {
+		return nil
+	}
+	if p.next != nil {
+		if !p.next.re.MatchString(line) {
+			return fmt.Errorf("expected %s", p.next.what)
 		}
+		p.next = nil
+	}
+	if m := provinceRe.FindStringSubmatch(line); m != nil {
 		p.province, p.provinceCode, p.canton = m[1], "", ""
+		p.next = firstCanton
 		return nil
 	}
 	if cantonStartRe.MatchString(line) {
@@ -87,13 +110,6 @@ func (p *parser) line(line string) error {
 	}
 	if districtStartRe.MatchString(line) {
 		return p.districtLine(line)
-	}
-	return nil
-}
-
-func (p *parser) endProvince() error {
-	if p.province != "" && p.provinceCode == "" {
-		return fmt.Errorf("province %s has no canton", p.province)
 	}
 	return nil
 }
@@ -115,6 +131,7 @@ func (p *parser) cantonLine(line string) error {
 		return fmt.Errorf("canton outside province %s", p.provinceCode)
 	}
 	p.canton, p.district = m[1]+m[2], 0
+	p.next = lawsHeading
 	return p.add(p.canton, m[3])
 }
 
