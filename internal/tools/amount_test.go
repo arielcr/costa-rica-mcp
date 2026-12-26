@@ -22,6 +22,7 @@ func TestAmountJSON(t *testing.T) {
 		{"escaped string", `"1\u0030"`, "10"},
 		{"string that is no number", `"1,000.50"`, "1,000.50"},
 		{"empty string", `""`, ""},
+		{"null", `null`, ""},
 	}
 	for _, tt := range kept {
 		t.Run(tt.name, func(t *testing.T) {
@@ -31,7 +32,7 @@ func TestAmountJSON(t *testing.T) {
 		})
 	}
 
-	for _, in := range []string{`true`, `false`, `null`, `{}`, `[]`} {
+	for _, in := range []string{`true`, `false`, `{}`, `[]`} {
 		t.Run(in, func(t *testing.T) {
 			var a tools.Amount
 			assert.Error(t, json.Unmarshal([]byte(in), &a))
@@ -42,7 +43,7 @@ func TestAmountJSON(t *testing.T) {
 type amountInput struct {
 	// Inside a list, as in the batch of a conversion.
 	Items []struct {
-		Amount tools.Amount `json:"amount"`
+		Amount tools.Amount `json:"amount,omitempty"`
 	} `json:"items"`
 }
 
@@ -98,7 +99,6 @@ func TestAmountArguments(t *testing.T) {
 	rejected := []struct{ sent, want string }{
 		{`1e999999999`, "cannot be represented"},
 		{`true`, `validating`},
-		{`null`, `validating`},
 		{`{}`, `validating`},
 		{`[1]`, `validating`},
 	}
@@ -107,6 +107,25 @@ func TestAmountArguments(t *testing.T) {
 			res := send(t, tt.sent)
 			assert.True(t, res.IsError)
 			assert.Contains(t, text(t, res), tt.want)
+		})
+	}
+}
+
+// One bad item doesn't discard the rest of a batch: a null or missing amount
+// arrives empty, and domain.ParseAmount gives that item its own error.
+func TestAmountMissingFromAnItem(t *testing.T) {
+	cs, _ := connect(t, amounts())
+	tests := map[string]string{
+		"null":    `{"amount":null}`,
+		"missing": `{}`,
+	}
+	for name, item := range tests {
+		t.Run(name, func(t *testing.T) {
+			args := json.RawMessage(`{"items":[{"amount":100.10},` + item + `,{"amount":"2.50"}]}`)
+
+			got := structured(t, call(t, cs, "amounts", args))
+
+			assert.Equal(t, []any{"100.10", "", "2.50"}, got["raw"])
 		})
 	}
 }
