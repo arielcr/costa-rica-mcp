@@ -20,3 +20,9 @@ The first public version, v0.1.0.
 - Print the version with `costa-rica-mcp version`.
 
 Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answered 503 every time it was tried.
+
+### After v0.1.0
+
+Not part of v0.1.0.
+
+- Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.

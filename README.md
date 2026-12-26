@@ -11,7 +11,7 @@ An open-source [MCP](https://modelcontextprotocol.io) server, written in Go, tha
 
 It is an independent project. It is not affiliated with the BCCR (Banco Central de Costa Rica), the Ministerio de Hacienda or any government body.
 
-It runs on your computer, and your MCP client starts it over stdio. A remote connector, to use without installing anything, is planned and not available yet.
+It runs on your computer, and your MCP client starts it over stdio. You can also [run it as an HTTP server](#run-the-server-yourself). A public remote connector, to use without installing anything, is planned and there is none yet.
 
 ## Why
 
@@ -101,6 +101,31 @@ In Claude Desktop:
 ```
 
 The token stays in that client's config file, in plain text. The `claude` command also stays in your shell's history. The server reads the token from the environment only and never logs it.
+
+## Run the server yourself
+
+`costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source. There is no public server yet.
+
+```sh
+costa-rica-mcp serve
+claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
+```
+
+**It has no sign-in: anyone who can reach the address can use it.** It speaks plain HTTP, so put TLS in front of it before you open it to others.
+
+**Run one instance only.** The limits towards the sources, their pauses and the cache live in the process's memory. Each instance more sends Hacienda as much again, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+
+| Flag | Variable | Default | What it does |
+|---|---|---|---|
+| `--addr` | `COSTA_RICA_MCP_ADDR` | `127.0.0.1:8080` | Where it listens |
+| `--public-host` | `COSTA_RICA_MCP_PUBLIC_HOST` | none | The name it is reached by. Then only that name and the loopback ones are accepted. Set it behind a proxy on the same machine, which would else get a 403 |
+| `--trusted-proxies` | `COSTA_RICA_MCP_TRUSTED_PROXIES` | `0` | How many proxies are in front, to take each client's address from `X-Forwarded-For`. With `0` the header is ignored |
+| `--hacienda-rps` | `COSTA_RICA_MCP_HACIENDA_RPS` | `2` | Requests per second to Hacienda: 1 or 2 |
+| `--bccr` | `COSTA_RICA_MCP_BCCR` | off | Serves the BCCR's data too, with the token in `BCCR_TOKEN`. Use it only with the BCCR's authorization |
+
+A flag wins over its variable. Without `--bccr`, `BCCR_TOKEN` is ignored.
+
+It takes 10 requests per second from each address, with bursts of 40, and 50 per second in all, and answers 429 above that. Set `--trusted-proxies` behind a proxy, or all clients count as one. A request has up to 64 KB, carries one message and ends within 25 seconds. A request that a browser sends from another site is refused. On SIGTERM it lets the calls in flight finish.
 
 ## Usage
 
@@ -227,7 +252,7 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 - The territorial division is built into the binary. A later law needs a new version.
 - Past exchange rates need a BCCR token for now: see [Past dates](#past-dates).
 - Each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
-- There is no remote connector yet.
+- There is no public remote connector yet.
 - `get_indicator` has four series only. Another of the BCCR's indicators can't be asked for.
 
 ## How it is built
