@@ -3,6 +3,7 @@ package hacienda_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -182,5 +183,23 @@ func TestCabysFailures(t *testing.T) {
 			assert.Zero(t, source)
 			assertFailure(t, err, domain.KindSourceUnavailable, message(r, name))
 		})
+	}
+}
+
+// Only a search has words that the firewall can dislike.
+func TestOnlyARefusedSearchSaysThatSimplerWordsMayWork(t *testing.T) {
+	const refused = "Ministerio de Hacienda refused this request, and would probably refuse it again"
+	f := always(t, reply{http.StatusForbidden, ""})
+	ctx := context.Background()
+
+	_, search := f.SearchCabys(ctx, "words")
+	assert.EqualError(t, search, refused+". In a search, simpler words may work")
+
+	_, _, code := f.CabysItem(ctx, "8314100000200")
+	_, taxpayer := f.Taxpayer(ctx, bccr)
+	_, today := f.Today(ctx)
+	_, history := f.History(ctx, domain.Date{Year: 2026, Month: 3, Day: 14}, domain.Date{Year: 2026, Month: 3, Day: 18})
+	for _, err := range []error{code, taxpayer, today, history} {
+		assert.EqualError(t, err, refused)
 	}
 }

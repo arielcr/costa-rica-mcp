@@ -18,6 +18,10 @@ const (
 	maxHostPause  = 24 * time.Hour
 )
 
+// searchOp is the one operation with words of the user, which the firewall of
+// Hacienda can dislike.
+const searchOp = "cabys-search"
+
 // kind is what a call adds towards the pause of its endpoint.
 type kind int
 
@@ -75,9 +79,13 @@ func (c *Client) refused(ctx context.Context, op string) error {
 	c.count(ctx, op, aRefusal)
 	// Not unavailable, which ends in "Try again": the same request would most
 	// likely be refused again.
+	message := c.source + " refused this request, and would probably refuse it again"
+	if op == searchOp {
+		message += ". In a search, simpler words may work"
+	}
 	return &domain.Error{
 		Kind:       domain.KindSourceUnavailable,
-		Message:    c.source + " refused this request, and would probably refuse it again. In a search, simpler words may work",
+		Message:    message,
 		Source:     c.source,
 		RetryAfter: c.pauseLeft(op),
 	}
