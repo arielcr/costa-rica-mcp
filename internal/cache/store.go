@@ -55,8 +55,7 @@ func (s *Store[V]) Get(key string) (V, bool) {
 		return zero, false
 	}
 	e := el.Value.(*entry[V])
-	// The age is compared, because the time of expiry would overflow with
-	// Forever.
+	// The age is compared, so that nothing is ever added to Forever.
 	if time.Since(e.stored) >= e.ttl {
 		s.remove(el)
 		return zero, false
