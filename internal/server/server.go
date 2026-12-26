@@ -12,7 +12,7 @@ import (
 // It names no tool: each one describes itself, and this stays true as they are
 // added.
 const instructions = "Unofficial server for Costa Rican public data, answered from official publications. " +
-	"Each result has a source: when you use its data, quote the source and its date. " +
+	"Each result has a source: when you use its data, quote the source and its date, if it has one. " +
 	"If no tool here answers a question about this data, say that you can't look it up. " +
 	"Don't answer from memory, because it can be wrong or out of date."
 
