@@ -3,6 +3,7 @@ package upstream_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -441,6 +442,9 @@ func hintOf500(_ string, status int) string {
 	return ""
 }
 
+// noAnswer stands for a request that times out, among the statuses of a test.
+const noAnswer = 0
+
 // A pause hides the answer that started it, and with it what the user can do.
 func TestAPauseSaysWhatStartedIt(t *testing.T) {
 	const paused = "this server has paused these requests to Hacienda after errors from it. Try again in about 60 seconds"
@@ -453,16 +457,36 @@ func TestAPauseSaysWhatStartedIt(t *testing.T) {
 		"the hint's was not last":   {[]int{500, 500, 503, 503}, paused},
 		"the hint's came last":      {[]int{503, 503, 503, 503, 500}, paused + ". Check the token"},
 		"refusals, after a failure": {[]int{500, 403, 403, 403, 403, 403}, paused},
+		"timeouts":                  {[]int{noAnswer, noAnswer, noAnswer}, paused},
+		"unusable bodies":           {[]int{200, 200, 200}, paused},
+		// Nothing of an earlier pause stays.
+		"refusals, after the hint's pause":      {[]int{500, 500, 500, 403, 403, 403, 403, 403}, paused},
+		"the hint's, after a pause of the host": {[]int{429, 500, 500, 500}, paused + ". Check the token"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				s := answers(tt.statuses...)
+				s := &source{reply: func(n int, r *http.Request) (*http.Response, error) {
+					switch status := tt.statuses[n]; status {
+					case noAnswer:
+						return hang(r)
+					case http.StatusOK:
+						return response(status, "<html>maintenance</html>"), nil
+					default:
+						return response(status, ""), nil
+					}
+				}}
 				cfg := config(s)
 				cfg.Hint = hintOf500
 				c := upstream.New(cfg)
 				for s.count() < len(tt.statuses) {
-					require.Error(t, get(t.Context(), c, "taxpayer"))
+					err := get(t.Context(), c, "taxpayer")
+					require.Error(t, err)
+					// A pause that isn't the last one is waited out.
+					var e *domain.Error
+					if errors.As(err, &e) && s.count() < len(tt.statuses) {
+						time.Sleep(e.RetryAfter)
+					}
 				}
 
 				e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
@@ -472,6 +496,31 @@ func TestAPauseSaysWhatStartedIt(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A call that was already waiting for its turn finds the pause when it wakes.
+func TestAPauseThatStartsDuringAWaitSaysWhatStartedIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := answers(500)
+		cfg := config(s)
+		cfg.PerSecond, cfg.Burst = 1, 1
+		cfg.Hint = hintOf500
+		c := upstream.New(cfg)
+
+		// The first goes at once, the others after 1, 2 and 3 seconds.
+		errs := together(t.Context(), c, 4)
+
+		var messages []string
+		for _, err := range errs {
+			var e *domain.Error
+			if errors.As(err, &e) {
+				messages = append(messages, e.Message)
+			}
+		}
+		assert.Equal(t, []string{"this server has paused these requests to Hacienda after errors from it. " +
+			"Try again in about 59 seconds. Check the token"}, messages)
+		assert.Equal(t, 3, s.count())
+	})
 }
 
 // The hint hears of the operation, and of a 403 only for the request that got
