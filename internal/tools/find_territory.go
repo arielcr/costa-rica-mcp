@@ -32,7 +32,7 @@ func FindTerritory(d *territory.Dataset) Tool {
 			"To list the districts of a canton, set query to the canton's name and level to canton: " +
 			"the canton comes with its districts. " +
 			"Without query, level alone lists the places of that level, inside within if given. " +
-			"Without both query and level it lists the provinces, or what is just below within. " +
+			"With neither query nor level it lists the provinces, or what is just below within. " +
 			"total counts every match, and at most 25 are returned. " +
 			"It has no addresses, coordinates or population.",
 		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(false)},

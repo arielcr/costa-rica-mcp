@@ -48,11 +48,7 @@ func observe(log *slog.Logger) mcp.Middleware {
 				}
 
 				outcome := outcomeOf(res, err)
-				// Whatever failed, it failed because nobody was waiting any more.
-				if outcome != "ok" && errors.Is(ctx.Err(), context.Canceled) {
-					outcome = canceled
-				}
-				attrs := []any{"tool", name, "duration", time.Since(start), "outcome", outcome}
+				attrs := []any{"tool", name, "duration", time.Since(start)}
 				switch {
 				case err == nil:
 				// There is no such tool, and its name is whatever the client sent.
@@ -64,7 +60,12 @@ func observe(log *slog.Logger) mcp.Middleware {
 					log.ErrorContext(ctx, "the SDK couldn't encode a result", "tool", name)
 					res, err = tools.ErrorResult(tools.InternalError()), nil
 				}
-				log.InfoContext(ctx, "tool call", attrs...)
+				// Whatever failed, it failed because nobody was waiting any more.
+				// This changes only the label: what was decided above stands.
+				if outcome != "ok" && errors.Is(ctx.Err(), context.Canceled) {
+					outcome = canceled
+				}
+				log.InfoContext(ctx, "tool call", append(attrs, "outcome", outcome)...)
 			}()
 			return next(ctx, method, req)
 		}
