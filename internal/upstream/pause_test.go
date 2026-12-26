@@ -286,13 +286,40 @@ func TestCallsInFlightStartOnePause(t *testing.T) {
 
 func TestOtherStatusesNeitherCountNorReset(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := answers(500, 500, 400, 401, 500)
+		s := answers(500, 500, 400, 409, 500)
 		c := upstream.New(config(s))
 		for range 5 {
 			_ = get(t.Context(), c, "taxpayer")
 		}
 		requirePaused(t, c, s, "taxpayer", time.Minute)
 	})
+}
+
+// A token that expired gets a 401 every time, so without a pause it would be
+// sent for as long as anyone asks. Odd input can cause the other 4xx, and nobody
+// may switch an endpoint off on demand.
+func TestOnlyA401AmongThe4xxPausesAnEndpoint(t *testing.T) {
+	for status, pauses := range map[int]bool{400: false, 401: true, 404: false, 409: false, 422: false} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := answers(status)
+				c := upstream.New(config(s))
+				for range 3 {
+					// The adapter still gives each one its meaning.
+					var se *upstream.StatusError
+					require.ErrorAs(t, get(t.Context(), c, "taxpayer"), &se)
+					assert.Equal(t, status, se.Code)
+				}
+
+				if pauses {
+					requirePaused(t, c, s, "taxpayer", time.Minute)
+					requireOpen(t, c, s, "rate-today")
+				} else {
+					requireOpen(t, c, s, "taxpayer")
+				}
+			})
+		})
+	}
 }
 
 func TestTooManyRequestsWithAStalledBody(t *testing.T) {

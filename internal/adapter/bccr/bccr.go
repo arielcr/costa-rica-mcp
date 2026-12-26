@@ -67,8 +67,9 @@ const renewHint = "Check BCCR_TOKEN, and create a new token on the BCCR's site i
 // read, and without this the one thing that the user can fix would disappear for
 // all of it.
 func Hint(_ string, status int) string {
-	// A token that the BCCR can't read gets a 500. A 401 starts no pause.
-	if status == http.StatusInternalServerError {
+	// A token that the BCCR can't read gets a 500, and one that it refuses, a 401.
+	switch status {
+	case http.StatusUnauthorized, http.StatusInternalServerError:
 		return renewHint
 	}
 	return ""

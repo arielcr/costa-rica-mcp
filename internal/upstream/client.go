@@ -300,7 +300,11 @@ func (c *Client) settle(ctx context.Context, op string, a answer, out any) error
 		return nil
 	case a.status >= 300 && a.status < 400, fromGateway(a.status):
 		return c.failed(ctx, op, a.status, status)
-	case a.status >= http.StatusInternalServerError:
+	// A 401 is of the credentials of this server, so it is the same for every
+	// request: without a pause, a token that expired would be sent for as long as
+	// anyone asks. The other 4xx don't count, because odd input can cause them,
+	// and nobody may switch an endpoint off on demand.
+	case a.status >= http.StatusInternalServerError, a.status == http.StatusUnauthorized:
 		_ = c.failed(ctx, op, a.status, status) // the caller gets the StatusError
 	case a.status == http.StatusNotFound:
 		c.succeeded(op) // the source answered: it has no such record
