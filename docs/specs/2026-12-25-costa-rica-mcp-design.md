@@ -182,7 +182,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | stdio | Hacienda |
 | stdio with a token | Hacienda, then BCCR |
 
-- The next source is tried after `source_unavailable` or `busy`, and also when a source has no rate for a past date (5.2).
+- The next source is tried after `source_unavailable` or `busy`, when a source has no rate for a past date, and when the latest rate it shows is older than today (5.2).
 - When every source fails, the result is `source_unavailable` and names each one. If Hacienda is the only source and it is `busy`, the result is `busy`, with its retry time. The remote server says that historical rates also work locally with a free BCCR token.
 - The response names the source that answered. The two are never mixed within one rate.
 - Each source gets up to 14 seconds of the call's 20, waiting included (7.1). A source that hangs takes 8, or 13 after the longest wait for a turn, so there is time left for the next one.
@@ -209,8 +209,8 @@ So a weekend has its own official rate, and assuming Friday's would be wrong: 46
 The rules:
 
 1. If a source has a rate for the requested date, that one is used.
-2. **If today's rate isn't out yet**, the latest one published in the 7 days before is used, and the response says so with a note.
-3. **If a past date is missing, no other day's rate takes its place.** The next source is tried, and if none has it, the result is `not_found`, with the closest published rates before and after and their dates. The user can then choose one and ask for that date.
+2. **If no source shows today's rate yet**, the latest one published in the 7 days before is used, and the response says so with a note. A source that is late doesn't prove that the rate isn't out, because the BCCR publishes it the afternoon before, so the next source is asked first. If that one fails or is late too, the newest rate found is used. The note says what was found, not that the rate isn't out.
+3. **If a past date is missing, no other day's rate takes its place.** The next source is tried, and if none has it, the result is `not_found`, with the closest published rates before and after and their dates. Closest means at most 7 days away: a source that cuts a long range short could otherwise offer a rate from months before. The user can then choose one and ask for that date.
 
 Rule 3 exists because every calendar day seems to have an official rate. A missing one means that the source is incomplete, and the previous day's rate would be a wrong number with a note next to it. The alternative, which was rejected, is to apply the previous published rate and state its date. It always gives a number, but for a Saturday it would give Friday's, which isn't the rate in force that Article 15 asks for (5.3).
 
