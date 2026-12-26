@@ -106,19 +106,32 @@ The token stays in that client's config file, in plain text. The `claude` comman
 
 `costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source. There is no public server yet.
 
+`serve` is not in v0.1.0, which is what `@latest` installs. Until a release has it, build it from the `main` branch:
+
+```sh
+go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@main
+```
+
+Start the server. It runs until you stop it:
+
 ```sh
 costa-rica-mcp serve
+```
+
+Then, in another terminal, connect a client to it:
+
+```sh
 claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
 ```
 
 **It has no sign-in: anyone who can reach the address can use it.** It speaks plain HTTP, so put TLS in front of it before you open it to others.
 
-**Run one instance only.** The limits towards the sources, their pauses and the cache live in the process's memory. Each instance more sends Hacienda as much again, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+**Run one instance only.** The limits towards the sources, their pauses and the cache live in the process's memory. Every extra instance sends Hacienda as many requests again, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
 
 | Flag | Variable | Default | What it does |
 |---|---|---|---|
 | `--addr` | `COSTA_RICA_MCP_ADDR` | `127.0.0.1:8080` | Where it listens |
-| `--public-host` | `COSTA_RICA_MCP_PUBLIC_HOST` | none | The name it is reached by. Then only that name and the loopback ones are accepted. Set it behind a proxy on the same machine, which would else get a 403 |
+| `--public-host` | `COSTA_RICA_MCP_PUBLIC_HOST` | none | The name it is reached by. Then only that name and the loopback ones are accepted. Set it behind a proxy on the same machine: without it, the requests that the proxy passes on get a 403 |
 | `--trusted-proxies` | `COSTA_RICA_MCP_TRUSTED_PROXIES` | `0` | How many proxies are in front, to take each client's address from `X-Forwarded-For`. With `0` the header is ignored |
 | `--hacienda-rps` | `COSTA_RICA_MCP_HACIENDA_RPS` | `2` | Requests per second to Hacienda: 1 or 2 |
 | `--bccr` | `COSTA_RICA_MCP_BCCR` | off | Serves the BCCR's data too, with the token in `BCCR_TOKEN`. Use it only with the BCCR's authorization |

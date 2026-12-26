@@ -29,7 +29,7 @@ func newServeCmd(transport http.RoundTripper) *cobra.Command {
 		Short: "Serve over Streamable HTTP, to anyone who can reach the address",
 		Long: "Serve over Streamable HTTP, without sign-in, to anyone who can reach the address.\n\n" +
 			"Run only one instance: the limits towards the sources and the cache live in memory,\n" +
-			"so each more instance sends them as much again.\n\n" +
+			"so every extra instance sends them as many requests again.\n\n" +
 			"Each flag also has a variable, such as COSTA_RICA_MCP_PUBLIC_HOST for --public-host.\n" +
 			"The flag wins.",
 		Args: cobra.NoArgs,
