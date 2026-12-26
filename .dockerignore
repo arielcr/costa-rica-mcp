@@ -1,9 +1,14 @@
-# Everything out, then only what the build reads, so that no local file can end
-# up in a layer.
+# Everything out, then only what the build reads, by what it is, so that no
+# local file can end up in a layer. A file that a new go:embed names has to be
+# let in here too, or the build fails. A pattern that embeds several files would
+# not: it takes the ones that are let in and says nothing.
 *
 !go.mod
 !go.sum
-!cmd
-!internal
-# Hidden files inside those two, such as an .env.
+!cmd/**/*.go
+!internal/**/*.go
+!internal/territory/data/territory.json
+# The build doesn't read the tests.
+**/*_test.go
+# Hidden files, such as an editor's copy of a Go file.
 **/.*
