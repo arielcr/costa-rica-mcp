@@ -551,7 +551,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 
 ### Task 13: Exchange rate tools
 
-**Files:** Create `internal/rates/convert.go`, `internal/tools/get_exchange_rate.go`, `convert_currency.go`, `internal/config/config.go` and tests. Modify `internal/cli/wire.go`, the golden file.
+**Files:** Create `internal/rates/convert.go`, `internal/tools/get_exchange_rate.go`, `convert_currency.go` and tests. Modify `internal/cli/wire.go`, `stdio.go`, the golden file.
 
 **Interfaces:** Produces
 
@@ -569,9 +569,6 @@ func (s *Service) Convert(ctx context.Context, items []Item, to domain.Currency,
 type RateService interface { /* On, Range and Convert, as above */ }
 func GetExchangeRate(s RateService, now func() time.Time) Tool
 func ConvertCurrency(s RateService, now func() time.Time) Tool
-
-// package config
-type Config struct { BCCRToken string; Remote bool; BCCROnRemote bool; Addr, PublicHost string; HaciendaPerSecond, TrustedProxies int }
 ```
 
 - [ ] **Step 1: Failing tests of `Convert`:** results keep the order; three items with the same date request it once; CRC to CRC passes through without a rate; a failed date fails only its items; dates that need 5 windows are `invalid_input`.
@@ -634,11 +631,15 @@ The stdio server is complete here, so it gets a first public version. The remote
 
 ### Task 16: Streamable HTTP
 
-**Files:** Create `internal/server/http.go`, `inbound.go`, `internal/cli/serve.go` and tests. Modify `internal/config/config.go`, `internal/cli/wire.go`.
+**Files:** Create `internal/config/config.go`, `internal/server/http.go`, `inbound.go`, `internal/cli/serve.go` and tests. Modify `internal/cli/wire.go`, `stdio.go`. Until here the only setting is `BCCR_TOKEN`, which the stdio command reads by itself.
 
 **Interfaces:** Produces
 
 ```go
+// package config
+type Config struct { BCCRToken string; Remote bool; BCCROnRemote bool; Addr, PublicHost string; HaciendaPerSecond, TrustedProxies int }
+
+// package server
 type HTTPConfig struct{ PublicHost string; TrustedProxies int; Log *slog.Logger }
 func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET /healthz
 ```

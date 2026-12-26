@@ -109,6 +109,8 @@ Every successful response carries a `source` object:
 
 Hacienda gives no publication date for a taxpayer or a CABYS code. There, `as_of` is `null` and `as_of_note` says "The source doesn't publish a date". The server doesn't fill the gap with today's date.
 
+In the two exchange rate tools, one call can have many rates and more than one institution. Each rate or item names its source, and `sources` has the object above once for each institution. A copy in each of 100 items would be most of the answer. When the rates have different dates, `as_of` is `null` and its note says that each rate has its own. `retrieved_at` is the oldest one. **(call)**
+
 ### 4.2 Errors
 
 Failures return as tool errors that the model can act on. Except for a call that doesn't match the schema at all, such as an unknown parameter, they are JSON with `kind`, `message`, and `source` and `retry_after_seconds` when they apply.
