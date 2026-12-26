@@ -111,9 +111,9 @@ Hacienda gives no publication date for a taxpayer or a CABYS code. There, `as_of
 
 **A taxpayer has no `retrieved_at`.** The cache is shared by everyone who uses a server, so the original time of a cached answer would tell whoever asks for an ID that someone else had asked for it, and when. `as_of_note` says instead, in every answer, that it can be up to 12 hours old. A cached answer and a new one have the same fields and the same note. Whoever tries can still learn that an answer was cached: it comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
 
-Whoever keeps asking also sees when the answer is dropped, and can work back to when the ID was looked up. So a found taxpayer is kept for a random time between 6 and 12 hours. That bounds the lookup to a window of 6 hours, or less if they started to ask soon after it.
+Whoever keeps asking also sees when the answer is dropped, and can work back to when the ID was looked up. So the time is random: between 6 and 12 hours for a found taxpayer, and between 30 and 60 minutes for a `not_found`. That bounds the lookup to a window of 6 hours or of 30 minutes, or less if they started to ask soon after it.
 
-Two cases are more exact. A `not_found` is kept for exactly 1 hour, so its lookup can be dated. And whoever fills the cache with 5,000 other lookups, which takes about 40 minutes at Hacienda's limit, leaves in it only what was asked for since they began. Nothing tells who looked an ID up.
+One case is more exact. Whoever fills the cache with 5,000 other lookups, which takes about 40 minutes at Hacienda's limit, leaves in it only what was asked for since they began. Nothing tells who looked an ID up.
 
 In the two exchange rate tools, one call can have many rates and more than one institution. Each rate or item names its source, and `sources` has the object above once for each institution. A copy in each of 100 items would be most of the answer. When the rates have different dates, `as_of` is `null` and its note says that each rate has its own. `retrieved_at` is the oldest one. **(call)**
 
@@ -340,7 +340,8 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | Today's rate while the source still shows an earlier date | 10 minutes |
 | A date the source has no rate for, when the same answer has a rate before it and one after it | 1 hour |
 | Taxpayer | A random time between 6 and 12 hours, for the reason in 4.1 |
-| Taxpayer or CABYS code not found | 1 hour |
+| Taxpayer not found | A random time between 30 and 60 minutes, for the same reason |
+| CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
 | Indicators, if the answer has values | 6 hours |
 | Any failure | Never cached |
