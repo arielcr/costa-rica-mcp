@@ -16,6 +16,7 @@ func TestCheckID(t *testing.T) {
 		bothNote  = "The format can't tell a cédula jurídica from a NITE: both can be 10 digits."
 	)
 	juridicaOrNITE := []IDType{IDJuridica, IDNITE}
+	groupsReason := []string{"The groups fit no ID type", "1-4-4", "1-3-6", "Check the number against the document"}
 	tests := []struct {
 		name       string
 		raw        string
@@ -58,7 +59,19 @@ func TestCheckID(t *testing.T) {
 			name: "first group with its zero", raw: "01-234-0567", normalized: "012340567",
 			reason: []string{"1-0234-0567"},
 		},
-		{name: "odd groups that still add up to 9 digits", raw: "3-101-12345", normalized: "310112345", types: []IDType{IDFisica}},
+		{name: "jurídica that lost a digit", raw: "3-101-12345", normalized: "310112345", reason: groupsReason},
+		{name: "digit moved between groups", raw: "3-10-123456", normalized: "310123456", reason: groupsReason},
+		{name: "long middle group", raw: "1-12345-0567", normalized: "1123450567", reason: groupsReason},
+		{name: "two digit province without a zero", raw: "12-0234-0567", normalized: "1202340567", reason: groupsReason},
+		{name: "spaced física", raw: "1 1234 0567", normalized: "112340567", types: []IDType{IDFisica}},
+		{name: "spaced jurídica", raw: "4 - 000 - 004017", normalized: "4000004017", types: juridicaOrNITE, notes: []string{bothNote}},
+		{name: "spaced DIMEX", raw: "1558 1234 5678", normalized: "155812345678", types: []IDType{IDDIMEX}},
+		{
+			name: "leading zero grouped as a jurídica", raw: "0-102-340567",
+			normalized: "0102340567", types: juridicaOrNITE, notes: []string{bothNote},
+		},
+		{name: "two groups have no rule", raw: "3101-12345", normalized: "310112345", types: []IDType{IDFisica}},
+		{name: "four groups have no rule", raw: "3-101-12-345", normalized: "310112345", types: []IDType{IDFisica}},
 		{name: "three groups, too long to pad", raw: "3-10-12345", normalized: "31012345", reason: []string{"It fits no ID type. Cédula física:"}},
 		{name: "punctuation", raw: "112340567; DROP", reason: []string{"only the letters A to Z and digits"}},
 		{name: "dots", raw: "1.1234.0567", reason: []string{"spaces or dashes"}},
@@ -101,6 +114,7 @@ func TestLookupNumber(t *testing.T) {
 		{raw: "01-0234-0567", want: "102340567"},
 		{raw: "3-101-A00001", kind: KindNotSupported, message: "Not supported by Hacienda's lookup yet"},
 		{raw: "3-101-1234", kind: KindInvalidInput, message: CheckID("3-101-1234").Reason},
+		{raw: "3-101-12345", kind: KindInvalidInput, message: CheckID("3-101-12345").Reason},
 		{raw: "abc", kind: KindInvalidInput, message: CheckID("abc").Reason},
 	}
 	for _, tt := range tests {
