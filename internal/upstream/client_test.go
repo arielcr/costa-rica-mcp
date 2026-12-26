@@ -868,6 +868,40 @@ func TestLaterTooManyRequests(t *testing.T) {
 	}
 }
 
+// Calls in flight get their 429s one after another. A line each would say
+// nothing new, unless the pause really grows.
+func TestTooManyRequestsLogsAPauseThatGrows(t *testing.T) {
+	ms := time.Millisecond
+	for _, tc := range []struct {
+		name   string
+		after  []time.Duration // when each answer arrives, after a second
+		logged int
+	}{
+		{"a few milliseconds apart", []time.Duration{0, 3 * ms, 6 * ms, 9 * ms}, 1},
+		{"just under a second apart", []time.Duration{0, 999 * ms}, 1},
+		{"a second apart", []time.Duration{0, time.Second}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &source{reply: func(n int, _ *http.Request) (*http.Response, error) {
+					time.Sleep(time.Second + tc.after[n])
+					return response(429, ""), nil
+				}}
+				cfg := config(s)
+				var logs bytes.Buffer
+				cfg.Log = slog.New(slog.NewTextHandler(&logs, nil))
+				c := upstream.New(cfg)
+
+				together(t.Context(), c, len(tc.after))
+
+				assert.Equal(t, tc.logged, strings.Count(logs.String(), "pausing every endpoint"), logs.String())
+				// The last one still counts for the pause itself.
+				requirePaused(t, c, s, "taxpayer", 10*time.Minute)
+			})
+		})
+	}
+}
+
 func TestTooManyRequestsCountsWithoutItsCaller(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())

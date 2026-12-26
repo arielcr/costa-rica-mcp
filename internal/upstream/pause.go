@@ -119,8 +119,8 @@ func (c *Client) throttled(ctx context.Context, op string, d time.Duration) erro
 	return c.unavailable(c.source+" says that this server has sent too many requests", c.pauseLeft(op))
 }
 
-// pauseHost reports whether it started a pause or made one longer. It never
-// makes one shorter.
+// pauseHost pauses the host for d, and never makes a pause shorter. It reports
+// whether that added a second or more, which is worth a log line.
 func (c *Client) pauseHost(d time.Duration) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -129,8 +129,9 @@ func (c *Client) pauseHost(d time.Duration) bool {
 	if !until.After(c.hostUntil) {
 		return false
 	}
+	added := until.Sub(c.hostUntil) // Sub saturates when there was no pause
 	c.hostUntil = until
-	return true
+	return added >= time.Second
 }
 
 // pauseAfter is how long a 429 pauses the host. Its Retry-After, in seconds or
