@@ -20,8 +20,9 @@ const instructions = "Unofficial server for Costa Rican public data, answered fr
 func New(version string, log *slog.Logger, served ...tools.Tool) *mcp.Server {
 	s := mcp.NewServer(
 		&mcp.Implementation{Name: "costa-rica-mcp", Title: "Costa Rica public data (unofficial)", Version: version},
-		// Without this the server would offer to send log messages, and it has none.
-		&mcp.ServerOptions{Instructions: instructions, Capabilities: &mcp.ServerCapabilities{}},
+		// Without this the server would offer to send log messages, and it has none,
+		// and to say when the tools change, which they never do.
+		&mcp.ServerOptions{Instructions: instructions, Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}},
 	)
 	for _, register := range served {
 		register(s, log)

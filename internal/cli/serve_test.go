@@ -207,6 +207,18 @@ func TestASessionWithTheRemoteServer(t *testing.T) {
 	assert.Contains(t, got, `"source":"Ministerio de Hacienda"`)
 }
 
+// The tools are the same for as long as the process runs. A server that says
+// they can change invites a subscription, which holds a connection, and a stop,
+// for nothing.
+func TestNeitherCommandSaysThatTheToolsChange(t *testing.T) {
+	local, _ := stdio(t, "", &rateHosts{t: t})
+	remote, _, _ := overHTTP(t, config.Config{HaciendaPerSecond: 2}, &rateHosts{t: t})
+
+	for name, cs := range map[string]*mcp.ClientSession{"stdio": local, "serve": remote} {
+		assert.Equal(t, &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}, cs.InitializeResult().Capabilities, name)
+	}
+}
+
 func TestTheBCCROnTheRemoteServer(t *testing.T) {
 	h := &rateHosts{t: t}
 	cs, _, log := overHTTP(t, config.Config{HaciendaPerSecond: 2, BCCRToken: token, BCCROnRemote: true}, h)

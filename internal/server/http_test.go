@@ -282,6 +282,37 @@ func subscription(ctx context.Context, body, version string) *http.Request {
 	return r
 }
 
+// waiting is a server that says its tools can change, so it lets a client wait
+// to be told. The server of this project doesn't.
+func waiting(t *testing.T) *mcp.Server {
+	t.Helper()
+	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
+	offlineTools(t)[0](s, slog.New(slog.DiscardHandler))
+	return s
+}
+
+// With nothing that can change, there is nothing to wait for.
+func TestASubscriptionEndsAtOnce(t *testing.T) {
+	for name, p := range map[string]struct{ body, version string }{
+		"an old protocol": {listen, ""},
+		"the new one":     {newListen, "2026-07-28"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, c, _ := remote(t, server.HTTPConfig{})
+				h := server.NewHTTPHandler(s, c)
+				w := httptest.NewRecorder()
+				start := time.Now()
+
+				h.ServeHTTP(w, subscription(t.Context(), p.body, p.version))
+
+				assert.Zero(t, time.Since(start))
+				assert.Contains(t, w.Body.String(), "subscriptions/acknowledged")
+			})
+		})
+	}
+}
+
 // The test ends only when every goroutine of the request has ended.
 func TestARequestEnds(t *testing.T) {
 	protocols := map[string]struct{ body, version string }{
@@ -299,8 +330,8 @@ func TestARequestEnds(t *testing.T) {
 		} {
 			t.Run(name+", "+tt.name, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
-					s, c, _ := remote(t, server.HTTPConfig{})
-					h := server.NewHTTPHandler(s, c)
+					_, c, _ := remote(t, server.HTTPConfig{})
+					h := server.NewHTTPHandler(waiting(t), c)
 					w := httptest.NewRecorder()
 					ctx, leave := context.WithCancel(t.Context())
 					timer := time.AfterFunc(tt.leaves, leave)
@@ -421,8 +452,8 @@ func (s *slow) Read(p []byte) (int, error) {
 // it.
 func TestTheTimeOfARequestIncludesItsBody(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s, c, _ := remote(t, server.HTTPConfig{})
-		h := server.NewHTTPHandler(s, c)
+		_, c, _ := remote(t, server.HTTPConfig{})
+		h := server.NewHTTPHandler(waiting(t), c)
 		r := subscription(t.Context(), "", "")
 		r.Body = io.NopCloser(&slow{strings.NewReader(listen), 9 * time.Second})
 		start := time.Now()
