@@ -61,7 +61,8 @@ func Remote(flag, env Lookup) (Config, error) {
 			return nil
 		}},
 		{"public-host", func(v string) error {
-			// A name may be written with the dot of the root, which no client sends.
+			// A name may be written with the dot of the root. It is dropped here and
+			// from the host of each request, as a client may send it or not.
 			host := strings.TrimSuffix(v, ".")
 			if v != "" && !isHost(host) {
 				return errors.New("must be a host name or an IP address, without scheme, port or path")

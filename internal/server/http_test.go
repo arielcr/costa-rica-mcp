@@ -200,6 +200,15 @@ func TestHosts(t *testing.T) {
 		{"mcp.example.com", "localhost.evil.example", http.StatusForbidden},
 		{"mcp.example.com", "192.0.2.1", http.StatusForbidden},
 		{"2001:db8::1", "[2001:db8::1]:443", http.StatusOK},
+		// The same address can be written in more than one way.
+		{"2001:db8:0:0::1", "[2001:db8::1]:443", http.StatusOK},
+		{"2001:DB8::1", "[2001:db8:0:0:0:0:0:1]", http.StatusOK},
+		{"2001:db8::1", "[2001:db8::2]", http.StatusForbidden},
+		// curl and Node send the dot of the root.
+		{"mcp.example.com", "mcp.example.com.", http.StatusOK},
+		{"mcp.example.com", "mcp.example.com.:443", http.StatusOK},
+		{"mcp.example.com", "localhost.:8080", http.StatusOK},
+		{"mcp.example.com", "other.example.com.", http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.public+" "+tt.host, func(t *testing.T) {

@@ -99,13 +99,19 @@ func handler(s *mcp.Server, c HTTPConfig, l *limits) http.Handler {
 // else that points here doesn't work. The loopback names are how one tests the
 // server on its own computer.
 func onlyHost(public string, next http.Handler) http.Handler {
+	publicIP, _ := netip.ParseAddr(public) // not valid for a name
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
 		if err != nil { // no port
 			host = strings.Trim(r.Host, "[]")
 		}
+		// curl and Node send the dot of the root when the URL has it.
+		host = strings.TrimSuffix(host, ".")
 		ip, _ := netip.ParseAddr(host)
-		if !strings.EqualFold(host, public) && !strings.EqualFold(host, "localhost") && !ip.IsLoopback() {
+		// An address can be written in more than one way, so it isn't compared
+		// as text.
+		isPublic := strings.EqualFold(host, public) || publicIP.IsValid() && ip == publicIP
+		if !isPublic && !strings.EqualFold(host, "localhost") && !ip.IsLoopback() {
 			http.Error(w, "this server doesn't answer to that host", http.StatusForbidden)
 			return
 		}
