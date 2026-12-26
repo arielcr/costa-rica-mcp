@@ -293,6 +293,7 @@ All requests go through one small HTTP client that owns timeouts, retries, the l
 - One retry, after a short random wait, for connection errors and 502, 503 and 504. Timeouts aren't retried, because the time is needed for the next source.
 - A response that isn't the expected JSON, or lacks a required field, is `source_unavailable`, not a zero value.
 - The User-Agent names the project, its version and its repository.
+- Each request opens its own HTTP/1 connection. Go's transport sends a request again by itself when a reused connection drops, and HTTP/2 has its own retries. Both would go around the limiter.
 
 ### 7.2 Limits and pauses
 
@@ -317,7 +318,7 @@ In memory, with a limit on entries and least-recently-used eviction. The caches 
 | Today's rate while the source still shows an earlier date | 10 minutes |
 | A past date the source has no rate for | 1 hour |
 | Taxpayer | 12 hours |
-| Taxpayer not found | 1 hour |
+| Taxpayer or CABYS code not found | 1 hour |
 | CABYS search or code | 24 hours |
 | Indicators | 6 hours |
 | Any failure | Never cached |

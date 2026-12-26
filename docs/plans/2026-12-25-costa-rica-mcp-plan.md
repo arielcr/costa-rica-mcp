@@ -356,8 +356,8 @@ func NewCabys(search func(context.Context, string) (domain.CabysPage, error),
 
 - [ ] **Step 1: Failing tests** with `synctest`: a load that panics gives an `internal` error to every caller, and the next call works; an entry expires exactly at its TTL; the least recently used one leaves first; 50 concurrent `Do` calls load once; when the first caller cancels, the other 49 still get the value; the load has its own 10 second limit; an error isn't kept; `Get` never returns an expired value.
 - [ ] **Step 2: Implement** with `container/list` and `singleflight.DoChan`, loading on `context.WithoutCancel`. The load recovers its own panics: `singleflight` raises them again in a new goroutine, where the server's middleware can't reach them and the process would end.
-- [ ] **Step 3: Failing tests for the wrappers:** a taxpayer is kept for 12 hours and a `not_found` for 1 hour; `source_unavailable` isn't kept; CABYS results are kept for 24 hours; two searches that differ only in case, accents or spaces share an entry; a cached result keeps its first `RetrievedAt`; each call logs the source, the operation and `hit` or `miss`, and never the key.
-- [ ] **Step 4: Implement the wrappers.** They take functions, so the package declares no interface. A `not_found` is stored as a value next to the taxpayer, because `Do` never keeps errors. Up to 5,000 taxpayers, 2,000 searches and 2,000 codes.
+- [ ] **Step 3: Failing tests for the wrappers:** a taxpayer is kept for 12 hours, and a `not_found` of a taxpayer or a CABYS code for 1 hour; `source_unavailable` isn't kept; CABYS results are kept for 24 hours; two searches that differ only in case, accents or spaces share an entry; a cached result keeps its first `RetrievedAt`; each call logs the source, the operation and `hit` or `miss`, and never the key.
+- [ ] **Step 4: Implement the wrappers.** They take functions, so the package declares no interface. A `not_found` is stored as a value, because `Do` never keeps errors. Territory's `normalize` moves to `domain.Fold`, and both packages use it. Up to 5,000 taxpayers, 2,000 searches and 2,000 codes.
 - [ ] **Step 5: Verify and commit** `feat(cache): add an expiring store that merges identical requests`.
 
 ### Task 8: Hacienda adapter: taxpayers and CABYS
@@ -382,7 +382,8 @@ func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, 
   - `8314100000200`: 13 percent, and the category path without consecutive repeats;
   - an unknown code (`[]`) is `not_found`, and an empty search is `Total: 0` without an error;
   - a network error whose text has the URL, and so the ID, never reaches a log or a message;
-  - a 200 with `{"code":503,"status":"Service unavailable"}`, a taxpayer without a name and a CABYS item without `impuesto` are `source_unavailable`;
+  - a 200 with `{"code":503,"status":"Service unavailable"}` is `source_unavailable`, and three in a row pause the endpoint, because the wire types reject it while they decode;
+  - a taxpayer without a name and a CABYS item without `impuesto` are `source_unavailable`;
   - the query `a&b=c/%` reaches the server as one encoded value.
 - [ ] **Step 3: Implement.** Operations are `taxpayer`, `cabys-search` and `cabys-code`. Search always asks for `top=25`.
 - [ ] **Step 4: Verify and commit** `feat(hacienda): look up taxpayers and CABYS codes`.
