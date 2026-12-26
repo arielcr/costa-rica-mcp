@@ -37,7 +37,7 @@ func (f *fakeHacienda) ask(key string) (domain.Source, error) {
 	f.asked = append(f.asked, key)
 	f.mu.Unlock()
 	time.Sleep(f.takes)
-	return domain.Source{Name: "Ministerio de Hacienda", RetrievedAt: time.Now()}, f.err
+	return domain.Source{Name: domain.Hacienda, RetrievedAt: time.Now()}, f.err
 }
 
 func (f *fakeHacienda) requests() []string {
@@ -222,7 +222,7 @@ func TestLookupsLogHitOrMiss(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			assert.Equal(t, []string{"Hacienda " + op + " miss", "Hacienda " + op + " hit"}, loggedLines(t, &log))
+			assert.Equal(t, []string{domain.Hacienda + " " + op + " miss", domain.Hacienda + " " + op + " hit"}, loggedLines(t, &log))
 			assert.NotContains(t, log.String(), tt.key)
 		})
 	}
@@ -244,7 +244,7 @@ func TestAJoinedLookupIsAHit(t *testing.T) {
 		wg.Wait()
 
 		assert.ElementsMatch(t,
-			[]string{"Hacienda taxpayer miss", "Hacienda taxpayer hit", "Hacienda taxpayer hit"}, loggedLines(t, &log))
+			[]string{domain.Hacienda + " taxpayer miss", domain.Hacienda + " taxpayer hit", domain.Hacienda + " taxpayer hit"}, loggedLines(t, &log))
 		assert.Len(t, f.requests(), 1)
 	})
 }
@@ -260,7 +260,7 @@ func TestACallerThatLeavesDuringItsRequestIsAMiss(t *testing.T) {
 
 		_, err := l.taxpayers.Taxpayer(ctx, bccr)
 		require.ErrorIs(t, err, context.DeadlineExceeded)
-		assert.Equal(t, []string{"Hacienda taxpayer miss"}, loggedLines(t, &log))
+		assert.Equal(t, []string{domain.Hacienda + " taxpayer miss"}, loggedLines(t, &log))
 
 		time.Sleep(time.Second)
 		got, err := l.taxpayers.Taxpayer(t.Context(), bccr)
@@ -291,7 +291,7 @@ func TestACallerThatIsAlreadyGoneLogsNothing(t *testing.T) {
 			log.Reset()
 			_, _, err = tt.call(gone, l)
 			require.NoError(t, err)
-			assert.Equal(t, []string{"Hacienda " + op + " hit"}, loggedLines(t, &log))
+			assert.Equal(t, []string{domain.Hacienda + " " + op + " hit"}, loggedLines(t, &log))
 		})
 	}
 }

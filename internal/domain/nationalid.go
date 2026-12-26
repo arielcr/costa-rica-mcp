@@ -173,7 +173,7 @@ func LookupNumber(raw string) (string, error) {
 		return "", &Error{
 			Kind:    KindNotSupported,
 			Message: "Not supported by Hacienda's lookup yet. " + lettersNote,
-			Source:  "Ministerio de Hacienda",
+			Source:  Hacienda,
 		}
 	}
 	return c.Normalized, nil

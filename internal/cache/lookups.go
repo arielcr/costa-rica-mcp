@@ -134,6 +134,6 @@ func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, op, key s
 	if asked.Load() {
 		cache = "miss"
 	}
-	log.InfoContext(ctx, "cache lookup", "source", "Hacienda", "op", op, "cache", cache)
+	log.InfoContext(ctx, "cache lookup", "source", domain.Hacienda, "op", op, "cache", cache)
 	return v, err
 }

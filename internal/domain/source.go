@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// Hacienda is the name of the Ministry of Finance as a source.
+const Hacienda = "Ministerio de Hacienda"
+
 // Source says where a result comes from. Every successful result has one.
 type Source struct {
 	Name      string `json:"name"`      // the institution

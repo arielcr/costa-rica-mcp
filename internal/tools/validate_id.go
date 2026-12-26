@@ -72,7 +72,7 @@ func validateID(_ context.Context, in validateIDInput) (validateIDResult, error)
 // idSource is where the formats of domain.CheckID come from.
 func idSource() domain.Source {
 	return domain.Source{
-		Name:      "Ministerio de Hacienda",
+		Name:      domain.Hacienda,
 		Reference: "Anexos y Estructuras v4.4, ID formats",
 		URL:       "https://www.hacienda.go.cr/docs/ANEXOS_Y_ESTRUCTURAS_V4.4.pdf",
 		AsOf:      &domain.Date{Year: 2026, Month: time.April, Day: 22},
