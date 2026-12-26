@@ -22,6 +22,12 @@ type Tool func(s *mcp.Server, log *slog.Logger)
 // from In and Out, and an error of the handler becomes the result. With a
 // *failedResult the result is the handler's own, marked as an error.
 func define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)) Tool {
+	return defineLogging(def, func(*slog.Logger) func(context.Context, In) (Out, error) { return h })
+}
+
+// defineLogging is define for a handler that writes to the log itself. The log
+// is known only when the tool is registered.
+func defineLogging[In, Out any](def *mcp.Tool, handler func(*slog.Logger) func(context.Context, In) (Out, error)) Tool {
 	def.InputSchema = schemaFor[In]()
 	def.OutputSchema = schemaFor[Out]()
 	if def.Annotations == nil {
@@ -30,6 +36,7 @@ func define[In, Out any](def *mcp.Tool, h func(context.Context, In) (Out, error)
 	def.Annotations.ReadOnlyHint = true // nothing here changes anything
 
 	return func(s *mcp.Server, log *slog.Logger) {
+		h := handler(log)
 		mcp.AddTool(s, def, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 			out, err := h(ctx, in)
 			if err == nil {

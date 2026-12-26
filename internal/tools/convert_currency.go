@@ -77,8 +77,8 @@ func ConvertCurrency(s RateService, now func() time.Time) Tool {
 			"A date without a rate isn't replaced by another one. " +
 			"It isn't the rate of a bank's window (ventanilla), and there is no other currency.",
 	}
-	return func(server *mcp.Server, log *slog.Logger) {
-		define(def, func(ctx context.Context, in convertCurrencyInput) (convertCurrencyResult, error) {
+	return defineLogging(def, func(log *slog.Logger) func(context.Context, convertCurrencyInput) (convertCurrencyResult, error) {
+		return func(ctx context.Context, in convertCurrencyInput) (convertCurrencyResult, error) {
 			if n := len(in.Items); n < 1 || n > maxItems {
 				return convertCurrencyResult{}, invalidInput("items needs from 1 to 100 amounts. Split a longer list into several calls")
 			}
@@ -122,8 +122,8 @@ func ConvertCurrency(s RateService, now func() time.Time) Tool {
 				out.Source = result.Sources.cite(c.Applied.Quote.Source, rate.Date)
 			}
 			return finishConversion(ctx, log, def.Name, result, total, failures)
-		})(server, log)
-	}
+		}
+	})
 }
 
 // read checks an item, in one order, and writes in out what is valid. What isn't

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/rates"
+	"github.com/arielcr/costa-rica-mcp/internal/server"
 	"github.com/arielcr/costa-rica-mcp/internal/tools"
 )
 
@@ -362,4 +365,15 @@ func TestConvertCurrencyFailedBatchFitsItsSchema(t *testing.T) {
 
 	require.True(t, res.IsError)
 	assert.NoError(t, resolved.Validate(res.StructuredContent))
+}
+
+// Registering a tool writes nothing in it, so one can serve several servers at
+// once. The race detector is what fails.
+func TestConvertCurrencyRegisteredTwice(t *testing.T) {
+	tool := tools.ConvertCurrency(today(t), clock)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { server.New("test", slog.New(slog.DiscardHandler), tool) })
+	}
+	wg.Wait()
 }
