@@ -167,7 +167,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 
 ### Past dates
 
-Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-25. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional), and today's rate still works.
+Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-25. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. This hasn't been seen on a business day yet.
 
 With a token, the server asks the BCCR for those dates. That source is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
 
@@ -180,7 +180,7 @@ With a token, the server asks the BCCR for those dates. That source is new: it i
 | ID formats | Hacienda's [Anexos y Estructuras v4.4](https://www.hacienda.go.cr/docs/ANEXOS_Y_ESTRUCTURAS_V4.4.pdf), updated 2026-04-22 |
 | Territorial division | [Decreto Ejecutivo 44882-MGP](https://www.imprentanacional.go.cr/pub/2025/01/28/ALCA12_28_01_2025.pdf) (2025-01-28) and the [laws published on 2025-05-30](https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf), checked on 2026-12-25: 7 provinces, 84 cantons and 494 districts |
 
-- Every result names its source and says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so.
+- Every result names its source and says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so. A conversion that uses no rate, because everything is already in the target currency, has no source to name.
 - Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24. A cached answer keeps its original retrieval time.
 - A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
 - Logs go to stderr. They never hold parameters, results, IDs, names, IP addresses or tokens.
@@ -222,6 +222,9 @@ costa-rica-mcp es un servidor MCP de código abierto que le da a un asistente de
 Responde el tipo de cambio de referencia del dólar y convierte montos entre dólares y colones.
 Consulta contribuyentes por cédula, códigos CABYS y su IVA, provincias, cantones y distritos, y revisa el formato de una cédula.
 Se instala en su computadora y funciona con Claude Code o Claude Desktop.
+Para instalarlo se necesitan Go y una terminal.
+Las conversiones usan el tipo de cambio de venta, salvo que usted pida el de compra; no es el de ventanilla, y esto no es asesoría fiscal.
+La fuente del BCCR todavía no se ha probado contra el servicio real, así que revise las primeras respuestas.
 Para el tipo de cambio de fechas pasadas, por ahora necesita un token gratuito del BCCR.
 Es un proyecto independiente: no es del BCCR, del Ministerio de Hacienda ni de ninguna institución del Gobierno.
 
