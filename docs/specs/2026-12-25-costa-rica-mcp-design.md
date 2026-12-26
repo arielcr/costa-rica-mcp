@@ -239,11 +239,11 @@ Tests cover the boundaries: x.xx4, x.xx5, x.xx49999, 0, the largest amount, and 
 
 ### 5.5 `get_exchange_rate` and `convert_currency`
 
-- A range has up to 92 days, both ends included, and returns only the days the source published. Days that no source has are listed in `missing_dates`, so a gap is never silent. **(call)**
+- A range has up to 92 days, both ends included, and returns only the days the source published. Days that no source has are listed in `missing_dates`, so a gap is never silent. A range in which no day has a rate is `not_found`. **(call)**
 - `to` is the target currency of the whole call, `USD` or `CRC`. `items` has 1 to 100 entries: `amount`, `currency`, `date` (today when missing) and an optional `ref` of up to 64 characters, returned as is, so the model can match results to invoices.
 - **An item already in the target currency passes through unchanged**, with no rate, and counts in the total. A mixed list of invoices gives one correct total.
-- Each item returns its amount, the converted amount, the rate, `rate_type`, `requested_date`, `rate_date` and its source.
-- **One bad item doesn't discard the rest.** Each has its own result or error. The call is an error only when all of them fail. The total covers the items that worked and says how many didn't.
+- Each item returns its amount, the converted amount, the rate, `requested_date`, `rate_date` and the name of its source. `rate_type` is the same for the whole call, so the result has it once.
+- **One bad item doesn't discard the rest.** Each has its own result or error. The call is an error only when all of them fail, and it still has the error of each one. The total covers the items that worked and says how many didn't.
 - Dates are fetched as ranges. Past dates are grouped into windows that reach 7 days before the first date and 7 after the last (never past yesterday, nor before 1900), with at most 366 days in all, to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
 
 ### 5.6 `get_indicator`
