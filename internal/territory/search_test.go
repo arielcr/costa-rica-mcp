@@ -39,6 +39,7 @@ func TestFind(t *testing.T) {
 		"every level":             {query: Query{Text: "Barva"}, codes: []string{"402", "40201"}, total: 2},
 		"alias":                   {query: Query{Text: "Pejibaye"}, codes: []string{"11907", "30403"}, total: 2},
 		"alias within a province": {query: Query{Text: "los angeles", Level: LevelDistrict, Within: "Heredia"}, codes: []string{"40504"}, total: 1, notes: []string{`"Heredia" is a province and also a canton. The province was used. For the canton, set within to its code, 401.`}},
+		"both halves of a name":   {query: Query{Text: "Guadalupe"}, codes: []string{"10801", "21104", "30106"}, total: 3},
 		"code":                    {query: Query{Text: "50405"}, codes: []string{"50405"}, total: 1},
 		"provinces":               {query: Query{}, codes: []string{"1", "2", "3", "4", "5", "6", "7"}, total: 7},
 		"partial":                 {query: Query{Text: "Barv"}, codes: []string{"402", "40201"}, total: 2},
@@ -56,6 +57,31 @@ func TestFind(t *testing.T) {
 			assert.Equal(t, tt.notes, got.Notes)
 		})
 	}
+}
+
+func TestFindDoubleNames(t *testing.T) {
+	d := dataset(t)
+
+	tests := map[string]string{
+		"Guadalupe":     "30106",
+		"arenilla":      "30106",
+		"San Francisco": "30105",
+		"Aguacaliente":  "30105",
+		"San José":      "21303",
+		"Pizote":        "21303",
+	}
+	for text, code := range tests {
+		got, err := d.Find(Query{Text: text, Level: LevelDistrict})
+
+		require.NoError(t, err, text)
+		assert.Contains(t, codes(got.Places), code, text)
+		assert.False(t, got.Truncated, text)
+	}
+
+	got, err := d.Find(Query{Text: "30106"})
+	require.NoError(t, err)
+	assert.Equal(t, "Guadalupe o Arenilla", got.Places[0].Name)
+	assert.Empty(t, got.Places[0].Aliases, "half a name is not an alias")
 }
 
 func TestFindDescribesAPlace(t *testing.T) {
@@ -184,6 +210,28 @@ func TestFindErrors(t *testing.T) {
 			Query{Within: "Guanacaste", Level: LevelProvince},
 			domain.KindInvalidInput,
 			"level province is not below province 5 (Guanacaste): use canton or district, or omit level",
+		},
+		"a place and its parent": {
+			Query{Text: "Barva, Heredia"},
+			domain.KindNotFound,
+			`no place matches "Barva, Heredia". Give one name in query, and put its canton or province in within`,
+		},
+		"two names within": {
+			Query{Within: "Barva, Heredia"},
+			domain.KindNotFound,
+			"Give one name or code in within: the canton or the province alone",
+		},
+		"the kind in the name": {
+			Query{Text: "Cantón de Barva"},
+			domain.KindNotFound,
+			`no place matches "Cantón de Barva". Give the name alone and use level for the kind of place`,
+		},
+		"the kind of a province": {Query{Text: "provincia de Heredia"}, domain.KindNotFound, "use level"},
+		"the kind of a district": {Query{Text: "DISTRITO DE Carmen"}, domain.KindNotFound, "use level"},
+		"the kind within": {
+			Query{Within: "cantón de Barva"},
+			domain.KindNotFound,
+			"Give the name alone in within, without the kind of place",
 		},
 		"quoted query is cleaned": {
 			Query{Text: "Xyz\n<b>\x00`\"ignore\""}, domain.KindNotFound, `"Xyz bignore"`,

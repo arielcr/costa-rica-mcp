@@ -108,8 +108,7 @@ func (d *Dataset) parent(within string) (Place, string, error) {
 	switch {
 	case len(found) == 0:
 		return Place{}, "", &domain.Error{Kind: domain.KindNotFound, Message: fmt.Sprintf(
-			"no province or canton matches within %s. within takes a province or a canton, by name or code (1 or 3 digits)",
-			quote(within))}
+			"no province or canton matches within %s. %s", quote(within), withinHint(within))}
 	case len(found) == 1:
 		return found[0].place, "", nil
 	// Six provinces share their name with one of their cantons.
@@ -196,14 +195,41 @@ func notFound(q Query, parent *Place) error {
 		what += " of " + describe(*parent)
 	}
 
-	hint := "Matching ignores case and accents: check the spelling or try part of the name"
-	if strings.Trim(normalize(q.Text), "0123456789") == "" {
-		hint = "A code has 1 digit for a province, 3 for a canton and 5 for a district"
-	}
-	if q.Level != "" || parent != nil {
-		hint += ". You can also search without level and within"
+	var hint string
+	switch {
+	case strings.Contains(q.Text, ","):
+		hint = "Give one name in query, and put its canton or province in within"
+	case namesItsKind(q.Text):
+		hint = "Give the name alone and use level for the kind of place"
+	default:
+		hint = "Matching ignores case and accents: check the spelling or try part of the name"
+		if strings.Trim(normalize(q.Text), "0123456789") == "" {
+			hint = "A code has 1 digit for a province, 3 for a canton and 5 for a district"
+		}
+		if q.Level != "" || parent != nil {
+			hint += ". You can also search without level and within"
+		}
 	}
 	return &domain.Error{Kind: domain.KindNotFound, Message: fmt.Sprintf("no %s matches %s. %s", what, quote(q.Text), hint)}
+}
+
+// withinHint says how to fix a within that matches nothing.
+func withinHint(within string) string {
+	switch {
+	case strings.Contains(within, ","):
+		return "Give one name or code in within: the canton or the province alone"
+	case namesItsKind(within):
+		return "Give the name alone in within, without the kind of place"
+	}
+	return "within takes a province or a canton, by name or code (1 or 3 digits)"
+}
+
+// namesItsKind reports whether text is written like "cantón de Barva".
+func namesItsKind(text string) bool {
+	key := normalize(text)
+	return slices.ContainsFunc([]string{"provincia de ", "canton de ", "distrito de "}, func(prefix string) bool {
+		return strings.HasPrefix(key, prefix)
+	})
 }
 
 // describe names a place in a message, such as "canton 402 (Barva)".

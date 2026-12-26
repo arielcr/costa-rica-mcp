@@ -101,6 +101,8 @@ func TestLoadRejectsBadData(t *testing.T) {
 		"bad code":       `{` + docs + `,"places":[{"code":"12","name":"A"}]}`,
 		"no parent":      `{` + docs + `,"places":[{"code":"101","name":"A"}]}`,
 		"repeated code":  `{` + docs + `,"places":[{"code":"1","name":"A"},{"code":"1","name":"B"}]}`,
+		"wrong order":    `{` + docs + `,"places":[{"code":"2","name":"B"},{"code":"1","name":"A"}]}`,
+		"a moved line":   `{` + docs + `,"places":[{"code":"1","name":"A"},{"code":"102","name":"C"},{"code":"101","name":"B"}]}`,
 		"an unknown key": `{` + docs + `,"places":[{"code":"1","nombre":"A"}]}`,
 	}
 	for name, data := range tests {

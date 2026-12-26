@@ -73,7 +73,7 @@ type Dataset struct {
 
 type entry struct {
 	place Place
-	keys  []string // the name and the aliases, normalized
+	keys  []string // what an exact match can be, normalized
 }
 
 // Load reads the embedded data.
@@ -109,6 +109,7 @@ func load(data []byte) (*Dataset, error) {
 	}
 
 	places := map[string]*Place{}
+	var previous string
 	for _, p := range file.Places {
 		place := &Place{Code: p.Code, Name: p.Name, Aliases: p.Aliases, Law: p.Law}
 		var parent string
@@ -122,10 +123,12 @@ func load(data []byte) (*Dataset, error) {
 		default:
 			return nil, fmt.Errorf("code %q has a wrong length", p.Code)
 		}
-		if places[p.Code] != nil {
-			return nil, fmt.Errorf("code %s is there twice", p.Code)
+		// Children are listed as they are read, so a moved line would reorder
+		// them. It also puts a parent before its children.
+		if p.Code <= previous {
+			return nil, fmt.Errorf("code %s is out of order or there twice", p.Code)
 		}
-		// The file is in the order of the codes, so a parent comes first.
+		previous = p.Code
 		if parent != "" {
 			up := places[parent]
 			if up == nil {
@@ -142,7 +145,12 @@ func load(data []byte) (*Dataset, error) {
 	for _, p := range places {
 		e := entry{place: *p}
 		for _, name := range append([]string{p.Name}, p.Aliases...) {
-			e.keys = append(e.keys, normalize(name))
+			key := normalize(name)
+			e.keys = append(e.keys, key)
+			// "Guadalupe o Arenilla" is two names, and either one is enough.
+			if first, second, ok := strings.Cut(key, " o "); ok {
+				e.keys = append(e.keys, first, second)
+			}
 		}
 		d.entries = append(d.entries, e)
 	}
