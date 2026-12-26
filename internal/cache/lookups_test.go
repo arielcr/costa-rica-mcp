@@ -133,7 +133,7 @@ func TestLookupsAreKept(t *testing.T) {
 // would know when someone else looked it up.
 func TestTaxpayersStoredAtOnceAreNotDroppedAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const stored = 64 // enough for a random split to never fall on one side
+		const stored = 256 // so many that chance never leaves an hour without any
 		l := newLookups(&fakeHacienda{}, slog.New(slog.DiscardHandler))
 		for i := range stored {
 			_, err := l.taxpayers.Taxpayer(t.Context(), fmt.Sprintf("19876%04d", i)) // nobody's: design 8.4
@@ -146,10 +146,11 @@ func TestTaxpayersStoredAtOnceAreNotDroppedAtOnce(t *testing.T) {
 
 		time.Sleep(6*time.Hour - time.Nanosecond)
 		assert.Equal(t, stored, left(), "just before 6 hours")
-		time.Sleep(3 * time.Hour)
-		assert.Greater(t, left(), 0, "some are left after 9 hours")
-		assert.Less(t, left(), stored, "some are gone after 9 hours")
-		time.Sleep(3 * time.Hour)
+		time.Sleep(time.Hour)
+		assert.Less(t, left(), stored, "some are gone after 7 hours")
+		time.Sleep(4 * time.Hour)
+		assert.Greater(t, left(), 0, "some are left after 11 hours")
+		time.Sleep(time.Hour)
 		assert.Zero(t, left(), "just before 12 hours")
 	})
 }
