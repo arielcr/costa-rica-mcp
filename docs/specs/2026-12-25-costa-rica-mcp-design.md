@@ -322,7 +322,7 @@ Hacienda blocks an IP for 10 minutes above 10 requests per second. The remote se
 - **A 403 never pauses the host.** Hacienda's firewall answers 403 to input it dislikes, so anyone can cause one with an odd request. One 403 fails only its own request. Five in a row on the same endpoint, with no success between them, pause **that endpoint** for 60 seconds and log a warning. The rest keep working, so nobody can switch the server off on demand. A test plays the attacker: it triggers the pause and checks that the other endpoints still answer.
 - Only a 429 pauses the whole host, because it is Hacienda saying that the IP is over its limit.
 - "Endpoint" here means one operation: today's rate, rate history, taxpayer, CABYS search and CABYS code each have their own pause, although the last two share a path.
-- For the BCCR, a 500 can mean an invalid token, so its message names both causes. A 401 says that the token is missing, invalid or expired.
+- For the BCCR, a 500 can mean an invalid token, so its message names both causes. A 401 says that the token is missing, invalid or expired. Both count as failures, or a server with an expired token would send it once per second for as long as people ask. The message of the pause names the token too. The other 4xx don't count, because odd input can cause them.
 
 ### 7.3 Cache
 
@@ -365,8 +365,9 @@ Claude on the web connects from Anthropic's infrastructure, not from the user's 
 - The client IP comes from `X-Forwarded-For` only when the number of trusted proxies is configured. Otherwise it is the connection's address, because the header can be forged.
 - An IPv6 client is counted by its /64, because it owns all of it.
 - The table of IPs has at most 10,000 entries and forgets idle ones first.
-- A request refused by the limit of its IP doesn't use the total, so one client can't spend it for the rest.
-- A refused request isn't logged, or an attacker would fill the log.
+- A request refused by the limit of its IP doesn't use the total, so one address can't spend it for the rest. Several can, such as a customer with many /64s.
+- With a wrong number of proxies the limit by IP does nothing, so the server warns once when the header has no address where the number says.
+- A refused request isn't logged, or an attacker would fill the log. An accepted one is, so the deployment guide limits the size of the log.
 
 These limits protect this server. Hacienda is protected by 7.2, whatever happens here. Someone who sends many different searches can still use up the shared budget and make others see `busy`. That is accepted for a free service: it recovers by itself and never reaches Hacienda.
 
