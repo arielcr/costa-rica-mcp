@@ -4,7 +4,14 @@ An open-source [MCP](https://modelcontextprotocol.io) server, written in Go, tha
 
 It is an independent project. It is not affiliated with the BCCR, the Ministerio de Hacienda or any government body.
 
-**Under construction.** None of the data tools work yet.
+**Under construction.** `validate_id` and `find_territory` work over stdio. Exchange rates, taxpayers and CABYS come next.
+
+To try it with [Claude Code](https://claude.com/claude-code), from a clone of this repository:
+
+```sh
+make build
+claude mcp add costa-rica -- "$PWD/bin/costa-rica-mcp"
+```
 
 - [Design](docs/specs/2026-12-25-costa-rica-mcp-design.md)
 - [Implementation plan](docs/plans/2026-12-25-costa-rica-mcp-plan.md)
