@@ -192,7 +192,7 @@ type badOutput struct {
 // badName marshals as a number although its schema says it is a string.
 type badName string
 
-func (badName) MarshalJSON() ([]byte, error) { return []byte("123456789"), nil }
+func (badName) MarshalJSON() ([]byte, error) { return []byte("198760543"), nil }
 
 // The SDK's own text about a result can hold what the result holds.
 func TestResultThatFitsNoSchema(t *testing.T) {
@@ -204,10 +204,10 @@ func TestResultThatFitsNoSchema(t *testing.T) {
 
 	assert.True(t, res.IsError)
 	assert.Contains(t, text(t, res), `"kind":"internal"`)
-	assert.NotContains(t, text(t, res), "123456789")
+	assert.NotContains(t, text(t, res), "198760543")
 	assert.Contains(t, log.String(), `level=ERROR msg="the SDK couldn't encode a result" tool=bad`)
 	assert.Contains(t, log.String(), "outcome=internal")
-	assert.NotContains(t, log.String(), "123456789")
+	assert.NotContains(t, log.String(), "198760543")
 }
 
 type moneyInput struct {
