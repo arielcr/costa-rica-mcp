@@ -349,9 +349,10 @@ Rates are stored by their own date, never as "the current one", so a cached rate
 
 - `POST /mcp`, stateless Streamable HTTP with JSON responses. No sessions means nothing to lose on a restart. `GET /healthz` says that the process is up and never calls a source.
 - No sign-in, since the data is public. The server holds no user secrets.
-- Request bodies are limited to 64 KB. Header, read and write timeouts are set. SIGTERM drains requests before exiting.
+- Request bodies are limited to 64 KB. Read, write and idle timeouts are set. SIGTERM drains requests before exiting.
 - **One message for each request.** The SDK accepts a list of messages from a client that sends no protocol version, so one body could carry hundreds of tool calls and count as one in 8.2. A list is a 400.
-- **Each request ends in 25 seconds**, more than the 20 of a call. A subscription would otherwise wait for its client for ever, and a few clients could hold every connection.
+- **Each request ends in 25 seconds:** 5 to arrive, headers and body, and the 20 of a call. A call isn't always ended by its request, so one that started late would otherwise leave an empty answer. A subscription would wait for its client for ever, and a few clients could hold every connection.
+- The server announces that its tools don't change, so a client has nothing to subscribe to.
 - It listens on `127.0.0.1:8080` by default, and on all interfaces in the Docker image. TLS belongs to the platform.
 - The SDK rejects requests that reach a loopback address with another `Host`, as a defense against DNS rebinding. Behind a proxy on the same machine that would reject every call, so `--public-host` names the one public host to accept, besides the loopback names. `/healthz` accepts any, because platforms call it by IP.
 - A request that a browser makes from another site is rejected, so that a web page can't use a visitor's browser to reach a server on their computer. Claude's requests don't come from a browser.
