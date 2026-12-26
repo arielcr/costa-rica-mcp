@@ -36,7 +36,7 @@ func remote(t *testing.T, c server.HTTPConfig) (*mcp.Server, server.HTTPConfig, 
 	t.Helper()
 	var log bytes.Buffer
 	c.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	served := append(offlineTools(t), tools.ConvertCurrency(rates.NewService(time.Now), time.Now))
+	served := append(offlineTools(t), tools.ConvertCurrency(rates.NewService(time.Now, slog.New(slog.DiscardHandler)), time.Now))
 	return server.New("v1.2.3", c.Log, served...), c, &log
 }
 

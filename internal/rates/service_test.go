@@ -3,6 +3,7 @@ package rates
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -114,7 +115,7 @@ func service(sources ...*fake) *Service {
 	for _, f := range sources {
 		s = append(s, f)
 	}
-	return NewService(now, s...)
+	return NewService(now, slog.New(slog.DiscardHandler), s...)
 }
 
 func domainError(t *testing.T, err error) *domain.Error {
@@ -553,7 +554,7 @@ func TestNowIsReadOncePerCall(t *testing.T) {
 		return now()
 	}
 	f := &fake{name: hacienda}
-	s := NewService(clock, f)
+	s := NewService(clock, slog.New(slog.DiscardHandler), f)
 	f.today = quote(t, hacienda, "2026-10-07", "470")
 	d := date(t, "2026-10-06")
 

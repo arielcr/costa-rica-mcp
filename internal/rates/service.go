@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"runtime/debug"
 	"slices"
@@ -34,12 +35,13 @@ var oldest = domain.Date{Year: 1900, Month: time.January, Day: 1}
 // Service decides which rate applies to a date. It asks its sources in order.
 type Service struct {
 	now     func() time.Time
+	log     *slog.Logger
 	sources []Source
 }
 
 // NewService makes a Service that tries the sources in the order given.
-func NewService(now func() time.Time, sources ...Source) *Service {
-	return &Service{now: now, sources: sources}
+func NewService(now func() time.Time, log *slog.Logger, sources ...Source) *Service {
+	return &Service{now: now, log: log, sources: sources}
 }
 
 // Applied is the rate that applies to a requested date.
@@ -189,7 +191,7 @@ func (s *Service) current(ctx context.Context, today domain.Date) (Applied, erro
 	var late *domain.Quote // the newest one found that isn't of today
 	var failed []error
 	for i, src := range s.sources {
-		q, err := latestInTime(ctx, src, today)
+		q, err := s.latestInTime(ctx, src, today)
 		if err == nil {
 			if q.Buy.Date == today && q.Sell.Date == today {
 				return Applied{Requested: today, Quote: q}, nil
@@ -217,10 +219,10 @@ func (s *Service) current(ctx context.Context, today domain.Date) (Applied, erro
 
 // latestInTime is latest within the time of a source. Its two requests have a
 // time limit each, and together they could take the whole call.
-func latestInTime(ctx context.Context, src Source, today domain.Date) (domain.Quote, error) {
+func (s *Service) latestInTime(ctx context.Context, src Source, today domain.Date) (domain.Quote, error) {
 	own, cancel := context.WithTimeout(ctx, sourceTime)
 	defer cancel()
-	q, err := latest(own, src, today)
+	q, err := s.latest(own, src, today)
 	// With the call still running, it is the time of the source that ended.
 	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		return domain.Quote{}, unusable(src, "didn't answer in time")
@@ -229,7 +231,7 @@ func latestInTime(ctx context.Context, src Source, today domain.Date) (domain.Qu
 }
 
 // latest returns the newest rate of src that can be used today.
-func latest(ctx context.Context, src Source, today domain.Date) (domain.Quote, error) {
+func (s *Service) latest(ctx context.Context, src Source, today domain.Date) (domain.Quote, error) {
 	q, err := src.Today(ctx)
 	if err != nil {
 		return domain.Quote{}, err
@@ -246,18 +248,27 @@ func latest(ctx context.Context, src Source, today domain.Date) (domain.Quote, e
 				return day, nil
 			}
 		}
-		return domain.Quote{}, unusable(src, "already shows a rate dated after today, and its history has none for "+
-			today.String()+", so this server can't see today's rate")
+		return domain.Quote{}, s.refuse(ctx, src, "a future rate, and none for today",
+			"already shows a rate dated after today, and its history has none for "+
+				today.String()+", so this server can't see today's rate")
 	}
 	older := q.Buy.Date
 	if q.Sell.Date.Compare(older) < 0 {
 		older = q.Sell.Date
 	}
 	if older.DaysUntil(today) > maxAge {
-		return domain.Quote{}, unusable(src, fmt.Sprintf("shows a rate dated %s, more than %d days old, so it isn't used",
-			older, maxAge))
+		return domain.Quote{}, s.refuse(ctx, src, "a rate that is too old",
+			fmt.Sprintf("shows a rate dated %s, more than %d days old, so it isn't used", older, maxAge))
 	}
 	return q, nil
+}
+
+// refuse is for a rate that shows that src is wrong, and not only late. It is
+// logged even if another source has the rate, with no date or anything else of
+// the call.
+func (s *Service) refuse(ctx context.Context, src Source, cause, what string) error {
+	s.log.WarnContext(ctx, "rate refused", "source", src.Name(), "cause", cause)
+	return unusable(src, what)
 }
 
 // past answers the dates of one window. Each source is asked for the whole

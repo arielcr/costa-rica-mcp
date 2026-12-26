@@ -86,7 +86,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond 
 		indicators := cache.NewIndicators(central.Indicator, log)
 		served = append(served, tools.GetIndicator(indicators, time.Now))
 	}
-	exchange := rates.NewService(time.Now, rateSources...)
+	exchange := rates.NewService(time.Now, log, rateSources...)
 
 	served = append(served,
 		tools.ValidateID(),

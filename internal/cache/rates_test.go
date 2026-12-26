@@ -445,7 +445,7 @@ func TestASourceThatHangsLeavesTimeForTheNextOne(t *testing.T) {
 		now := clockAt(12, 0)
 		hung := &fakeRates{hangs: true}
 		next := &fakeRates{takes: time.Second, days: []string{"2026-10-02"}}
-		s := rates.NewService(now, newRates(hung, now), newRates(next, now))
+		s := rates.NewService(now, slog.New(slog.DiscardHandler), newRates(hung, now), newRates(next, now))
 		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 		defer cancel()
 		start := time.Now()
@@ -463,7 +463,7 @@ func TestTomorrowsRateDoesNotHideTodaysThatWasSeen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		now := clockAt(12, 0)
 		f := &fakeRates{today: quoteOf("2026-10-06", "2026-10-06")}
-		s := rates.NewService(now, newRates(f, now))
+		s := rates.NewService(now, slog.New(slog.DiscardHandler), newRates(f, now))
 		_, err := s.On(t.Context(), day("2026-10-06"))
 		require.NoError(t, err)
 		f.set(func() { f.today = quoteOf("2026-10-07", "2026-10-07") })
