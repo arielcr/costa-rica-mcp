@@ -263,7 +263,7 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 
 - **A date means the latest value dated that day or before**, because inflation has one value for each month, dated on its last day. Each value has its date and, for a monthly one, its month. When it isn't dated on the day asked, or in the month asked, a note says so. Without a date it is today. **(call)**
 - **A value that is too old isn't given as the latest.** It looks 7 days back for a daily indicator and 75 for the monthly one. The BCCR changes the code when the index changes its base: the former series of inflation, 89638, stopped in October 2026 and still answers. Without this limit, that would turn into an old value presented as the current one. With it, it is `not_found`. **(call)**
-- **A value dated after today is never shown.** On 2026-12-26 the three interest rates already had one for the 27th.
+- **A value dated after today is never shown.** On 2026-12-26 the three interest rates already had one for the 27th. Values out of the range asked are left out. A daily answer that has days but none in the range is `source_unavailable`, because the BCCR didn't answer what was asked. A monthly one can be right, since its days are the last of each month.
 - A range has up to 366 days and returns the values dated in it. One without values is `not_found`. If the last value is older than the limit above, counted from the end of the range, a note says where the values end. **(call)**
 - An answer without values isn't kept, for the reason in 7.3: the BCCR may answer empty once, and `not_found` tells the model not to retry.
 
@@ -388,7 +388,7 @@ A cédula física lookup returns a person's name. It is public data, but it is p
 
 - Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
 - Taxpayer data is only in memory, for up to 12 hours.
-- Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000.
+- Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 
 ## 9. Architecture
 
