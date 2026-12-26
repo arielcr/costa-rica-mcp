@@ -43,17 +43,17 @@ func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, 
 	var r taxpayerRecord
 	err := c.upstream.GetJSON(ctx, "taxpayer", "/fe/ae", url.Values{"identificacion": {number}}, &r)
 	if err != nil {
-		return domain.Taxpayer{}, taxpayerError(err)
+		return domain.Taxpayer{}, c.taxpayerError(ctx, err)
 	}
 	// Without these, an empty value would read as a fact about the taxpayer.
 	if r.Name == "" || r.IDType == "" || r.Situation.Status == "" || r.Activities == nil {
-		return domain.Taxpayer{}, incomplete()
+		return domain.Taxpayer{}, c.incomplete(ctx, "taxpayer")
 	}
 
 	activities := make([]domain.Activity, len(r.Activities))
 	for i, a := range r.Activities {
 		if a.Code == "" || a.State == "" || a.Kind == "" {
-			return domain.Taxpayer{}, incomplete()
+			return domain.Taxpayer{}, c.incomplete(ctx, "taxpayer")
 		}
 		activities[i] = domain.Activity{
 			Code:        a.Code,
@@ -79,7 +79,7 @@ func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, 
 // taxpayerError reads a 404 with Hacienda's own body as no such taxpayer. Any
 // other 404, such as a gateway's after a changed path, is a failure, so that it
 // never reads as "not registered".
-func taxpayerError(err error) error {
+func (c *Client) taxpayerError(ctx context.Context, err error) error {
 	var status *upstream.StatusError
 	if !errors.As(err, &status) {
 		return err
@@ -91,7 +91,7 @@ func taxpayerError(err error) error {
 		return notFound("Hacienda has no taxpayer with that ID. That doesn't mean that the ID or the person " +
 			"doesn't exist. Check the number against the document")
 	}
-	return statusFailure(status)
+	return c.statusFailure(ctx, "taxpayer", status)
 }
 
 // flag reads one of the two codes of a yes or no. Any other is unknown, which

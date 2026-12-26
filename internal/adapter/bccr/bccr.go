@@ -51,6 +51,10 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 	err := c.upstream.GetJSON(ctx, op, path, q, out)
 	var status *upstream.StatusError
 	if errors.As(err, &status) {
+		// upstream has logged every other status of these.
+		if status.Code == http.StatusNotFound {
+			c.upstream.Discarded(ctx, op, upstream.Cause404(status.Body))
+		}
 		return statusFailure(status.Code)
 	}
 	return err
@@ -82,7 +86,8 @@ func unavailable(what string) *domain.Error {
 
 // incomplete is for an answer that was decoded but can't be trusted. It doesn't
 // ask to try again: the answer itself is the problem.
-func incomplete() *domain.Error {
+func (c *Client) incomplete(ctx context.Context, op string) *domain.Error {
+	c.upstream.Discarded(ctx, op, "incomplete answer")
 	return unavailable("answered with incomplete or unexpected data, so none of it is shown. " +
 		"Trying again may not help. The data can be checked with the BCCR")
 }

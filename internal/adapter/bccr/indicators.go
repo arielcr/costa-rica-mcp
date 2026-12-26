@@ -46,13 +46,13 @@ func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to dom
 	}
 	// No values can be an empty list. A missing one is not.
 	if r.OK == nil || r.Data == nil || len(r.Data) > 1 {
-		return domain.Series{}, incomplete()
+		return domain.Series{}, c.incomplete(ctx, "indicator")
 	}
 	var observations []domain.Observation
 	if len(r.Data) == 1 {
 		var ok bool
 		if observations, ok = r.Data[0].observations(s, from, to); !ok {
-			return domain.Series{}, incomplete()
+			return domain.Series{}, c.incomplete(ctx, "indicator")
 		}
 	}
 	return domain.Series{
