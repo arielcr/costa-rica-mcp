@@ -19,7 +19,7 @@ claude mcp add costa-rica -- "$PWD/bin/costa-rica-mcp"
 - A cédula jurídica with a digit too many, such as `2100-0042005`, can pass as a DIMEX: 11 digits fit one, and no official source says how a DIMEX is grouped.
 - IDs with letters can't be looked up yet: Hacienda's lookup doesn't support them.
 - CABYS search results come in Hacienda's order, and the first one may not be the right one.
-- Each client session starts its own server, which asks Hacienda at most 2 times per second. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+- Each client session starts its own server, which asks Hacienda about 2 times per second at most. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
 
 ## Documents
 

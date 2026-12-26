@@ -181,7 +181,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | stdio with a token | Hacienda, then BCCR |
 
 - The next source is tried after `source_unavailable` or `busy`, and also when a source has no rate for a past date (5.2).
-- When every source fails, the result is `source_unavailable` and names each one. The remote server says that historical rates also work locally with a free BCCR token.
+- When every source fails, the result is `source_unavailable` and names each one. If Hacienda is the only source and it is `busy`, the result is `busy`, with its retry time. The remote server says that historical rates also work locally with a free BCCR token.
 - The response names the source that answered. The two are never mixed within one rate.
 - Each source gets up to 14 seconds of the call's 20, waiting included (7.1). A source that hangs takes 8, or 13 after the longest wait for a turn, so there is time left for the next one.
 - Today's rate and history are separate operations, because Hacienda serves them from different endpoints and one can fail alone. In a batch, today's items still work when history is down.

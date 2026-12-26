@@ -533,6 +533,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 | Hacienda down, BCCR has it | the BCCR's, and the source says so |
 | **Hacienda down, BCCR answers without that date** | `source_unavailable` |
 | Hacienda busy, BCCR has it | the BCCR's, and the source says so |
+| Hacienda busy, no other source | `busy`, with its retry time |
 | both down | `source_unavailable` that names both |
 | Hacienda down, no other source | `source_unavailable`, with the hint about a free BCCR token |
 
