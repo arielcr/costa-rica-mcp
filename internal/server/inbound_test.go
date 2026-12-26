@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -259,7 +260,7 @@ func TestManyCallsAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 100 {
 		wg.Go(func() {
-			id := "3101" + strconv.Itoa(100000+i)
+			id := fmt.Sprintf("19876%04d", i) // nobody's: design 8.4
 			r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
 				`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate_id","arguments":{"id":"`+id+`"}}}`))
 			r.Header.Set("Content-Type", "application/json")
