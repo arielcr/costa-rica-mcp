@@ -92,7 +92,7 @@ This one puts everything in one MIT binary, adds the territorial division and ID
 - A tool that can't work isn't registered, so the model never sees it. `get_indicator` exists only when the BCCR source is configured.
 - Every tool has a title and the `readOnlyHint` annotation. `openWorldHint` is false for `find_territory` and `validate_id`, which make no request.
 - Names, fields and descriptions are in English. Descriptions include the Spanish terms people use (tipo de cambio, cédula jurídica, código CABYS, cantón), so a question in Spanish finds its tool. Official names are returned in Spanish, as published. **(call)**
-- Unknown parameters are rejected. The schemas state types, required fields and, in the descriptions, the limits. The limits themselves are checked by the tool, not by the schema, so a wrong value gets the errors of 4.2. The SDK validates the schema before the tool runs, and its failures are plain text and cover the whole call.
+- Unknown parameters are rejected. The schemas state types, required fields and, in the descriptions, the limits. Fixed lists of the whole call (`level`, `type`, `to`, `rate_type`, `indicator`) are enums in the schema, and the SDK's error names the valid values. Every other limit is checked by the tool, not by the schema, so a wrong value gets the errors of 4.2. Inside `items`, everything is checked by the tool, because one bad item can't fail the call. The SDK validates the schema before the tool runs, and its failures are plain text and cover the whole call.
 - Missing data is `null` with a reason, never an empty string.
 
 ### 4.1 Provenance
@@ -120,7 +120,7 @@ Failures return as tool errors that the model can act on. Except for a call that
 | `not_supported` | The input is valid, but the source can't look it up yet | Tell the user why |
 | `source_unavailable` | The source failed, timed out or answered something unusable | Tell the user, or retry after the given time |
 | `busy` | This server is at its own limit towards the source | Retry after the given time |
-| `internal` | A bug. Panics are contained here | Report it |
+| `internal` | A bug. The SDK doesn't contain a panic in a tool, which would end the process for every user, so the server does | Report it |
 
 `not_found` and `source_unavailable` are never confused. "This ID isn't registered" and "Hacienda is down" lead to very different decisions.
 
@@ -224,7 +224,7 @@ The law sets the date by the taxable event (hecho generador), which may not be t
 ### 5.4 Money
 
 - **No `float32` or `float64` holds an amount or a rate, anywhere**, including JSON decoding and tests. Values use `shopspring/decimal`. A test fails if a float type appears in the packages that handle money. **(call)**
-- Amounts come in as a JSON string or number and are read from their raw text. They must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. The SDK may expand a JSON number such as `1e3` to `1000` before the tool sees it, which is exact, so it is accepted. A test sends `1e999999999` through the whole server, SDK included.
+- Amounts come in as a JSON string or number and are read from their raw text. They must match `^\d{1,13}(\.\d{1,5})?$`, the 13 integers and 5 decimals of Hacienda's invoice format. This is checked before the decimal library sees the value, because an exponent such as `1e999999999` can exhaust memory. Thousands separators, decimal commas, signs and exponents are `invalid_input`. The SDK keeps the raw text of a JSON number, except that it expands one such as `1e3` to `1000`, which is exact, so it is accepted. It rejects `1e999999999` by itself, and a test keeps it that way.
 - Amounts and rates go out as JSON strings, so no client rounds them.
 - **Rounding is half-up to 2 decimals, for CRC and USD.** Hacienda defines the same method for invoices: a digit of 5 or more raises the previous one. Its invoice fields carry up to 5 decimals, and the README says that invoicing software should use the rate, which is never rounded, and compute its own lines.
 - USD to CRC multiplies and rounds once. CRC to USD divides and rounds once, directly at 2 decimals.
@@ -234,12 +234,12 @@ Tests cover the boundaries: x.xx4, x.xx5, x.xx49999, 0, the largest amount, and 
 
 ### 5.5 `get_exchange_rate` and `convert_currency`
 
-- A range has up to 92 days, both ends included, and returns only the days the source published. **(call)**
+- A range has up to 92 days, both ends included, and returns only the days the source published. Days that no source has are listed in `missing_dates`, so a gap is never silent. **(call)**
 - `to` is the target currency of the whole call, `USD` or `CRC`. `items` has 1 to 100 entries: `amount`, `currency`, `date` (today when missing) and an optional `ref` of up to 64 characters, returned as is, so the model can match results to invoices.
 - **An item already in the target currency passes through unchanged**, with no rate, and counts in the total. A mixed list of invoices gives one correct total.
 - Each item returns its amount, the converted amount, the rate, `rate_type`, `requested_date`, `rate_date` and its source.
 - **One bad item doesn't discard the rest.** Each has its own result or error. The call is an error only when all of them fail. The total covers the items that worked and says how many didn't.
-- Dates are fetched as ranges. Days that aren't cached are grouped into windows of up to 366 days, each reaching 7 days before and after (never past today) to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
+- Dates are fetched as ranges. Past dates are grouped into windows of up to 366 days, each reaching 7 days before and after (never past today) to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
 
 ### 5.6 `get_indicator`
 
