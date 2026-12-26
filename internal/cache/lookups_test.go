@@ -59,7 +59,7 @@ func (f *fakeHacienda) SearchCabys(_ context.Context, query string) (domain.Caby
 	if err != nil {
 		return domain.CabysPage{}, err
 	}
-	item := domain.CabysItem{Code: code, VATPercent: decimal.NewFromInt(13)}
+	item := domain.CabysItem{Code: code, Description: query, VATPercent: decimal.NewFromInt(13)}
 	return domain.CabysPage{Total: 1, Items: []domain.CabysItem{item}, Source: source}, nil
 }
 
