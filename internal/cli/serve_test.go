@@ -394,9 +394,17 @@ func TestServeProcess(t *testing.T) {
 	}
 	binary := buildBinary(t)
 
-	for _, signal := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
+	// Each with a token, which the log of the start must not have, used or not.
+	for signal, tt := range map[os.Signal]struct {
+		args []string
+		want string
+	}{
+		os.Interrupt:    {nil, "bccr=false"},
+		syscall.SIGTERM: {[]string{"--bccr"}, "bccr=true"},
+	} {
 		t.Run(signal.String(), func(t *testing.T) {
-			p, url := startServe(t, binary, nil, "serve", "--addr", "127.0.0.1:0", "--hacienda-rps", "1")
+			args := append([]string{"serve", "--addr", "127.0.0.1:0", "--hacienda-rps", "1"}, tt.args...)
+			p, url := startServe(t, binary, []string{"BCCR_TOKEN=" + token}, args...)
 			r := httptest.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(goodCall))
 			r.RequestURI = ""
 			r.Header.Set("Content-Type", "application/json")
@@ -414,8 +422,9 @@ func TestServeProcess(t *testing.T) {
 			got := p.log.String()
 			assert.Equal(t, 1, strings.Count(got, "only one instance"), got)
 			assert.Contains(t, got, "version=")
-			assert.Contains(t, got, "bccr=false")
+			assert.Contains(t, got, tt.want)
 			assert.Contains(t, got, "tool call")
+			assert.NotContains(t, got, token)
 		})
 	}
 
