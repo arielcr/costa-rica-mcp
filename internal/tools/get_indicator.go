@@ -56,9 +56,9 @@ func GetIndicator(s IndicatorSource, now func() time.Time) Tool {
 		Description: "Gets an economic indicator from Costa Rica's central bank (Banco Central de Costa Rica, BCCR): " +
 			"tasa_basica_pasiva (tasa básica pasiva, TBP), " +
 			"tasa_politica_monetaria (tasa de política monetaria, TPM), " +
-			"tasa_efectiva_dolares (tasa efectiva en dólares, TED) " +
+			"tasa_efectiva_dolares (tasa efectiva en dólares, TED, an interest rate and not the exchange rate) " +
 			"or inflacion_interanual (inflación interanual, from the consumer price index, IPC). " +
-			"The three rates are daily, in percent. Inflation is the change over twelve months, in percent, " +
+			"The first three are interest rates, in percent, with a value for every day. Inflation is the change over twelve months, in percent, " +
 			"with one value for each month, dated on its last day: for a month's value, ask for its last day. " +
 			"Ask without dates for the latest value, with date for the latest one up to that day, " +
 			"or with from and to for the values of a range of up to 366 days. " +

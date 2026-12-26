@@ -110,7 +110,7 @@ Ask in English or in Spanish. The client picks the tool.
 |---|---|---|
 | `get_exchange_rate` | Buy and sell reference rate of the US dollar: today, one date or up to 92 days | "What is the dollar rate today?" |
 | `convert_currency` | Converts up to 100 amounts between USD and CRC, each with its own date | "What do these five dollar invoices add up to in colones?" |
-| `get_indicator` | Basic passive rate, monetary policy rate, effective dollar rate or year-on-year inflation. Needs a [BCCR token](#bccr-token-optional) | "What is the tasa básica pasiva today?" |
+| `get_indicator` | Three interest rates (tasa básica pasiva, monetary policy rate and effective rate in dollars) or year-on-year inflation. Needs a [BCCR token](#bccr-token-optional) | "What is the tasa básica pasiva today?" |
 | `lookup_taxpayer` | Name, regime, tax status and economic activities of an ID in Hacienda's registry | "What are the economic activities of cédula jurídica 4-000-042149?" |
 | `search_cabys` | Searches the CABYS catalog of goods and services by description | "Which CABYS code is web development?" |
 | `get_cabys` | Description, IVA rate and category path of a 13-digit CABYS code | "What IVA does code 8314100000200 have?" |
@@ -176,15 +176,15 @@ With a token, the server asks the BCCR for those dates. That source is new: it i
 
 With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of the BCCR:
 
-| `indicator` | What it is | Frequency |
+| `indicator` | What it is | A value for |
 |---|---|---|
-| `tasa_basica_pasiva` | Tasa básica pasiva (TBP), in percent | daily |
-| `tasa_politica_monetaria` | Tasa de política monetaria (TPM), in percent | daily |
-| `tasa_efectiva_dolares` | Tasa efectiva en dólares (TED), in percent | daily |
-| `inflacion_interanual` | Change of the consumer price index (IPC) over twelve months, in percent | monthly |
+| `tasa_basica_pasiva` | Tasa básica pasiva (TBP), an interest rate in percent | every day |
+| `tasa_politica_monetaria` | Tasa de política monetaria (TPM), an interest rate in percent | every day |
+| `tasa_efectiva_dolares` | Tasa efectiva en dólares (TED), the effective interest rate in dollars, in percent | every day |
+| `inflacion_interanual` | Change of the consumer price index (IPC) over twelve months, in percent | each month |
 
 - **A date means the latest value dated that day or before.** A month's value of inflation is dated on its last day. When the value isn't of the day asked, or of its month, the result says so.
-- **An old value is never given as the latest.** It looks 7 days back for a daily series and 75 for inflation, and then answers `not_found`. The BCCR replaces a series with another one from time to time, and the former one keeps answering.
+- **An old value is never given as the latest.** It looks 7 days back for an interest rate and 75 for inflation, and then answers `not_found`. The BCCR replaces a series with another one from time to time, and the former one keeps answering.
 - A range has up to 366 days. Values are shown as published, and can be negative. A future date is an error.
 - The server with a token is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
 

@@ -12,7 +12,7 @@ The first public version, v0.1.0.
 - Get the official buy and sell exchange rate of the US dollar, for today, one date or up to 92 days.
 - Convert up to 100 amounts between USD and CRC in one call, each with the rate of its own date. An amount with exactly three decimals, such as `1.500`, is rejected, because it can mean 1500 or 1.50.
 - Set `BCCR_TOKEN` to read rates from the BCCR when Hacienda can't answer or doesn't show today's rate yet. Tested with recorded answers, not yet against the live service.
-- With `BCCR_TOKEN`, get the tasa básica pasiva, the monetary policy rate, the effective dollar rate or the year-on-year inflation, for today, one date or up to 366 days. Tested with recorded answers, not yet against the live service.
+- With `BCCR_TOKEN`, get one of three interest rates, which have a value for every day (tasa básica pasiva, monetary policy rate and effective rate in dollars), or the year-on-year inflation, for today, one date or up to 366 days. Tested with recorded answers, not yet against the live service.
 - Look up a taxpayer by ID in Hacienda's registry.
 - Search the CABYS catalog by description, or get one code with its IVA rate.
 - Find a province, canton or district, by name or code.
