@@ -90,12 +90,14 @@ func fixture(t *testing.T, name string) string {
 func replay(t *testing.T) *fake {
 	t.Helper()
 	recorded := map[string]reply{
-		"/fe/ae?identificacion=4000004017":  ok(fixture(t, "taxpayer.json")),
-		"/fe/ae?identificacion=3101999999":  {http.StatusNotFound, fixture(t, "taxpayer-not-found.json")},
-		"/fe/cabys?q=desarrollo+web&top=25": ok(fixture(t, "cabys-search.json")),
-		"/fe/cabys?q=zzzqqq&top=25":         ok(fixture(t, "cabys-search-empty.json")),
-		"/fe/cabys?codigo=8314100000200":    ok(fixture(t, "cabys-code.json")),
-		"/fe/cabys?codigo=9999999999999":    ok(fixture(t, "cabys-code-unknown.json")),
+		"/fe/ae?identificacion=4000004017":                          ok(fixture(t, "taxpayer.json")),
+		"/fe/ae?identificacion=3101999999":                          {http.StatusNotFound, fixture(t, "taxpayer-not-found.json")},
+		"/fe/cabys?q=desarrollo+web&top=25":                         ok(fixture(t, "cabys-search.json")),
+		"/fe/cabys?q=zzzqqq&top=25":                                 ok(fixture(t, "cabys-search-empty.json")),
+		"/fe/cabys?codigo=8314100000200":                            ok(fixture(t, "cabys-code.json")),
+		"/fe/cabys?codigo=9999999999999":                            ok(fixture(t, "cabys-code-unknown.json")),
+		"/indicadores/tc/dolar":                                     ok(fixture(t, "rate-dolar.json")),
+		"/indicadores/tc/dolar/historico?d=2026-03-14&h=2026-03-18": ok(fixture(t, "rate-history.synthetic.json")),
 	}
 	return serve(t, func(uri string) reply {
 		if r, found := recorded[uri]; found {

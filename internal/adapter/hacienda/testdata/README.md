@@ -21,3 +21,8 @@ Written by hand, not recorded. Provoking these answers would mean misusing the A
 |---|---|
 | `forbidden.synthetic.html` | The 403 page of Hacienda's firewall |
 | `gateway-not-found.synthetic.html` | The 404 page of a gateway in front of the API |
+| `rate-history.synthetic.json` | A 200 of `/indicadores/tc/dolar/historico?d=2026-03-14&h=2026-03-18` |
+
+The history endpoint answered 503 every time it was tried, last on 2026-12-25, and Hacienda doesn't document its answer.
+The shape of `rate-history.synthetic.json` is the one that public projects read, and its rates are made up.
+`TestIntegrationRateHistory` fails when the endpoint first answers, to have it replaced with a recorded one.
