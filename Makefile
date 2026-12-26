@@ -1,4 +1,4 @@
-.PHONY: build test lint integration data image release-check snapshot
+.PHONY: build test lint integration data image release-check snapshot banner demo-gif
 
 # The version that the workflows name too: change them together. `go install`
 # puts it in bin/, and it then builds with whatever Go is on your PATH, even
@@ -40,3 +40,13 @@ release-check: bin/goreleaser
 # published.
 snapshot: bin/goreleaser
 	$(GORELEASER) release --snapshot --clean
+
+# Renders banner.png and banner.es.png from docs/assets/banner.html. It needs
+# Chrome.
+banner:
+	scripts/banner.sh
+
+# Records docs/demo.gif from docs/demo.tape. It needs vhs, jq and claude, signed
+# in. Each run asks the model once and Hacienda two or three times.
+demo-gif:
+	vhs docs/demo.tape

@@ -8,6 +8,7 @@ Issues and pull requests are welcome. The [design](docs/specs/2026-12-25-costa-r
 - [golangci-lint](https://golangci-lint.run) 2.x, for `make lint`. CI uses 2.14.0.
 - Docker, to build the image and for `make snapshot`. `scripts/image-check.sh` also needs `curl` and `jq`.
 - `pdftotext`, from poppler, only to regenerate the territorial data.
+- Chrome, and VHS, only for [the README's pictures](#the-readmes-pictures).
 
 No token or account is needed to build or test.
 
@@ -23,6 +24,8 @@ No token or account is needed to build or test.
 | `make release-check` | Checks `.goreleaser.yaml`. It installs GoReleaser into `bin/` first |
 | `make snapshot` | Builds everything a release does, into `dist/` and Docker, and publishes nothing. It needs Docker |
 | `make data` | Regenerates the territorial division |
+| `make banner` | Renders the banner of each README |
+| `make demo-gif` | Records the README's GIF |
 
 Run `make lint test` before every commit.
 
@@ -77,6 +80,14 @@ To add a law that creates a district or renames a place:
 The program adds districts, and renames any place, a canton or a province too. Adding a canton or a province, or removing a place, needs code.
 
 ## Releasing
+## The README's pictures
+
+`make banner` renders [`docs/assets/banner.html`](docs/assets/banner.html) with Chrome, once in each language: `banner.png` for README.md and `banner.es.png` for README.es.md. It downloads the fonts. `banner.png` is also the repository's social preview, which is uploaded by hand in its settings.
+
+`make demo-gif` records [`docs/demo.tape`](docs/demo.tape) with [VHS](https://github.com/charmbracelet/vhs). It runs a real session of Claude Code, so it needs `claude`, signed in, and `jq`, and it sends two or three requests to Hacienda. The model's words change each time: check the answer before you commit the GIF.
+
+The banner quotes that session. If the GIF changes, change `banner.html` too, the alt texts of both READMEs, and the answer that README.es.md quotes.
+
 
 Only the owner releases. A `v*.*.*` tag runs [the release workflow](.github/workflows/release.yml). It publishes the images, then the GitHub release with its archives, then the Homebrew cask.
 
