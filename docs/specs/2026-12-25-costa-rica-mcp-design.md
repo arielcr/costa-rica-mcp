@@ -180,7 +180,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | stdio | Hacienda |
 | stdio with a token | Hacienda, then BCCR |
 
-- The next source is tried after `source_unavailable`, and also when a source has no rate for a past date (5.2).
+- The next source is tried after `source_unavailable` or `busy`, and also when a source has no rate for a past date (5.2).
 - When every source fails, the result is `source_unavailable` and names each one. The remote server says that historical rates also work locally with a free BCCR token.
 - The response names the source that answered. The two are never mixed within one rate.
 - Each source gets up to 14 seconds of the call's 20, waiting included (7.1). A source that hangs takes 8, or 13 after the longest wait for a turn, so there is time left for the next one.
@@ -355,6 +355,8 @@ If more than one runs:
 - A pause in one instance doesn't stop the others, which keep calling a service that asked to stop.
 - Each has its own cache, so the same question is asked upstream several times.
 - Answers stay correct. Only the protection is lost.
+
+The same happens on a computer, where each client session starts its own process. One person's sessions are far from the 10 per second, so there it is only a known limitation.
 
 Nothing in the process can detect this, so the documentation has to prevent it. The deployment guide and the startup log state the rule. A rolling deploy that overlaps two instances briefly is safe, at 4 per second. Scaling out would need the limiter and the pauses in a shared store, which is out of scope. As a stopgap, the configured rate can be divided by the number of instances.
 

@@ -293,7 +293,7 @@ type Config struct {
 	Burst     int
 	UserAgent string
 	Header    http.Header       // Authorization for the BCCR
-	Transport http.RoundTripper // http.DefaultTransport when nil
+	Transport http.RoundTripper // when nil, one that sends each request only once
 	Log       *slog.Logger
 }
 func New(c Config) *Client
@@ -332,10 +332,10 @@ type Taxpayer struct {
 	ID, Name string; IDType IDType
 	Regime, Status, TaxOffice string
 	Delinquent, NonFiler *bool // moroso, omiso; nil when the source says neither SI nor NO
-	Activities []Activity      // Activity{Code, Description string; Active, Primary bool}
+	Activities []Activity      // Activity{Code, Description string; Active, Primary *bool}
 	Source Source
 }
-type CabysItem struct { Code, Description string; VATPercent decimal.Decimal; Categories []string; State string }
+type CabysItem struct { Code, Description string; VATPercent decimal.Decimal; Categories []string }
 type CabysPage struct { Total int; Items []CabysItem; Source Source }
 
 // package cache
@@ -532,12 +532,13 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 | Saturday the 3rd, missing everywhere | `not_found`, with the 2nd and the 5th, their rates and dates in the message. **Never 462.29 as the answer** |
 | Hacienda down, BCCR has it | the BCCR's, and the source says so |
 | **Hacienda down, BCCR answers without that date** | `source_unavailable` |
+| Hacienda busy, BCCR has it | the BCCR's, and the source says so |
 | both down | `source_unavailable` that names both |
 | Hacienda down, no other source | `source_unavailable`, with the hint about a free BCCR token |
 
 - [ ] **Step 2: Failing test `TestRange`:** 93 days, `from` after `to` and a future `to` are `invalid_input`. A range that ends today joins history and today's rate. **With history down it fails, and today's rate alone isn't returned.** Days missing in Hacienda are filled from the BCCR, each with its own source. If the BCCR is down, a range with a gap fails, because the BCCR might have the day. Days that every source answered without are left out of the result.
 - [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates up to 366 days apart share one. No window is longer than 366 days. The order and repetition of the input don't matter.
-- [ ] **Step 4: Implement.** Every request to a source goes through `Store.Do`, which gives each source its own 14 seconds. With the context of the call instead, the second source would get only what is left of the 20, and its timeout would count as a failure. Windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered.
+- [ ] **Step 4: Implement.** Every request to a source goes through `Store.Do`, which gives each source its own 14 seconds. With the context of the call instead, the second source would get only what is left of the 20, and its timeout would count as a failure. Windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered. Each load makes one request: a second one could start after the 14 seconds, and its bare `DeadlineExceeded` would read as a bug. If the call's own 20 seconds end first, the error names the sources that were tried. The cache's log line takes the source as a parameter, because there are two now.
 - [ ] **Step 5: Failing test `TestCachedRates`:**
   - a published past rate is never requested again, and a missing one is requested again after 1 hour;
   - a window with some cached days requests only the span that isn't;
