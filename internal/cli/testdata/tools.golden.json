@@ -9,12 +9,12 @@
       "additionalProperties": false,
       "properties": {
         "items": {
-          "description": "From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters",
+          "description": "From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. The dot is always the decimal point: one thousand five hundred is 1500, never 1.500, and 1.500,75 is 1500.75. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters",
           "items": {
             "additionalProperties": false,
             "properties": {
               "amount": {
-                "description": "Required. Digits with an optional decimal dot, preferably as a string, such as 1500.75",
+                "description": "Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so don't copy one from a written amount",
                 "type": [
                   "string",
                   "number",
