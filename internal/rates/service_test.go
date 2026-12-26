@@ -202,6 +202,14 @@ func TestOn(t *testing.T) {
 			want:    want{kind: domain.KindSourceUnavailable, source: hacienda, message: []string{"2026-09-28", "7 days"}},
 			asked:   [][]string{{"today"}},
 		},
+		"today, only the buy rate is today's": {
+			date:    "2026-10-06",
+			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-06", "2026-10-05")}},
+			want: want{sell: "462.29", from: hacienda, rateDate: "2026-10-05", note: []string{
+				"buy rate is 455, dated 2026-10-06", "sell rate is 462.29, dated 2026-10-05",
+			}},
+			asked: [][]string{{"today"}},
+		},
 		"today, the sell rate is the old one": {
 			date:    "2026-10-06",
 			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-06", "2026-09-28")}},
@@ -228,6 +236,14 @@ func TestOn(t *testing.T) {
 		"today, one of the two rates is tomorrow's": {
 			date:    "2026-10-06",
 			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-07", "2026-10-06"), days: []domain.Quote{q(hacienda, "2026-10-06", "461")}}},
+			want:    want{sell: "461", from: hacienda},
+			asked:   [][]string{{"history 2026-10-06 2026-10-06", "today"}},
+		},
+		// Sell is the rate of invoices: a future one isn't used, even next to a
+		// buy rate of today.
+		"today, only the sell rate is tomorrow's": {
+			date:    "2026-10-06",
+			sources: []*fake{{name: hacienda, today: mixed(t, "2026-10-06", "2026-10-07"), days: []domain.Quote{q(hacienda, "2026-10-06", "461")}}},
 			want:    want{sell: "461", from: hacienda},
 			asked:   [][]string{{"history 2026-10-06 2026-10-06", "today"}},
 		},

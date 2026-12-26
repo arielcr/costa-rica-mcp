@@ -323,6 +323,10 @@ func TestCachedRatesToday(t *testing.T) {
 				time.Sleep(time.Nanosecond)
 				call()
 				assert.Len(t, f.requests(), 2)
+
+				// A rate dated in the future isn't kept as that day's.
+				_, filed := r.days.Get("2026-10-07")
+				assert.False(t, filed)
 			})
 		})
 	}
