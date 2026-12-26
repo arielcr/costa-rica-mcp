@@ -163,8 +163,8 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 | NITE | 04 | 10 digits |
 
 - With `type`, it answers for that type. Without it, it returns every type that matches. Ten digits fit both a cédula jurídica and a NITE, and the response says that the format can't tell them apart.
-- **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-0234-0567` is `102340567`. The response says so. Without separators, `0102340567` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
-- **Missing digits are never filled in.** `3-101-1234` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
+- **Ten digits that start with 0 are read as a cédula física written with its leading zero**, a form in common use: `01-9876-0543` is `198760543`. The response says so. Without separators, `0198760543` also fits a cédula jurídica and a NITE, and both are listed. A lookup uses the nine digits. **(call)**
+- **Missing digits are never filled in.** `3-101-0000` could be a cédula física without its zeros or a mistyped cédula jurídica, and guessing could return a stranger's name. It is invalid, and the message shows the full form of each. **(call)**
 - **Separators must fall where the type has them**: after digits 1 and 5 in a cédula física (one more with its leading zero), and after 1 and 4 in a cédula jurídica or a NITE. Some or all may be missing. A DIMEX has no usual grouping, so any is accepted except a first group of one digit, which is how a cédula is written. Without this rule, a mistyped ID passes as another one: `100-042005`, a cédula jurídica without its `2-`, would be the cédula física `100042005`, and a lookup could name a stranger. This rule is the server's own, not Hacienda's, and the reason of a rejection says so. **(call)**
 - **Known gap:** `2100-0042005`, a cédula jurídica with a digit too many, passes as a DIMEX, because 11 digits fit one. No official source says how a DIMEX is grouped, so a stricter rule could reject real ones. The README says so.
 - The response shows the normalized value of an ID that fits a type. For one that doesn't, it shows none, and the message says not to retry with the digits alone.
@@ -375,7 +375,7 @@ A cédula física lookup returns a person's name. It is public data, but it is p
 
 - Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
 - Taxpayer data is only in memory, for up to 12 hours.
-- Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository.
+- Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000.
 
 ## 9. Architecture
 

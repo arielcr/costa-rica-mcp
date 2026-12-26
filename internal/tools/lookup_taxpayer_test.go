@@ -138,7 +138,7 @@ func TestLookupTaxpayerFailures(t *testing.T) {
 		err   error
 	}{
 		"letters":        {id: "3-101-A00001", kind: "not_supported"},
-		"digits missing": {id: "3-101-1234", kind: "invalid_input"},
+		"digits missing": {id: "3-101-0000", kind: "invalid_input"},
 		"empty":          {id: "", kind: "invalid_input"},
 		"no such record": {
 			id: "4000004017", kind: "not_found", calls: 1,

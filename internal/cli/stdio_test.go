@@ -78,7 +78,7 @@ func TestStreamErrors(t *testing.T) {
 		stdin io.Reader
 		want  string
 	}{
-		"invalid message": {strings.NewReader(`"112340567"` + "\n"), "costa-rica-mcp: the client sent an invalid message\n"},
+		"invalid message": {strings.NewReader(`"198760543"` + "\n"), "costa-rica-mcp: the client sent an invalid message\n"},
 		"input failure":   {iotest.ErrReader(broken), "costa-rica-mcp: read /dev/stdin: input/output error\n"},
 	}
 	for name, tt := range tests {
@@ -195,7 +195,7 @@ func TestStdioProcess(t *testing.T) {
 		checkProtocol(t, seen.String())
 	})
 
-	for name, message := range map[string]string{"invalid JSON": `{"jsonrpc": nonsense`, "not a message": `"112340567"`} {
+	for name, message := range map[string]string{"invalid JSON": `{"jsonrpc": nonsense`, "not a message": `"198760543"`} {
 		t.Run(name, func(t *testing.T) {
 			cmd, stdin, reader, seen := start(t, initialize, message)
 			require.NoError(t, stdin.Close())
@@ -203,7 +203,7 @@ func TestStdioProcess(t *testing.T) {
 			_ = finish(t, cmd, reader, seen)
 
 			checkProtocol(t, seen.String())
-			assert.NotContains(t, cmd.Stderr.(*bytes.Buffer).String(), "112340567")
+			assert.NotContains(t, cmd.Stderr.(*bytes.Buffer).String(), "198760543")
 		})
 	}
 

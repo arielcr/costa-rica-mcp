@@ -213,7 +213,7 @@ func TestDoTurnsAPanicIntoAnError(t *testing.T) {
 
 		results := together(s, 50, func(context.Context) (string, time.Duration, error) {
 			time.Sleep(time.Second)
-			panic("secret 112340567")
+			panic("secret 198760543")
 		})
 
 		for _, r := range results {
@@ -223,7 +223,7 @@ func TestDoTurnsAPanicIntoAnError(t *testing.T) {
 			var typed *domain.Error
 			assert.NotErrorAs(t, r.err, &typed, "a tool has to log it")
 			assert.ErrorContains(t, r.err, "store_test.go", "the stack says where")
-			assert.NotContains(t, r.err.Error(), "112340567", "the value can hold an ID")
+			assert.NotContains(t, r.err.Error(), "198760543", "the value can hold an ID")
 		}
 
 		v, _, err := s.Do(t.Context(), "key", (&loader{ttl: time.Hour, value: "v"}).load)

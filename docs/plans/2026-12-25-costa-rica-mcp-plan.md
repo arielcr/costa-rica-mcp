@@ -159,21 +159,21 @@ func LookupNumber(raw string) (string, error) // digits for a lookup, or invalid
 
 | Input | Normalized | Types |
 |---|---|---|
-| `1-1234-0567` | `112340567` | fisica |
-| `01-0234-0567` | `102340567`, with `0102340567` in `Written` | fisica, and a note about the leading zero |
-| `0102340567` | the same | fisica, juridica, nite, with the same note and one that says why the other two are listed |
+| `1-9876-0543` | `198760543` | fisica |
+| `01-9876-0543` | `198760543`, with `0198760543` in `Written` | fisica, and a note about the leading zero |
+| `0198760543` | the same | fisica, juridica, nite, with the same note and one that says why the other two are listed |
 | `4-000-004017`, and the same with U+2011 or U+2013 dashes, or with non-breaking spaces | `4000004017` | juridica, nite, and a note that the format can't tell them apart |
 | `3-101-a00001` | `3101A00001` | juridica |
 | `155812345678` | same | dimex |
 | `012345678901` | empty | none |
-| `1-234-567` | empty | none. The reason shows `1-0234-0567` |
-| `3-101-1234` | empty | none. The reason says first that a cédula jurídica has 10 characters, then shows `3-0101-1234` |
+| `1-234-0` | empty | none. The reason shows `1-0234-0000` |
+| `3-101-0000` | empty | none. The reason says first that a cédula jurídica has 10 characters, then shows `3-0101-0000` |
 | `3-101-12345`, `3-10-123456`, `1-12345-0567`, `100-042005`, `100 042005`, `3101-12345`, `3-101-12-345`, `2-100-042-005` | empty | none, because of where the separators are |
-| `2-100-0042005`, `2-0100-042005`, `1-1234-056789`, `2-1000042005` | empty | none, for the same reason. They aren't a DIMEX |
-| `1 1234 0567`, `11234-0567`, `1-12340567`, `4 - 000 - 004017`, `4000-004017`, `4-000004017`, `1558 1234 5678` | the digits | as without separators |
-| `112340567; DROP`, `١٢٣٤٥٦٧٨٩`, empty, `---`, 41 characters, 200 digits | empty | none |
+| `2-100-0042005`, `2-0100-042005`, `1-9876-054321`, `2-1000042005` | empty | none, for the same reason. They aren't a DIMEX |
+| `1 9876 0543`, `19876-0543`, `1-98760543`, `4 - 000 - 004017`, `4000-004017`, `4-000004017`, `1558 1234 5678` | the digits | as without separators |
+| `198760543; DROP`, `١٢٣٤٥٦٧٨٩`, empty, `---`, 41 characters, 200 digits | empty | none |
 
-- [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-0234-0567` gives `102340567`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-1234` and `abc` give `invalid_input`.
+- [ ] **Step 2: Failing test `TestLookupNumber`:** `4-000-004017` gives `4000004017`. `01-9876-0543` gives `198760543`. `3-101-A00001` gives `not_supported` with "Not supported by Hacienda's lookup yet". `3-101-0000` and `abc` give `invalid_input`.
 - [ ] **Step 3: Implement.** Only ASCII digits and letters count. Input over 40 bytes is rejected before anything else.
 - [ ] **Step 4: Verify** with `go test ./internal/domain`.
 - [ ] **Step 5: Commit** `feat(domain): validate national IDs by format`.
@@ -257,11 +257,11 @@ func New(version string, log *slog.Logger, tools ...tools.Tool) *mcp.Server
 ```
 
 - [ ] **Step 1: Failing tests** through `mcp.NewInMemoryTransports`:
-  - `TestValidateID`: `1-1234-0567` returns `valid: true`, type `fisica` and the note that a valid format doesn't prove that the ID exists. `123` returns `valid: false` with a reason and `isError` false. `4000004017` with `type: "juridica"` is valid, and with `type: "fisica"` isn't, with the reason. `0102340567` with `type: "nite"` is valid and shows `0102340567`, not the nine digits. The source is Anexos y Estructuras v4.4, `as_of` `2026-04-22`.
+  - `TestValidateID`: `1-9876-0543` returns `valid: true`, type `fisica` and the note that a valid format doesn't prove that the ID exists. `123` returns `valid: false` with a reason and `isError` false. `4000004017` with `type: "juridica"` is valid, and with `type: "fisica"` isn't, with the reason. `0198760543` with `type: "nite"` is valid and shows `0198760543`, not the nine digits. The source is Anexos y Estructuras v4.4, `as_of` `2026-04-22`.
   - `TestFindTerritory`: Barva as a canton returns 7 districts, a source with the decree's URL and `as_of` `2025-05-30`.
   - `TestErrorsAreJSON`: a handler that returns a `domain.Error` gives `isError`, one text content that decodes to `kind`, `message`, `source` and `retry_after_seconds`, and no structured content. A plain `error` gives `internal` with a generic message, and its text goes to the log only.
   - `TestPanicIsContained`: a tool that panics gives `internal`, and the next call works. The log has the stack and not the panic's value.
-  - `TestLogsHaveNoParameters`: after calling `validate_id` with `1-1234-0567`, the log has the tool's name, duration and outcome, and neither form of the ID.
+  - `TestLogsHaveNoParameters`: after calling `validate_id` with `1-9876-0543`, the log has the tool's name, duration and outcome, and neither form of the ID.
   - `TestToolDefinitions`: `tools/list` of the server that `cli` really wires matches the golden file. `-update` rewrites it.
 - [ ] **Step 2: Run them.** They fail to build.
 - [ ] **Step 3: Implement.** `define` infers the schemas with `jsonschema.For` and one shared `TypeSchemas` map (dates and decimals are strings), sets `ReadOnlyHint`, the title and `OpenWorldHint`, and turns errors into results. One receiving middleware recovers panics, applies the 20 second limit and logs. The server's instructions say what the server covers, that it is unofficial, and to quote the source and date.
@@ -408,7 +408,7 @@ func GetCabys(c CabysCatalog) Tool
 
 - [ ] **Step 1: Failing tests** with fakes that record their calls:
   - `4-000-004017` calls the fake with `4000004017`, and the result shows the ID looked up;
-  - `3-101-A00001` is `not_supported`, `3-101-1234` is `invalid_input`, and neither reaches the fake;
+  - `3-101-A00001` is `not_supported`, `3-101-0000` is `invalid_input`, and neither reaches the fake;
   - each search result has the code, description, IVA percent and top category, and `get_cabys` has the whole path;
   - `limit` defaults to 10, `0` and `26` are `invalid_input`, and `total` stays 36 when 10 are shown;
   - queries of 2 and 101 characters, counted after `domain.Fold` (`"  a"` has one), and `' OR 1=1; <script>`, are `invalid_input` without a call; `diseño (web), 50%` is accepted;

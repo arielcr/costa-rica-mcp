@@ -22,13 +22,13 @@ func TestCanceledCallOfAnUnknownTool(t *testing.T) {
 	cancel()
 
 	res, err := handle(ctx, "tools/call", &mcp.CallToolRequest{
-		Params: &mcp.CallToolParamsRaw{Name: "lookup_112340567"},
+		Params: &mcp.CallToolParamsRaw{Name: "lookup_198760543"},
 	})
 
 	assert.Nil(t, res)
 	assert.Same(t, unknown, err)
 	assert.Contains(t, log.String(), "outcome=canceled")
-	assert.NotContains(t, log.String(), "112340567")
+	assert.NotContains(t, log.String(), "198760543")
 	assert.NotContains(t, log.String(), "tool=")
 	assert.NotContains(t, log.String(), "level=ERROR")
 }

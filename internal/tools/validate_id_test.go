@@ -24,8 +24,8 @@ func TestValidateID(t *testing.T) {
 		notes      int    // besides the one about existence
 	}{
 		"cédula física": {
-			args: map[string]any{"id": "1-1234-0567"}, valid: true,
-			normalized: "112340567", types: []any{fisica},
+			args: map[string]any{"id": "1-9876-0543"}, valid: true,
+			normalized: "198760543", types: []any{fisica},
 		},
 		"fits no type": {
 			args:  map[string]any{"id": "123"},
@@ -41,20 +41,20 @@ func TestValidateID(t *testing.T) {
 			reason: "It isn't a valid Cédula física. It fits: Cédula jurídica, NITE.",
 		},
 		"leading zero": {
-			args: map[string]any{"id": "0102340567"}, valid: true,
-			normalized: "102340567", written: "0102340567", types: []any{fisica, juridica, nite}, notes: 3,
+			args: map[string]any{"id": "0198760543"}, valid: true,
+			normalized: "198760543", written: "0198760543", types: []any{fisica, juridica, nite}, notes: 3,
 		},
 		"leading zero as física": {
-			args: map[string]any{"id": "0102340567", "type": "fisica"}, valid: true,
-			normalized: "102340567", written: "0102340567", types: []any{fisica}, notes: 1,
+			args: map[string]any{"id": "0198760543", "type": "fisica"}, valid: true,
+			normalized: "198760543", written: "0198760543", types: []any{fisica}, notes: 1,
 		},
 		"leading zero as NITE": {
-			args: map[string]any{"id": "0102340567", "type": "nite"}, valid: true,
-			normalized: "0102340567", types: []any{nite},
+			args: map[string]any{"id": "0198760543", "type": "nite"}, valid: true,
+			normalized: "0198760543", types: []any{nite},
 		},
 		"leading zero, asked type does not fit": {
-			args:       map[string]any{"id": "0102340567", "type": "dimex"},
-			normalized: "102340567", written: "0102340567", types: []any{},
+			args:       map[string]any{"id": "0198760543", "type": "dimex"},
+			normalized: "198760543", written: "0198760543", types: []any{},
 			reason: "It isn't a valid DIMEX.", notes: 1,
 		},
 		"asked type of an ID that fits none": {

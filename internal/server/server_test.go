@@ -44,7 +44,7 @@ func offlineTools(t *testing.T) []tools.Tool {
 
 func panicking(s *mcp.Server, _ *slog.Logger) {
 	mcp.AddTool(s, &mcp.Tool{Name: "panics"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
-		panic("the ID is 1-1234-0567")
+		panic("the ID is 1-9876-0543")
 	})
 }
 
@@ -78,7 +78,7 @@ func TestPanicIsContained(t *testing.T) {
 	assert.True(t, res.IsError)
 	require.Len(t, res.Content, 1)
 	assert.Contains(t, res.Content[0].(*mcp.TextContent).Text, `"kind":"internal"`)
-	assert.NotContains(t, res.Content[0].(*mcp.TextContent).Text, "1-1234-0567")
+	assert.NotContains(t, res.Content[0].(*mcp.TextContent).Text, "1-9876-0543")
 
 	res, err = cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "validate_id", Arguments: map[string]any{"id": "4000004017"}})
 	require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestPanicIsContained(t *testing.T) {
 
 	assert.Contains(t, log.String(), "server_test.go", "the stack")
 	assert.Contains(t, log.String(), "outcome=internal")
-	assert.NotContains(t, log.String(), "1-1234-0567")
+	assert.NotContains(t, log.String(), "1-9876-0543")
 }
 
 func TestLogsHaveNoParameters(t *testing.T) {
@@ -95,10 +95,10 @@ func TestLogsHaveNoParameters(t *testing.T) {
 		args    map[string]any
 		outcome string
 	}{
-		"success":       {"validate_id", map[string]any{"id": "1-1234-0567"}, "ok"},
-		"tool error":    {"find_territory", map[string]any{"query": "112340567"}, "not_found"},
-		"wrong type":    {"validate_id", map[string]any{"id": 112340567}, "invalid_arguments"},
-		"unknown field": {"validate_id", map[string]any{"id": "1-1234-0567", "112340567": true}, "invalid_arguments"},
+		"success":       {"validate_id", map[string]any{"id": "1-9876-0543"}, "ok"},
+		"tool error":    {"find_territory", map[string]any{"query": "198760543"}, "not_found"},
+		"wrong type":    {"validate_id", map[string]any{"id": 198760543}, "invalid_arguments"},
+		"unknown field": {"validate_id", map[string]any{"id": "1-9876-0543", "198760543": true}, "invalid_arguments"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -112,8 +112,8 @@ func TestLogsHaveNoParameters(t *testing.T) {
 			assert.Contains(t, lines[0], "tool="+tt.tool+" ")
 			assert.Contains(t, lines[0], "duration=")
 			assert.Contains(t, lines[0], "outcome="+tt.outcome)
-			assert.NotContains(t, lines[0], "112340567")
-			assert.NotContains(t, lines[0], "1-1234-0567")
+			assert.NotContains(t, lines[0], "198760543")
+			assert.NotContains(t, lines[0], "1-9876-0543")
 		})
 	}
 }
@@ -121,11 +121,11 @@ func TestLogsHaveNoParameters(t *testing.T) {
 func TestLogsOfAnUnknownTool(t *testing.T) {
 	cs, log := connect(t, offlineTools(t)...)
 
-	_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "lookup_112340567"})
+	_, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "lookup_198760543"})
 
 	require.Error(t, err)
 	assert.Contains(t, log.String(), "outcome=unknown_tool")
-	assert.NotContains(t, log.String(), "112340567")
+	assert.NotContains(t, log.String(), "198760543")
 	assert.NotContains(t, log.String(), "tool=")
 }
 

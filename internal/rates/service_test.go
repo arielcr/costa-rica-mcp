@@ -66,7 +66,7 @@ func (f *fake) ask(ctx context.Context, what string) error {
 	f.asked = append(f.asked, what)
 	f.mu.Unlock()
 	if f.panics {
-		panic("secret 112340567")
+		panic("secret 198760543")
 	}
 	select {
 	case <-ctx.Done():
@@ -906,7 +906,7 @@ func TestLookupContainsAPanic(t *testing.T) {
 		var typed *domain.Error
 		assert.NotErrorAs(t, err, &typed, "a tool has to log it")
 		assert.ErrorContains(t, err, "service_test.go", "the stack says where")
-		assert.NotContains(t, err.Error(), "112340567", "the value can hold an ID")
+		assert.NotContains(t, err.Error(), "198760543", "the value can hold an ID")
 	}
 	assert.Equal(t, domain.KindInvalidInput, domain.KindOf(got[dates[2]].err))
 }

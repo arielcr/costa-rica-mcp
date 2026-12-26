@@ -109,7 +109,7 @@ func TestInstructionsNameNoTool(t *testing.T) {
 
 func TestResultsFitTheirSchema(t *testing.T) {
 	samples := map[string][]map[string]any{
-		"validate_id": {{"id": "0102340567"}, {"id": "123"}},
+		"validate_id": {{"id": "0198760543"}, {"id": "123"}},
 		// A district created by a later law has the date of the law.
 		"find_territory":  {{"query": "Barva"}, {"query": "Puerto Jiménez"}, {}},
 		"lookup_taxpayer": {{"id": "4-000-004017"}},

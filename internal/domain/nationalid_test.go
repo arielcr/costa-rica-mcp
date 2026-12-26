@@ -30,15 +30,15 @@ func TestCheckID(t *testing.T) {
 		notes      []string
 		reason     []string // parts the reason must have, none if the ID is valid
 	}{
-		{name: "física", raw: "1-1234-0567", normalized: "112340567", types: []IDType{IDFisica}},
+		{name: "física", raw: "1-9876-0543", normalized: "198760543", types: []IDType{IDFisica}},
 		{
-			name: "física with its leading zero", raw: "01-0234-0567",
-			normalized: "102340567", written: "0102340567",
+			name: "física with its leading zero", raw: "01-9876-0543",
+			normalized: "198760543", written: "0198760543",
 			types: []IDType{IDFisica}, notes: []string{zeroNote},
 		},
 		{
-			name: "leading zero without separators", raw: "0102340567",
-			normalized: "102340567", written: "0102340567",
+			name: "leading zero without separators", raw: "0198760543",
+			normalized: "198760543", written: "0198760543",
 			types: []IDType{IDFisica, IDJuridica, IDNITE},
 			notes: []string{zeroNote, asWritten, bothNote},
 		},
@@ -55,19 +55,19 @@ func TestCheckID(t *testing.T) {
 		{name: "DIMEX of 11", raw: "15581234567", normalized: "15581234567", types: []IDType{IDDIMEX}},
 		{name: "DIMEX of 12", raw: "155812345678", normalized: "155812345678", types: []IDType{IDDIMEX}},
 
-		{name: "cut after the province only", raw: "1-12340567", normalized: "112340567", types: []IDType{IDFisica}},
-		{name: "cut before the entry only", raw: "11234-0567", normalized: "112340567", types: []IDType{IDFisica}},
+		{name: "cut after the province only", raw: "1-98760543", normalized: "198760543", types: []IDType{IDFisica}},
+		{name: "cut before the entry only", raw: "19876-0543", normalized: "198760543", types: []IDType{IDFisica}},
 		{name: "jurídica cut after 4", raw: "4000-004017", normalized: "4000004017", types: juridicaOrNITE, notes: []string{bothNote}},
 		{name: "jurídica cut after 1", raw: "4-000004017", normalized: "4000004017", types: juridicaOrNITE, notes: []string{bothNote}},
-		{name: "spaced física", raw: "1 1234 0567", normalized: "112340567", types: []IDType{IDFisica}},
+		{name: "spaced física", raw: "1 9876 0543", normalized: "198760543", types: []IDType{IDFisica}},
 		{name: "spaced jurídica", raw: "4 - 000 - 004017", normalized: "4000004017", types: juridicaOrNITE, notes: []string{bothNote}},
 		{name: "spaced DIMEX", raw: "1558 1234 5678", normalized: "155812345678", types: []IDType{IDDIMEX}},
 		{
-			name: "leading zero grouped as a jurídica", raw: "0-102-340567",
-			normalized: "0102340567", types: juridicaOrNITE, notes: []string{bothNote},
+			name: "leading zero grouped as a jurídica", raw: "0-198-760543",
+			normalized: "0198760543", types: juridicaOrNITE, notes: []string{bothNote},
 		},
 		{name: "known gap: jurídica with a digit too many", raw: "2100-0042005", normalized: "21000042005", types: []IDType{IDDIMEX}},
-		{name: "40 characters", raw: "1-1234-0567" + strings.Repeat(" ", 29), normalized: "112340567", types: []IDType{IDFisica}},
+		{name: "40 characters", raw: "1-9876-0543" + strings.Repeat(" ", 29), normalized: "198760543", types: []IDType{IDFisica}},
 
 		{name: "jurídica that lost a digit", raw: "3-101-12345", reason: misplaced},
 		{name: "digit moved between groups", raw: "3-10-123456", reason: misplaced},
@@ -80,21 +80,21 @@ func TestCheckID(t *testing.T) {
 		{name: "extra cut in a jurídica", raw: "2-100-042-005", reason: misplaced},
 		{name: "jurídica with a zero too many", raw: "2-100-0042005", reason: misplaced},
 		{name: "jurídica grouped with a zero too many", raw: "2-0100-042005", reason: misplaced},
-		{name: "física with two digits too many", raw: "1-1234-056789", reason: misplaced},
+		{name: "física with two digits too many", raw: "1-9876-054321", reason: misplaced},
 		{name: "one digit first is not a DIMEX", raw: "2-1000042005", reason: misplaced},
 
 		{name: "12 digits from 0", raw: "012345678901", reason: []string{"9 digits", "11 or 12 digits"}},
-		{name: "física without zeros", raw: "1-234-567", reason: []string{juridicaFirst, "make this 1-0234-0567: don't look that up"}},
-		{name: "short jurídica or física", raw: "3-101-1234", reason: []string{juridicaFirst, "make this 3-0101-1234: don't look that up"}},
-		{name: "short, not grouped as a jurídica", raw: "1-23-567", reason: []string{"make this 1-0023-0567"}},
-		{name: "first group with its zero", raw: "01-234-0567", reason: []string{juridicaFirst, "make this 1-0234-0567"}},
+		{name: "física without zeros", raw: "1-234-0", reason: []string{juridicaFirst, "make this 1-0234-0000: don't look that up"}},
+		{name: "short jurídica or física", raw: "3-101-0000", reason: []string{juridicaFirst, "make this 3-0101-0000: don't look that up"}},
+		{name: "short, not grouped as a jurídica", raw: "1-23-0", reason: []string{"make this 1-0023-0000"}},
+		{name: "first group with its zero", raw: "01-234-0000", reason: []string{juridicaFirst, "make this 1-0234-0000"}},
 		{name: "three groups, too long to pad", raw: "3-10-12345", reason: []string{"It fits no ID type. Cédula física:"}},
-		{name: "punctuation", raw: "112340567; DROP", reason: []string{"only the letters A to Z and digits"}},
-		{name: "dots", raw: "1.1234.0567", reason: []string{"spaces or dashes"}},
+		{name: "punctuation", raw: "198760543; DROP", reason: []string{"only the letters A to Z and digits"}},
+		{name: "dots", raw: "1.9876.0543", reason: []string{"spaces or dashes"}},
 		{name: "Arabic digits", raw: "١٢٣٤٥٦٧٨٩", reason: []string{"only the letters A to Z and digits"}},
 		{name: "empty", raw: "", reason: []string{"The ID is empty."}},
 		{name: "only separators", raw: " --- ", reason: []string{"The ID is empty."}},
-		{name: "41 characters", raw: "1-1234-0567" + strings.Repeat(" ", 30), reason: []string{"too long to be an ID"}},
+		{name: "41 characters", raw: "1-9876-0543" + strings.Repeat(" ", 30), reason: []string{"too long to be an ID"}},
 		{name: "200 digits", raw: strings.Repeat("1", 200), reason: []string{"too long to be an ID"}},
 	}
 	for _, tt := range tests {
@@ -131,13 +131,13 @@ func TestLookupNumber(t *testing.T) {
 		source  string
 	}{
 		{raw: "4-000-004017", want: "4000004017"},
-		{raw: "01-0234-0567", want: "102340567"},
+		{raw: "01-9876-0543", want: "198760543"},
 		{
 			raw: "3-101-A00001", kind: KindNotSupported, source: "Ministerio de Hacienda",
 			message: "Not supported by Hacienda's lookup yet. Only new cédulas jurídicas have letters. " +
 				"Check that no letter here is a label or an O typed for a 0.",
 		},
-		{raw: "3-101-1234", kind: KindInvalidInput, message: CheckID("3-101-1234").Reason},
+		{raw: "3-101-0000", kind: KindInvalidInput, message: CheckID("3-101-0000").Reason},
 		{raw: "3-101-12345", kind: KindInvalidInput, message: CheckID("3-101-12345").Reason},
 		{raw: "abc", kind: KindInvalidInput, message: CheckID("abc").Reason},
 	}
@@ -172,9 +172,9 @@ func TestOnly(t *testing.T) {
 		"fits":                     {raw: "4000004017", typ: IDNITE, normalized: "4000004017", types: []IDType{IDNITE}},
 		"fits, with letters":       {raw: "4000ABC017", typ: IDJuridica, normalized: "4000ABC017", types: []IDType{IDJuridica}, notes: 1},
 		"does not fit":             {raw: "4000004017", typ: IDDIMEX, normalized: "4000004017", reason: "It isn't a valid DIMEX. It fits: Cédula jurídica, NITE."},
-		"leading zero, as written": {raw: "0102340567", typ: IDJuridica, normalized: "0102340567", types: []IDType{IDJuridica}},
-		"leading zero, as física":  {raw: "0102340567", typ: IDFisica, normalized: "102340567", written: "0102340567", types: []IDType{IDFisica}, notes: 1},
-		"leading zero, no fit":     {raw: "0102340567", typ: IDDIMEX, normalized: "102340567", written: "0102340567", notes: 1, reason: "It isn't a valid DIMEX."},
+		"leading zero, as written": {raw: "0198760543", typ: IDJuridica, normalized: "0198760543", types: []IDType{IDJuridica}},
+		"leading zero, as física":  {raw: "0198760543", typ: IDFisica, normalized: "198760543", written: "0198760543", types: []IDType{IDFisica}, notes: 1},
+		"leading zero, no fit":     {raw: "0198760543", typ: IDDIMEX, normalized: "198760543", written: "0198760543", notes: 1, reason: "It isn't a valid DIMEX."},
 		"fits none":                {raw: "123", typ: IDFisica, reason: "It fits no ID type."},
 	}
 	for name, tt := range tests {
