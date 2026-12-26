@@ -174,7 +174,7 @@ make lint test
 Two more places name every tool, and `make lint test` doesn't check them:
 
 - `scripts/image-check.sh` expects the exact list of names from the Docker image. CI runs it, on pull requests and on `main`, so CI fails without the new name. `make image && scripts/image-check.sh` checks it on your computer.
-- `README.md` has the table of tools, and `docs/deployment.md` shows the list that a new deployment answers.
+- `README.md` and `README.es.md` have the table of tools, and `docs/deployment.md` shows the list that a new deployment answers.
 
 Add a line to `CHANGELOG.md` too. Before you send it, try the tool in a real MCP client and ask a question in your own words. A description that misleads the model doesn't show in any test.
 

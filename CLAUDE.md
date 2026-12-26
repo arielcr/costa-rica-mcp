@@ -41,6 +41,6 @@ Open-source MCP server in Go that gives AI agents official Costa Rican public da
 
 ## Repository
 
-- English everywhere, except official names and the README's "En español" section.
+- English everywhere, except official names and `README.es.md`. A change to one README goes to the other in the same commit.
 - Conventional commits, one logical step each.
 - Never commit credentials or local paths.

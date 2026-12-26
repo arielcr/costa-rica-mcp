@@ -48,7 +48,8 @@ A [workflow](.github/workflows/integration.yml) runs them every Monday, never on
 - Idiomatic Go. An interface is declared by its consumer, and only when a test or a second implementation needs it. No speculative options or helpers.
 - Comments explain why, not what.
 - Logs never hold parameters, results, IDs, names, clients' IP addresses or tokens. In stdio mode, only the protocol writes to stdout.
-- English everywhere, except official names and the README's "En español" section.
+- English everywhere, except official names and `README.es.md`.
+- [README.md](README.md) and [README.es.md](README.es.md) say the same in two languages. A change to one goes to the other in the same commit. The Spanish one says "usted", and it is written, not translated word for word.
 - [Conventional commits](https://www.conventionalcommits.org), one logical step each.
 
 ## Data rules
@@ -75,7 +76,7 @@ To add a law that creates a district or renames a place:
 2. Add the law to `amendments.json`: its name, publication date, the URL of that document, and `add` or `rename` by code. Update `checked` too, with the day and what you compared the result with.
 3. Run `make data`.
 4. Run `go test ./...` and update what the law changes: the counts, the laws, the documents, their dates and the day checked, in [`territory_test.go`](internal/territory/territory_test.go), [`find_territory_test.go`](internal/tools/find_territory_test.go) and [`parse_test.go`](scripts/territory/parse_test.go).
-5. Update the row of the territorial division in the README's "Sources and dates", and the changelog.
+5. Update the row of the territorial division in both READMEs, in "Sources and dates" and in "Fuentes y fechas", and the changelog.
 
 The program adds districts, and renames any place, a canton or a province too. Adding a canton or a province, or removing a place, needs code.
 
