@@ -46,7 +46,7 @@ func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, 
 		return domain.Taxpayer{}, taxpayerError(err)
 	}
 	// Without these, an empty value would read as a fact about the taxpayer.
-	if r.Name == "" || r.Situation.Status == "" || r.Activities == nil {
+	if r.Name == "" || r.IDType == "" || r.Situation.Status == "" || r.Activities == nil {
 		return domain.Taxpayer{}, incomplete()
 	}
 
@@ -58,8 +58,8 @@ func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, 
 		activities[i] = domain.Activity{
 			Code:        a.Code,
 			Description: a.Description,
-			Active:      a.State == "A",
-			Primary:     a.Kind == "P",
+			Active:      flag(a.State, "A", "I"),
+			Primary:     flag(a.Kind, "P", "S"),
 		}
 	}
 	return domain.Taxpayer{
@@ -69,8 +69,8 @@ func (c *Client) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, 
 		Regime:     r.Regime.Description,
 		Status:     r.Situation.Status,
 		TaxOffice:  r.Situation.TaxOffice,
-		Delinquent: yesNo(r.Situation.Delinquent),
-		NonFiler:   yesNo(r.Situation.NonFiler),
+		Delinquent: flag(r.Situation.Delinquent, "SI", "NO"),
+		NonFiler:   flag(r.Situation.NonFiler, "SI", "NO"),
 		Activities: activities,
 		Source:     source("Taxpayer registration, tax status and economic activities"),
 	}, nil
@@ -94,12 +94,13 @@ func taxpayerError(err error) error {
 	return statusFailure(status)
 }
 
-// yesNo reads SI and NO. Anything else is unknown, which isn't the same as no.
-func yesNo(s string) *bool {
-	switch s {
-	case "SI":
+// flag reads one of the two codes of a yes or no. Any other is unknown, which
+// isn't the same as no.
+func flag(code, yes, no string) *bool {
+	switch code {
+	case yes:
 		return new(true)
-	case "NO":
+	case no:
 		return new(false)
 	}
 	return nil

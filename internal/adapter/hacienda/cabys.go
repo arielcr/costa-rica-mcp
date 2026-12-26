@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/shopspring/decimal"
 
@@ -13,7 +15,7 @@ import (
 
 // searchSize is how many matches a search asks for, whatever the caller shows,
 // so that one cached answer serves every limit.
-const searchSize = "25"
+const searchSize = 25
 
 const cabysReference = "CABYS catalog of goods and services, with the IVA rate of each"
 
@@ -23,11 +25,11 @@ type searchRecord struct {
 }
 
 type itemRecord struct {
-	Code        string      `json:"codigo"`
-	Description string      `json:"descripcion"`
-	Categories  []string    `json:"categorias"`
-	Tax         json.Number `json:"impuesto"` // as text: a rate is never a float
-	State       string      `json:"estado"`
+	Code        string          `json:"codigo"`
+	Description string          `json:"descripcion"`
+	Categories  []string        `json:"categorias"`
+	Tax         json.RawMessage `json:"impuesto"` // as sent: a rate is never a float
+	State       string          `json:"estado"`
 }
 
 func (r *searchRecord) UnmarshalJSON(b []byte) error {
@@ -38,12 +40,14 @@ func (r *searchRecord) UnmarshalJSON(b []byte) error {
 // SearchCabys returns the first matches of query in Hacienda's order.
 func (c *Client) SearchCabys(ctx context.Context, query string) (domain.CabysPage, error) {
 	var r searchRecord
-	q := url.Values{"q": {query}, "top": {searchSize}}
+	q := url.Values{"q": {query}, "top": {strconv.Itoa(searchSize)}}
 	if err := c.get(ctx, "cabys-search", "/fe/cabys", q, &r); err != nil {
 		return domain.CabysPage{}, err
 	}
 	// A missing total or list would read as "nothing matches".
-	if r.Total == nil || r.Items == nil || *r.Total < len(r.Items) || *r.Total > 0 && len(r.Items) == 0 {
+	// More items than were asked for isn't an answer to this request.
+	if r.Total == nil || r.Items == nil || len(r.Items) > searchSize ||
+		*r.Total < len(r.Items) || *r.Total > 0 && len(r.Items) == 0 {
 		return domain.CabysPage{}, incomplete()
 	}
 
@@ -80,8 +84,8 @@ func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, 
 }
 
 func (r itemRecord) item() (domain.CabysItem, error) {
-	vat, err := decimal.NewFromString(r.Tax.String())
-	if err != nil || r.Code == "" || r.Description == "" || len(r.Categories) == 0 {
+	vat, ok := vatPercent(r.Tax)
+	if !ok || r.Code == "" || r.Description == "" || len(r.Categories) == 0 || slices.Contains(r.Categories, "") {
 		return domain.CabysItem{}, incomplete()
 	}
 	return domain.CabysItem{
@@ -93,4 +97,20 @@ func (r itemRecord) item() (domain.CabysItem, error) {
 		Categories: slices.Compact(r.Categories),
 		State:      r.State,
 	}, nil
+}
+
+// vatPercent reads a rate that can be one: a plain JSON number from 0 to 100.
+// The exponent form is refused before anything is compared, because a huge
+// exponent makes a comparison huge too.
+func vatPercent(raw json.RawMessage) (decimal.Decimal, bool) {
+	text := string(raw)
+	if strings.ContainsAny(text, "eE") {
+		return decimal.Decimal{}, false
+	}
+	// A string, a null or a missing field doesn't parse.
+	vat, err := decimal.NewFromString(text)
+	if err != nil || vat.IsNegative() || vat.GreaterThan(decimal.NewFromInt(100)) {
+		return decimal.Decimal{}, false
+	}
+	return vat, true
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,7 +101,7 @@ func item(code, tax string) string {
 }
 
 func TestCabysItemKeepsTheRateAndTheTexts(t *testing.T) {
-	for _, tax := range []string{"0", "0.5", "13", "4"} {
+	for _, tax := range []string{"0", "0.5", "1", "13", "4", "100"} {
 		t.Run(tax, func(t *testing.T) {
 			got, _, err := always(t, ok("["+item(webCode, tax)+"]")).CabysItem(context.Background(), webCode)
 
@@ -114,11 +115,20 @@ func TestCabysItemKeepsTheRateAndTheTexts(t *testing.T) {
 
 // Items that must never be shown.
 var brokenItems = map[string]string{
-	"no rate":        `{"codigo":"8314100000200","descripcion":"x","categorias":["a"]}`,
-	"a null rate":    item(webCode, "null"),
-	"no code":        `{"descripcion":"x","categorias":["a"],"impuesto":13}`,
-	"no description": `{"codigo":"8314100000200","categorias":["a"],"impuesto":13}`,
-	"no categories":  `{"codigo":"8314100000200","descripcion":"x","impuesto":13}`,
+	"no rate":           `{"codigo":"8314100000200","descripcion":"x","categorias":["a"]}`,
+	"a null rate":       item(webCode, "null"),
+	"no code":           `{"descripcion":"x","categorias":["a"],"impuesto":13}`,
+	"no description":    `{"codigo":"8314100000200","categorias":["a"],"impuesto":13}`,
+	"no categories":     `{"codigo":"8314100000200","descripcion":"x","impuesto":13}`,
+	"a null category":   `{"codigo":"8314100000200","descripcion":"x","categorias":[null],"impuesto":13}`,
+	"an empty category": `{"codigo":"8314100000200","descripcion":"x","categorias":["a",""],"impuesto":13}`,
+	"a negative rate":   item(webCode, "-13"),
+	"a rate over 100":   item(webCode, "100.01"),
+	"a rate of 1300":    item(webCode, "1300"),
+	"a quoted rate":     item(webCode, `"13"`),
+	"an exponent":       item(webCode, "1e1"),
+	"a huge exponent":   item(webCode, "1e999999999"),
+	"a tiny exponent":   item(webCode, "1E-999999999"),
 }
 
 func TestCabysFailures(t *testing.T) {
@@ -130,6 +140,7 @@ func TestCabysFailures(t *testing.T) {
 		"null":                 ok(`null`),
 		"a total too small":    ok(`{"total":0,"cabys":[` + item(webCode, "13") + `]}`),
 		"matches but no items": ok(`{"total":3,"cabys":[]}`),
+		"more than 25 items":   ok(`{"total":26,"cabys":[` + strings.Repeat(item(webCode, "13")+",", 25) + item(webCode, "13") + `]}`),
 	}
 	code := map[string]reply{
 		"null":         ok(`null`),
@@ -151,7 +162,7 @@ func TestCabysFailures(t *testing.T) {
 		case r.status != 200:
 			return fmt.Sprintf("unexpected status (%d)", r.status)
 		case name == "an envelope in a 200":
-			return "Ministerio de Hacienda"
+			return "didn't give a usable answer"
 		}
 		return incomplete
 	}

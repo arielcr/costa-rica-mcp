@@ -40,7 +40,7 @@ func TestTaxpayer(t *testing.T) {
 		TaxOffice:  "Dirección de Grandes Contribuyentes Nacionales",
 		Delinquent: new(false),
 		NonFiler:   new(false),
-		Activities: []domain.Activity{{Code: "6411.0", Description: "Banca central", Active: true, Primary: true}},
+		Activities: []domain.Activity{{Code: "6411.0", Description: "Banca central", Active: new(true), Primary: new(true)}},
 	}, got)
 }
 
@@ -77,7 +77,15 @@ func TestTaxpayerReadsFlagsAndCodes(t *testing.T) {
 			body: record("03", "NO", "NO", `{"estado":"I","tipo":"S","codigo":"1.0","descripcion":"x"}`),
 			want: domain.Taxpayer{
 				IDType: domain.IDDIMEX, Delinquent: new(false), NonFiler: new(false),
-				Activities: []domain.Activity{{Code: "1.0", Description: "x"}},
+				Activities: []domain.Activity{{Code: "1.0", Description: "x", Active: new(false), Primary: new(false)}},
+			},
+		},
+		{
+			name: "an unknown state or kind of activity is unknown, not no",
+			body: record("02", "NO", "NO", `{"estado":"X","tipo":"a","codigo":"1.0"}`),
+			want: domain.Taxpayer{
+				IDType: domain.IDJuridica, Delinquent: new(false), NonFiler: new(false),
+				Activities: []domain.Activity{{Code: "1.0"}},
 			},
 		},
 	}
@@ -98,7 +106,9 @@ func TestTaxpayerFailures(t *testing.T) {
 	const (
 		notFound   = "Hacienda has no taxpayer with that ID. That doesn't mean that the ID or the person doesn't exist"
 		status     = "unexpected status"
-		incomplete = "incomplete or unexpected data"
+		incomplete = "incomplete or unexpected data, so none of it is shown. Trying again may not help. " +
+			"The data can be checked with Hacienda"
+		unusable = "didn't give a usable answer"
 	)
 	unavailable := domain.KindSourceUnavailable
 	tests := []struct {
@@ -113,13 +123,14 @@ func TestTaxpayerFailures(t *testing.T) {
 		{"an empty 404", reply{status: 404}, unavailable, status + " (404)"},
 		{"bad request", reply{400, `{"code":400,"status":"Bad Request"}`}, unavailable, status + " (400)"},
 		{"server error", reply{500, `{"error":"Not found"}`}, unavailable, status + " (500)"},
-		{"the firewall", reply{403, fixture(t, "forbidden.synthetic.html")}, unavailable, "Hacienda"},
-		{"an envelope in a 200", ok(`{"code":503,"status":"Service unavailable"}`), unavailable, "Hacienda"},
-		{"a page in a 200", ok("<html></html>"), unavailable, "Hacienda"},
+		{"the firewall", reply{403, fixture(t, "forbidden.synthetic.html")}, unavailable, "refused this request"},
+		{"an envelope in a 200", ok(`{"code":503,"status":"Service unavailable"}`), unavailable, unusable},
+		{"a page in a 200", ok("<html></html>"), unavailable, unusable},
 		{"null", ok("null"), unavailable, incomplete},
 		{"no name", ok(`{"tipoIdentificacion":"02","situacion":{"estado":"Inscrito"},"actividades":[]}`), unavailable, incomplete},
-		{"no situation", ok(`{"nombre":"EXAMPLE","actividades":[]}`), unavailable, incomplete},
-		{"no activities", ok(`{"nombre":"EXAMPLE","situacion":{"estado":"Inscrito"}}`), unavailable, incomplete},
+		{"no ID type", ok(`{"nombre":"EXAMPLE","situacion":{"estado":"Inscrito"},"actividades":[]}`), unavailable, incomplete},
+		{"no situation", ok(`{"nombre":"EXAMPLE","tipoIdentificacion":"02","actividades":[]}`), unavailable, incomplete},
+		{"no activities", ok(`{"nombre":"EXAMPLE","tipoIdentificacion":"02","situacion":{"estado":"Inscrito"}}`), unavailable, incomplete},
 		{"activity without code", ok(record("02", "NO", "NO", `{"estado":"A","tipo":"P"}`)), unavailable, incomplete},
 		{"activity without state", ok(record("02", "NO", "NO", `{"tipo":"P","codigo":"1.0"}`)), unavailable, incomplete},
 		{"activity without kind", ok(record("02", "NO", "NO", `{"estado":"A","codigo":"1.0"}`)), unavailable, incomplete},
@@ -158,7 +169,7 @@ func TestNetworkErrorKeepsTheIDToItself(t *testing.T) {
 
 	_, err := c.Taxpayer(context.Background(), bccr)
 
-	assertFailure(t, err, domain.KindSourceUnavailable, "Hacienda")
+	assertFailure(t, err, domain.KindSourceUnavailable, "didn't give a usable answer")
 	assert.NotContains(t, err.Error(), bccr)
 	assert.Contains(t, log.String(), "connection error")
 	assert.NotContains(t, log.String(), bccr)

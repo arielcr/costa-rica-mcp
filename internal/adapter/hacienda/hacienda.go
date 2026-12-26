@@ -50,9 +50,15 @@ func unavailable(what string) *domain.Error {
 
 // incomplete is for an answer that was decoded but can't be trusted. It isn't
 // counted towards a pause, because anyone could ask for the same bad record
-// again and again.
+// again and again. It doesn't ask to try again: the record itself is the
+// problem, and each repeat costs a request.
 func incomplete() *domain.Error {
-	return unavailable("answered with incomplete or unexpected data, so none of it is shown")
+	return &domain.Error{
+		Kind: domain.KindSourceUnavailable,
+		Message: domain.Hacienda + " answered with incomplete or unexpected data, so none of it is shown. " +
+			"Trying again may not help. The data can be checked with Hacienda",
+		Source: domain.Hacienda,
+	}
 }
 
 func notFound(message string) *domain.Error {

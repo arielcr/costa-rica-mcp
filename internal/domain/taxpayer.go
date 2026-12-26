@@ -21,6 +21,7 @@ type Taxpayer struct {
 type Activity struct {
 	Code        string
 	Description string
-	Active      bool
-	Primary     bool // the main one
+	// Active and Primary, the main one, are nil when the source's code for them
+	// isn't a known one.
+	Active, Primary *bool
 }
