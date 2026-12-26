@@ -74,8 +74,8 @@ func TestIntegrationRateHistory(t *testing.T) {
 	assert.NotEmpty(t, got)
 }
 
-// The range ends in the middle of a month, which shows that the BCCR leaves out
-// that month's value: it is dated on its last day.
+// The range ends in the middle of a month, whose value is dated on its last day
+// and so isn't one of the range.
 func TestIntegrationIndicator(t *testing.T) {
 	client := live(t)
 	from := domain.Date{Year: 2026, Month: time.March, Day: 1}

@@ -115,6 +115,13 @@ func TestIndicatorValues(t *testing.T) {
 		"a null is a day without one": {
 			indicatorAnswer(`[{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`), []string{},
 		},
+		// Whatever it holds, it is never shown.
+		"days out of the range are left out": {
+			indicatorAnswer(`[{"fecha":"2026-03-13","valorDatoPorPeriodo":1},` +
+				`{"fecha":"2026-03-14","valorDatoPorPeriodo":2},` +
+				`{"fecha":"2026-03-19","valorDatoPorPeriodo":"3"}]`),
+			[]string{"2026-03-14 2"},
+		},
 		"in the order of their dates": {
 			indicatorAnswer(`[{"fecha":"2026-03-18","valorDatoPorPeriodo":-0.00000001},` +
 				`{"fecha":"2026-03-14","valorDatoPorPeriodo":0.00000000},` +
@@ -156,17 +163,16 @@ func TestIndicatorFailures(t *testing.T) {
 			ok(`{"estado":true,"datos":[{"codigoIndicador":"423","series":[]},{"codigoIndicador":"423","series":[]}]}`),
 			incomplete,
 		},
-		"a bad date":          {ok(indicatorAnswer(`[` + day("2026/03/16") + `]`)), incomplete},
-		"a day before":        {ok(indicatorAnswer(`[` + day("2026-03-13") + `]`)), incomplete},
-		"a day after":         {ok(indicatorAnswer(`[` + day("2026-03-19") + `]`)), incomplete},
-		"a repeated date":     {ok(indicatorAnswer(`[` + day("2026-03-16") + `,` + day("2026-03-16") + `]`)), incomplete},
-		"a repeated null":     {ok(indicatorAnswer(`[` + day("2026-03-16") + `,{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`)), incomplete},
-		"no value":            {ok(indicatorAnswer(`[{"fecha":"2026-03-16"}]`)), incomplete},
-		"a quoted value":      {value(`"3.5"`), incomplete},
-		"an exponent":         {value(`35e-1`), incomplete},
-		"a huge exponent":     {value(`1e999999999`), incomplete},
-		"a value too long":    {value("3." + strings.Repeat("0", 30)), incomplete},
-		"a value of a string": {value(`true`), incomplete},
+		"a bad date":                       {ok(indicatorAnswer(`[` + day("2026/03/16") + `]`)), incomplete},
+		"a repeated day outside the range": {ok(indicatorAnswer(`[` + day("2026-03-19") + `,` + day("2026-03-19") + `]`)), incomplete},
+		"a repeated date":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,` + day("2026-03-16") + `]`)), incomplete},
+		"a repeated null":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`)), incomplete},
+		"no value":                         {ok(indicatorAnswer(`[{"fecha":"2026-03-16"}]`)), incomplete},
+		"a quoted value":                   {value(`"3.5"`), incomplete},
+		"an exponent":                      {value(`35e-1`), incomplete},
+		"a huge exponent":                  {value(`1e999999999`), incomplete},
+		"a value too long":                 {value("3." + strings.Repeat("0", 30)), incomplete},
+		"a value of a string":              {value(`true`), incomplete},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -177,6 +183,19 @@ func TestIndicatorFailures(t *testing.T) {
 			assert.NotContains(t, f.log.String(), token)
 		})
 	}
+}
+
+// A month's value is dated on its last day, which can be after the range asked.
+// It is left out, and the others are not lost with it.
+func TestIndicatorOfARangeThatEndsInsideAMonth(t *testing.T) {
+	f := always(t, ok(`{"estado":true,"datos":[{"codigoIndicador":"98407","series":[`+
+		`{"fecha":"2026-03-31","valorDatoPorPeriodo":-2.09312134},`+
+		`{"fecha":"2026-04-30","valorDatoPorPeriodo":-1.63898115}]}]}`))
+
+	got, err := f.Indicator(context.Background(), domain.InflacionInteranual, date(time.March, 1), date(time.April, 15))
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2026-03-31 -2.09312134"}, values(got))
 }
 
 // Indicators have their own pauses, so that they don't pause the rates.

@@ -75,7 +75,9 @@ func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to dom
 	}, nil
 }
 
-// observations reads the days that have a value, in the order of their dates.
+// observations reads the days from from to to that have a value, in the order of
+// their dates. A day out of that range is left out, not refused: a month's value
+// is dated on its last day, which can be after to.
 func (r indicatorRecord) observations(code string, from, to domain.Date) ([]domain.Observation, bool) {
 	if r.Code != code || r.Series == nil {
 		return nil, false
@@ -84,11 +86,11 @@ func (r indicatorRecord) observations(code string, from, to domain.Date) ([]doma
 	seen := map[domain.Date]bool{}
 	for _, day := range r.Series {
 		date, err := domain.ParseDate(day.Date)
-		if err != nil || date.Compare(from) < 0 || date.Compare(to) > 0 || seen[date] {
+		if err != nil || seen[date] {
 			return nil, false
 		}
 		seen[date] = true
-		if string(day.Value) == "null" {
+		if date.Compare(from) < 0 || date.Compare(to) > 0 || string(day.Value) == "null" {
 			continue
 		}
 		value, ok := parseValue(day.Value)
