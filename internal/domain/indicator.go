@@ -14,6 +14,17 @@ const (
 	InflacionInteranual   Indicator = "inflacion_interanual"
 )
 
+// MaxAge returns how many days before a date the latest value of i can be dated.
+// An older one is never given as the latest: the BCCR changes the code when an
+// index changes its base, and the former series keeps answering with old values.
+func (i Indicator) MaxAge() int {
+	// A month's value is published early the next month, so 75 days reach it.
+	if i == InflacionInteranual {
+		return 75
+	}
+	return 7
+}
+
 // How often a series has a value.
 const (
 	Daily   = "daily"

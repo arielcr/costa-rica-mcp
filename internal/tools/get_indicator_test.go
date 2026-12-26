@@ -25,13 +25,6 @@ type indicatorSource struct {
 	asked        []string
 }
 
-func (s *indicatorSource) MaxAge(i domain.Indicator) int {
-	if i == domain.InflacionInteranual {
-		return 75
-	}
-	return 7
-}
-
 func (s *indicatorSource) Indicator(_ context.Context, i domain.Indicator, from, to domain.Date) (domain.Series, error) {
 	s.asked = append(s.asked, from.String()+" "+to.String())
 	if s.err != nil {

@@ -34,25 +34,25 @@ func TestIndicator(t *testing.T) {
 		indicator        domain.Indicator
 		code, name, unit string
 		frequency        string
-		maxAge, count    int
+		count            int
 		first, last      string
 	}{
 		{
 			domain.TasaBasicaPasiva, "423", "Tasa básica pasiva calculada por el BCCR", "percent",
-			domain.Daily, 7, 13, "2026-12-15 3.54", "2026-12-27 3.53",
+			domain.Daily, 13, "2026-12-15 3.54", "2026-12-27 3.53",
 		},
 		{
 			domain.TasaPoliticaMonetaria, "3541", "Tasa política monetaria", "percent",
-			domain.Daily, 7, 13, "2026-12-15 2.75", "2026-12-27 2.75",
+			domain.Daily, 13, "2026-12-15 2.75", "2026-12-27 2.75",
 		},
 		{
 			domain.TasaEfectivaDolares, "23698", "Tasa efectiva en dólares", "percent",
-			domain.Daily, 7, 13, "2026-12-15 3.02", "2026-12-27 3.11",
+			domain.Daily, 13, "2026-12-15 3.02", "2026-12-27 3.11",
 		},
 		{
 			domain.InflacionInteranual, "98407",
 			"Índice de Precios al Consumidor (IPC), (Junio 2026 = 100) variación interanual",
-			"percent, year on year", domain.Monthly, 75, 12, "2025-12-31 -1.2267773", "2026-11-30 0.77882153",
+			"percent, year on year", domain.Monthly, 12, "2025-12-31 -1.2267773", "2026-11-30 0.77882153",
 		},
 	}
 	for _, tt := range tests {
@@ -67,7 +67,6 @@ func TestIndicator(t *testing.T) {
 			assert.Equal(t, tt.name, got.Name)
 			assert.Equal(t, tt.unit, got.Unit)
 			assert.Equal(t, tt.frequency, got.Frequency)
-			assert.Equal(t, tt.maxAge, f.MaxAge(tt.indicator))
 			days := values(got)
 			require.Len(t, days, tt.count)
 			assert.Equal(t, tt.first, days[0])

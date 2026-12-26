@@ -105,21 +105,15 @@ func (c *Cabys) CabysItem(ctx context.Context, code string) (domain.CabysItem, d
 // is shared with other callers, so it is read only.
 type Indicators struct {
 	indicator func(context.Context, domain.Indicator, domain.Date, domain.Date) (domain.Series, error)
-	maxAge    func(domain.Indicator) int
 	store     *Store[domain.Series]
 	log       *slog.Logger
 }
 
-// NewIndicators keeps what indicator answers. maxAge is passed on as it is.
+// NewIndicators keeps what indicator answers.
 func NewIndicators(indicator func(context.Context, domain.Indicator, domain.Date, domain.Date) (domain.Series, error),
-	maxAge func(domain.Indicator) int, log *slog.Logger,
+	log *slog.Logger,
 ) *Indicators {
-	return &Indicators{indicator: indicator, maxAge: maxAge, store: NewStore[domain.Series](maxSeries), log: log}
-}
-
-// MaxAge returns how many days before a date its latest value can be.
-func (c *Indicators) MaxAge(i domain.Indicator) int {
-	return c.maxAge(i)
+	return &Indicators{indicator: indicator, store: NewStore[domain.Series](maxSeries), log: log}
 }
 
 // Indicator returns the values of i dated from from to to, both included.

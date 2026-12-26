@@ -14,33 +14,23 @@ import (
 
 type series struct {
 	code, name, unit, frequency string
-	// maxAge is how many days old a value can be and still be the latest. The
-	// BCCR changes the code when an index changes its base, and the former one
-	// keeps answering with old values.
-	maxAge int
 }
 
 // From the BCCR's catalog. A code reaches a path from here only.
 var indicators = map[domain.Indicator]series{
 	domain.TasaBasicaPasiva: {
-		"423", "Tasa básica pasiva calculada por el BCCR", "percent", domain.Daily, 7,
+		"423", "Tasa básica pasiva calculada por el BCCR", "percent", domain.Daily,
 	},
 	domain.TasaPoliticaMonetaria: {
-		"3541", "Tasa política monetaria", "percent", domain.Daily, 7,
+		"3541", "Tasa política monetaria", "percent", domain.Daily,
 	},
 	domain.TasaEfectivaDolares: {
-		"23698", "Tasa efectiva en dólares", "percent", domain.Daily, 7,
+		"23698", "Tasa efectiva en dólares", "percent", domain.Daily,
 	},
-	// A month's value is published early the next month, so 75 days reach it.
 	domain.InflacionInteranual: {
 		"98407", "Índice de Precios al Consumidor (IPC), (Junio 2026 = 100) variación interanual",
-		"percent, year on year", domain.Monthly, 75,
+		"percent, year on year", domain.Monthly,
 	},
-}
-
-// MaxAge returns how many days before a date its latest value can be.
-func (c *Client) MaxAge(i domain.Indicator) int {
-	return indicators[i].maxAge
 }
 
 // Indicator returns the values of i dated from from to to, both included.

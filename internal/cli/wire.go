@@ -82,7 +82,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) 
 			Log:       log,
 		}))
 		rateSources = append(rateSources, cache.NewRates(central, time.Now, log))
-		indicators := cache.NewIndicators(central.Indicator, central.MaxAge, log)
+		indicators := cache.NewIndicators(central.Indicator, log)
 		served = append(served, tools.GetIndicator(indicators, time.Now))
 	}
 	exchange := rates.NewService(time.Now, rateSources...)

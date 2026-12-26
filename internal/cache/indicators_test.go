@@ -28,15 +28,13 @@ func (f *fakeIndicators) Indicator(_ context.Context, i domain.Indicator, from, 
 	return domain.Series{Indicator: i, Source: domain.Source{Name: domain.BCCR, RetrievedAt: time.Now()}}, nil
 }
 
-func (f *fakeIndicators) MaxAge(domain.Indicator) int { return 75 }
-
 func march(day int) domain.Date { return domain.Date{Year: 2026, Month: time.March, Day: day} }
 
 func TestIndicatorsAreKept(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var log bytes.Buffer
 		f := &fakeIndicators{}
-		c := NewIndicators(f.Indicator, f.MaxAge, slog.New(slog.NewJSONHandler(&log, nil)))
+		c := NewIndicators(f.Indicator, slog.New(slog.NewJSONHandler(&log, nil)))
 		ask := func(i domain.Indicator, from, to int) domain.Series {
 			got, err := c.Indicator(t.Context(), i, march(from), march(to))
 			require.NoError(t, err)
@@ -60,8 +58,6 @@ func TestIndicatorsAreKept(t *testing.T) {
 		ask(domain.TasaBasicaPasiva, 2, 8)
 		ask(domain.TasaBasicaPasiva, 1, 9)
 		assert.Len(t, f.asked, 5)
-
-		assert.Equal(t, 75, c.MaxAge(domain.InflacionInteranual))
 	})
 }
 
@@ -70,7 +66,7 @@ func TestIndicatorFailuresAreNotKept(t *testing.T) {
 		t.Run(string(kind), func(t *testing.T) {
 			failure := &domain.Error{Kind: kind, Message: "failed"}
 			f := &fakeIndicators{err: failure}
-			c := NewIndicators(f.Indicator, f.MaxAge, slog.New(slog.DiscardHandler))
+			c := NewIndicators(f.Indicator, slog.New(slog.DiscardHandler))
 
 			for range 2 {
 				_, err := c.Indicator(t.Context(), domain.TasaBasicaPasiva, march(1), march(8))

@@ -22,8 +22,6 @@ var oldestObservation = domain.Date{Year: 1900, Month: time.January, Day: 1}
 type IndicatorSource interface {
 	// Indicator returns the values of i dated from from to to, both included.
 	Indicator(ctx context.Context, i domain.Indicator, from, to domain.Date) (domain.Series, error)
-	// MaxAge returns how many days before a date its latest value can be.
-	MaxAge(i domain.Indicator) int
 }
 
 type getIndicatorInput struct {
@@ -103,7 +101,7 @@ func indicatorOfDay(
 			return getIndicatorResult{}, err
 		}
 	}
-	age := s.MaxAge(i)
+	age := i.MaxAge()
 	from := d.AddDays(-age)
 	if from.Compare(oldestObservation) < 0 {
 		from = oldestObservation
