@@ -48,10 +48,10 @@ func GetExchangeRate(s RateService, now func() time.Time) Tool {
 			"It isn't the rate of a bank's window (ventanilla), and there is no other currency. " +
 			"Weekends and holidays (fines de semana y feriados) have their own rate, " +
 			"so ask for a date as it is, without moving it to a business day. " +
-			"If today's rate isn't out yet, the latest one is given and note says so. " +
+			"If you ask for today alone and its rate isn't out yet, the latest one is given and note says so. " +
 			"If a past date has no rate, the error says which ones are close: " +
 			"let the user choose, and don't use one as if it were that day's. " +
-			"In a range, missing_dates lists the days without a rate. " +
+			"In a range, missing_dates lists the days without a rate, today included if its rate isn't out. " +
 			"To convert amounts, such as those of invoices (facturas), use convert_currency.",
 	}, func(ctx context.Context, in getExchangeRateInput) (getExchangeRateResult, error) {
 		switch {
