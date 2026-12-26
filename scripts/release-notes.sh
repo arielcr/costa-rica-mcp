@@ -29,6 +29,10 @@ BEGIN {
 	want = "\"" title " - YYYY-MM-DD\""
 }
 
+# An editor on Windows ends lines with \r, and a space at the end of a heading
+# cannot be seen. Neither should read as a heading without a date.
+{ sub(/[ \t\r]+$/, "") }
+
 /^## / {
 	if (found) {
 		followed = 1
