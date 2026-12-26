@@ -142,7 +142,7 @@ Failures return as tool errors that the model can act on. Except for a call that
 
 ### 4.5 `find_territory`
 
-- `query` is a name or an official code: 1 digit for a province, 3 for a canton, 5 for a district. Matching ignores case and accents. Exact matches win, and partial ones are used only when there is no exact one. An alias (section 6) counts as exact, so "Pejibaye" finds both the district of Pérez Zeledón and Pejivalle.
+- `query` is a name or an official code: 1 digit for a province, 3 for a canton, 5 for a district. Matching ignores case and accents. Exact matches win, and partial ones are used only when there is no exact one. An alias (section 6) counts as exact, so "Pejibaye" finds both the district of Pérez Zeledón and Pejivalle. So does each half of an official double name, such as "Guadalupe o Arenilla". Otherwise a search for "Guadalupe" would leave out the one in Cartago and look complete.
 - `level` narrows to `province`, `canton` or `district`. `within` narrows to a parent, by name or code. Six provinces share their name with one of their cantons, so when `within` matches both, the province is used and the response says so. Any other ambiguity is `invalid_input` and lists the candidates. `within` without `query` lists what the parent contains.
 - **All matches are returned, each with its full path**, because names repeat: Barva is a canton and a district, and San José is a province, a canton and several districts. A province comes with its cantons and a canton with its districts.
 - Without a query it returns the seven provinces. Results are capped at 25, and the response says when it was cut.

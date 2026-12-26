@@ -220,6 +220,8 @@ func (d *Dataset) Documents() []Document
 | `Barva` | canton 402 and district 40201 |
 | `san jose`, `SAN JOSÉ`, and `San José` with a decomposed accent | same result, province 1 first |
 | `Pejibaye` | district of Pérez Zeledón and Pejivalle |
+| `Guadalupe` | 3 places, with 30106 `Guadalupe o Arenilla` |
+| `San Francisco` | includes 30105 `Aguacaliente o San Francisco` |
 | `Carmen` within `San José` | works, uses the province, and a note says so |
 | within `San José`, no text | the province's cantons |
 | `50405` | Pijije, with Ley 10688 |
