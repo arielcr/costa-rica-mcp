@@ -34,7 +34,7 @@
 The controller does this after the last task and before stopping, not a subagent.
 
 1. Review the whole branch of the milestone, and fix what it finds.
-2. **If the milestone added tools, try them in a real Claude Code session.** Build the binary, register it with `claude mcp add` (local scope) in a temporary project, and ask two or three questions as a person would, in Spanish too. Keep which tools the model called, with which input, and its answers. If it picks the wrong tool or misreads a result, fix the description, update the golden file and ask again. Remove the registration at the end.
+2. **If the milestone added tools, try them in a real Claude Code session.** Build the binary, register it with `claude mcp add` (local scope) in a temporary project, and ask two or three questions as a person would, in Spanish too. The session has this server and nothing else: no web search, web fetch, shell or other MCP server (`--tools "" --strict-mcp-config`). Keep which tools the model called, with which input, and its answers. A question that no tool answers must end in "I can't look that up", not in an answer from memory. If it picks the wrong tool or misreads a result, fix the description, update the golden file and ask again. Remove the registration at the end.
 3. Report to the author: what was built, the decisions, the files to read, the deviations, and the questions with their tool calls and answers.
 4. Merge the branch into `main` only after the author's review.
 
