@@ -370,7 +370,7 @@ The steps in Claude on the web, on a Free, Pro or Max plan:
 4. Keep or choose **No sign-in**.
 5. Select **Add**, then **Connect** if it shows.
 
-On Team and Enterprise plans an Owner adds it in Organization settings > Connectors, and then each member connects. Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
 ### Run the server yourself
 

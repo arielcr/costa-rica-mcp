@@ -364,7 +364,7 @@ Los pasos en Claude en la web, con un plan Free, Pro o Max:
 4. Deje o escoja **No sign-in**.
 5. Seleccione **Add**, y después **Connect** si aparece.
 
-En los planes Team y Enterprise, un Owner lo agrega en Organization settings > Connectors, y después cada miembro se conecta. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
+La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
 
 ### Correr el servidor por su cuenta
 
