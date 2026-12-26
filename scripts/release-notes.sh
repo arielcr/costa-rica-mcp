@@ -1,24 +1,72 @@
 #!/bin/sh
-# Prints the CHANGELOG.md section of a release, for GoReleaser's
-# --release-notes. It fails when the section is missing or empty.
+# The text of a release's page on GitHub is its section of the changelog. This
+# prints that section, and fails when the changelog isn't ready for the tag, so
+# that a release never goes out with no notes or with a heading still to fill in.
 #
-# Usage: scripts/release-notes.sh <tag> [changelog]    (for example v0.2.0)
+# Usage: scripts/release-notes.sh vX.Y.Z [changelog]
 set -eu
 
-tag=${1:?usage: release-notes.sh <tag> [changelog]}
+if [ $# -lt 1 ]; then
+	echo "usage: $0 vX.Y.Z [changelog]" >&2
+	exit 2
+fi
 changelog=${2:-CHANGELOG.md}
-version=${tag#v}
-
-notes=$(awk -v head="## [$version] - " '
-	/^## \[/ { if (on) exit; on = (index($0, head) == 1); next }
-	/^\[[^]]*\]: / { if (on) exit }
-	on { print }
-' "$changelog")
-
-# Drop the blank lines around the notes, and fail if nothing is left.
-notes=$(printf '%s\n' "$notes" | sed -e '/./,$!d')
-if [ -z "$notes" ]; then
-	echo "release-notes: $changelog has no non-empty section '## [$version] - <date>'" >&2
+if [ ! -r "$changelog" ]; then
+	echo "release-notes: can't read $changelog" >&2
 	exit 1
 fi
-printf '%s\n' "$notes"
+
+# Plain awk, without repetition counts, because not every awk has them.
+awk -v version="${1#v}" -v file="$changelog" '
+function fail(problem) {
+	print "release-notes: " file ": " problem > "/dev/stderr"
+	failed = 1
+	exit 1
+}
+
+BEGIN {
+	title = "## [" version "]"
+	want = "\"" title " - YYYY-MM-DD\""
+}
+
+/^## / {
+	if (found) {
+		followed = 1
+		exit
+	}
+	# Compared as text: in a pattern, the dots of a version match anything.
+	if (index($0, title) == 1) {
+		found = 1
+		date = substr($0, length(title) + 1)
+		if (date !~ /^ - [0-9][0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)
+			fail("the heading \"" $0 "\" has no date: write it as " want)
+	}
+	next
+}
+
+found { line[++last] = $0 }
+
+END {
+	if (failed)
+		exit 1
+	if (!found)
+		fail("no section for " version ": add " want " and what changed under it")
+
+	# The links of the headings close the file, so only the last section has
+	# them after it.
+	while (last > 0 && (line[last] ~ /^[ \t]*$/ || (!followed && line[last] ~ /^\[.*\]: /)))
+		last--
+	first = 1
+	while (first <= last && line[first] ~ /^[ \t]*$/)
+		first++
+
+	for (i = first; i <= last; i++)
+		if (line[i] !~ /^[ \t]*$/ && line[i] !~ /^#/)
+			said = 1
+	if (!said)
+		fail("the section for " version " says nothing: write what changed under its heading")
+
+	for (i = first; i <= last; i++)
+		print line[i]
+}
+' "$changelog"
