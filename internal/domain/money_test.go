@@ -9,7 +9,7 @@ import (
 )
 
 func TestParseAmount(t *testing.T) {
-	valid := []string{"0", "100", "100.10", "0.00001", "9999999999999.99999"}
+	valid := []string{"0", "100", "1.5", "100.10", "1.1250", "1500.0000", "0.00001", "9999999999999.99999"}
 	for _, in := range valid {
 		t.Run(in, func(t *testing.T) {
 			got, err := ParseAmount(in)
@@ -43,6 +43,28 @@ func TestParseAmount(t *testing.T) {
 			// The whole message is fixed, so it can't repeat the input.
 			assert.EqualError(t, err, "invalid amount: write up to 13 digits, then optionally a dot and up to 5 decimals, "+
 				"such as 1500.75. Don't use thousands separators, decimal commas, signs, exponents or currency symbols")
+			assert.True(t, got.IsZero())
+		})
+	}
+}
+
+// 1.500 is 1500 to many people and one and a half to a program.
+func TestParseAmountWithThreeDecimals(t *testing.T) {
+	tests := []struct{ name, in, whole, decimal string }{
+		{"a thousands dot", "1.500", "1500", "1.50"},
+		{"three real decimals", "12.345", "12345", "12.3450"},
+		{"no doubt for a person", "0.500", "0500", "0.50"},
+		{"four integer digits", "1234.567", "1234567", "1234.5670"},
+		{"all zeros", "0.000", "0000", "0.00"},
+		{"largest amount", "9999999999999.999", "9999999999999999", "9999999999999.9990"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseAmount(tt.in)
+
+			assert.Equal(t, KindInvalidInput, KindOf(err))
+			assert.EqualError(t, err, "ambiguous amount "+tt.in+": it can mean "+tt.whole+" or "+tt.decimal+
+				`. Send the one that is meant, as "`+tt.whole+`" or "`+tt.decimal+`", and ask the user if it isn't clear`)
 			assert.True(t, got.IsZero())
 		})
 	}

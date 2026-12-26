@@ -120,7 +120,7 @@ func TestConvertCurrencyMixedList(t *testing.T) {
 	res, _ := convert(t, today(t), `{"to":"CRC","items":[
 		{"amount":"100","currency":"USD","date":"2026-12-23","ref":"F-1"},
 		{"amount":"10.50","currency":"USD","date":"2026-12-22","ref":"F-1"},
-		{"amount":1000.005,"currency":"CRC","date":"2026-12-24","ref":""}]}`)
+		{"amount":1000.0050,"currency":"CRC","date":"2026-12-24","ref":""}]}`)
 
 	require.False(t, res.IsError, text(t, res))
 	got := decoded(t, res)
@@ -136,7 +136,7 @@ func TestConvertCurrencyMixedList(t *testing.T) {
 		// No rate, so no date of one and no source. The 24th, which has no
 		// rate, isn't asked for.
 		map[string]any{
-			"ref": "", "amount": "1000.005", "currency": "CRC", "converted": "1000.01",
+			"ref": "", "amount": "1000.0050", "currency": "CRC", "converted": "1000.01",
 			"requested_date": "2026-12-24",
 		},
 	}, got["items"])
@@ -186,6 +186,15 @@ func TestConvertCurrencyBadItem(t *testing.T) {
 		"no currency": {`{"amount":"1"}`, map[string]any{"amount": "1"}, "invalid_input", "USD or CRC"},
 		"a thousands separator": {
 			`{"amount":"1,000","currency":"USD","ref":"b"}`, map[string]any{"ref": "b"}, "invalid_input", "thousands",
+		},
+		"three decimals": {
+			`{"amount":"1.500","currency":"USD","ref":"b"}`,
+			map[string]any{"ref": "b"},
+			"invalid_input", "it can mean 1500 or 1.50",
+		},
+		// A number arrives as it was written.
+		"a number with three decimals": {
+			`{"amount":1.500,"currency":"USD"}`, map[string]any{}, "invalid_input", "it can mean 1500 or 1.50",
 		},
 		"a negative number": {`{"amount":-5,"currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
 		"a null amount":     {`{"amount":null,"currency":"USD"}`, map[string]any{}, "invalid_input", "invalid amount"},
@@ -365,7 +374,7 @@ func TestConvertCurrencySchema(t *testing.T) {
 
 // The total is the sum of what the items show.
 func TestConvertCurrencyTotalOfRoundedItems(t *testing.T) {
-	res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":"0.005","currency":"CRC"},{"amount":"0.005","currency":"CRC"}]}`)
+	res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":"0.0050","currency":"CRC"},{"amount":"0.0050","currency":"CRC"}]}`)
 
 	got := decoded(t, res)
 	for _, item := range got["items"].([]any) {

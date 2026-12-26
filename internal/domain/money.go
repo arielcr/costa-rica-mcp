@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/shopspring/decimal"
 )
@@ -32,7 +34,28 @@ func ParseAmount(s string) (decimal.Decimal, error) {
 				"such as 1500.75. Don't use thousands separators, decimal commas, signs, exponents or currency symbols",
 		}
 	}
+	if _, decimals, _ := strings.Cut(s, "."); len(decimals) == 3 {
+		return decimal.Decimal{}, ambiguousAmount(s)
+	}
 	return decimal.NewFromString(s)
+}
+
+// ambiguousAmount rejects an amount with three decimals, such as 1.500, whose
+// dot separates thousands for many people in Costa Rica. A guess would be off by
+// a thousand, so both readings are given.
+func ambiguousAmount(s string) *Error {
+	thousands := strings.Replace(s, ".", "", 1)
+	// The same value with two or four decimals, so that it can be sent again.
+	decimals, zero := strings.CutSuffix(s, "0")
+	if !zero {
+		decimals += "0"
+	}
+	return &Error{
+		Kind: KindInvalidInput,
+		// The input passed the format, so it is short and safe to repeat.
+		Message: fmt.Sprintf("ambiguous amount %s: it can mean %s or %s. Send the one that is meant, "+
+			`as "%[2]s" or "%[3]s", and ask the user if it isn't clear`, s, thousands, decimals),
+	}
 }
 
 // RoundMoney rounds an amount that needs no conversion the way a converted one

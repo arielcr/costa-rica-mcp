@@ -82,6 +82,9 @@ func TestAmountArguments(t *testing.T) {
 		// A number that is a whole one is rewritten, with the same value.
 		{`1e3`, "1000"},
 		{`100.00`, "100"},
+		// So a whole number with three zeros loses them before ParseAmount.
+		{`85.000`, "85"},
+		{`1.500`, "1.500"},
 		{`-0`, "0"},
 		// Neither a whole number nor too large for a float: kept, so that
 		// ParseAmount rejects the exponent before decimal reads it.

@@ -23,13 +23,13 @@ const (
 type convertCurrencyInput struct {
 	To       domain.Currency `json:"to" jsonschema:"The currency to convert every item to"`
 	RateType domain.RateType `json:"rate_type,omitempty" jsonschema:"sell (venta), the default and the one the VAT law asks for in invoices, or buy (compra). It applies in both directions"`
-	Items    []convertItem   `json:"items" jsonschema:"From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. The dot is always the decimal point: one thousand five hundred is 1500, never 1.500, and 1.500,75 is 1500.75. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters"`
+	Items    []convertItem   `json:"items" jsonschema:"From 1 to 100 amounts. amount: up to 13 digits, then optionally a dot and up to 5 decimals, such as 1500.75, with no thousands separators, decimal commas, signs or symbols. The dot is always the decimal point, and 1.500,75 is 1500.75. Exactly three decimals are rejected, because 1.500 can mean 1500. currency: USD or CRC. date: YYYY-MM-DD. ref: up to 64 characters"`
 }
 
 // convertItem has nothing required, and takes a null, so that a wrong item fails
 // alone. The schema can't check it without failing the whole call.
 type convertItem struct {
-	Amount   Amount  `json:"amount,omitempty" jsonschema:"Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount"`
+	Amount   Amount  `json:"amount,omitempty" jsonschema:"Required. Digits, preferably as a string. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500"`
 	Currency *string `json:"currency,omitempty" jsonschema:"Required. The currency of the amount: USD or CRC"`
 	Date     *string `json:"date,omitempty" jsonschema:"The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently"`
 	Ref      *string `json:"ref,omitempty" jsonschema:"Your own label for the item, such as an invoice number, returned as is. At most 64 characters"`
