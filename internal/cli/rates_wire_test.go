@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -221,6 +222,58 @@ func TestALateRateOfTodayAsksTheNextSource(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A tool that can't work isn't there for the model to see.
+func TestGetIndicatorNeedsAToken(t *testing.T) {
+	for env, want := range map[string]bool{"": false, " \n": false, token: true} {
+		cs, _ := stdio(t, env, &rateHosts{t: t})
+
+		listed, err := cs.ListTools(t.Context(), nil)
+
+		require.NoError(t, err)
+		has := slices.ContainsFunc(listed.Tools, func(tool *mcp.Tool) bool { return tool.Name == "get_indicator" })
+		assert.Equal(t, want, has, "BCCR_TOKEN=%q", env)
+	}
+}
+
+// The indicators and the rates share the BCCR's limit, and not its pauses.
+func TestTheIndicatorsShareTheLimitOfTheBCCR(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var paths []string
+		cs, log := stdio(t, token, roundTripper(func(r *http.Request) (*http.Response, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			paths = append(paths, r.URL.Host+" "+r.URL.Path[strings.LastIndex(r.URL.Path, "API/")+1:])
+			if r.URL.Host == haciendaHost {
+				return respond(http.StatusOK, `[]`)
+			}
+			assert.Equal(t, "Bearer "+token, r.Header.Get("Authorization"))
+			if strings.Contains(r.URL.Path, "indicadores") {
+				return respond(http.StatusInternalServerError, "")
+			}
+			return respond(http.StatusOK, `{"estado":true,"datos":[]}`)
+		}))
+		ask := func(name string, args map[string]any) string {
+			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+			require.NoError(t, err)
+			return res.Content[0].(*mcp.TextContent).Text
+		}
+		start := time.Now()
+
+		// The clock of the test is in 2000.
+		for range 4 {
+			ask("get_indicator", map[string]any{"indicator": "tasa_basica_pasiva"})
+		}
+		assert.Contains(t, ask("get_indicator", map[string]any{"indicator": "tasa_basica_pasiva"}), "has paused these requests")
+		got := ask("get_exchange_rate", map[string]any{"date": "1999-06-01"})
+
+		assert.Contains(t, got, `"kind":"not_found"`)
+		assert.Equal(t, 3*time.Second, time.Since(start), "one request per second to the BCCR")
+		assert.Len(t, paths, 5, "three of indicators, and one of rates from each source")
+		assert.NotContains(t, log.String(), token)
+	})
 }
 
 // The BCCR's own limit is one request per second, with no burst.

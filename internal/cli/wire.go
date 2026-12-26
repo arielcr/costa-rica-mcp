@@ -44,7 +44,8 @@ func stdioServer(log *slog.Logger, transport http.RoundTripper) (*mcp.Server, er
 
 // newServer wires the server that every transport serves. transport is nil
 // except in tests: upstream then makes one that sends each request only once.
-// Without a bccrToken, the rates come from Hacienda alone.
+// Without a bccrToken, the rates come from Hacienda alone and there is no tool
+// for indicators.
 func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) (*mcp.Server, error) {
 	divisions, err := territory.Load()
 	if err != nil {
@@ -68,6 +69,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) 
 	// In the order they are asked. Each one is cached, which also bounds the
 	// time it gets of a call.
 	rateSources := []rates.Source{cache.NewRates(source, time.Now, log)}
+	var served []tools.Tool
 	if bccrToken != "" {
 		central := bccr.New(upstream.New(upstream.Config{
 			Source:    domain.BCCR,
@@ -80,10 +82,12 @@ func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) 
 			Log:       log,
 		}))
 		rateSources = append(rateSources, cache.NewRates(central, time.Now, log))
+		indicators := cache.NewIndicators(central.Indicator, central.MaxAge, log)
+		served = append(served, tools.GetIndicator(indicators, time.Now))
 	}
 	exchange := rates.NewService(time.Now, rateSources...)
 
-	return server.New(version(), log,
+	served = append(served,
 		tools.ValidateID(),
 		tools.FindTerritory(divisions),
 		tools.LookupTaxpayer(taxpayers),
@@ -91,5 +95,6 @@ func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) 
 		tools.GetCabys(cabys),
 		tools.GetExchangeRate(exchange, time.Now),
 		tools.ConvertCurrency(exchange, time.Now),
-	), nil
+	)
+	return server.New(version(), log, served...), nil
 }

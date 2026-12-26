@@ -706,6 +706,166 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
+    "description": "Gets an economic indicator from Costa Rica's central bank (Banco Central de Costa Rica, BCCR): tasa_basica_pasiva (tasa básica pasiva, TBP), tasa_politica_monetaria (tasa de política monetaria, TPM), tasa_efectiva_dolares (tasa efectiva en dólares, TED) or inflacion_interanual (inflación interanual, from the consumer price index, IPC). The three rates are daily, in percent. Inflation is the change over twelve months, in percent, with one value for each month, dated on its last day: for a month's value, ask for its last day. Ask without dates for the latest value, with date for the latest one up to that day, or with from and to for the values of a range of up to 366 days. If the value isn't of the day or month asked, note says so: tell the user. Values are as published: round them for the user if that helps. For the exchange rate of the dollar, use get_exchange_rate.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "One day, as YYYY-MM-DD: the latest value dated that day or before is given. Today in Costa Rica if omitted along with from and to. If the year isn't given, ask the user or say which year you used: never guess it silently",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "from": {
+          "description": "The first day of a range, as YYYY-MM-DD. Use it with to, and without date. If from or to comes without a year, ask the user or say which year you used",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "indicator": {
+          "description": "Which indicator",
+          "enum": [
+            "tasa_basica_pasiva",
+            "tasa_politica_monetaria",
+            "tasa_efectiva_dolares",
+            "inflacion_interanual"
+          ],
+          "type": "string"
+        },
+        "to": {
+          "description": "The last day of a range, as YYYY-MM-DD. Both ends are included, and a range has at most 366 days",
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "indicator"
+      ],
+      "type": "object"
+    },
+    "name": "get_indicator",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "frequency": {
+          "description": "daily or monthly",
+          "type": "string"
+        },
+        "indicator": {
+          "enum": [
+            "tasa_basica_pasiva",
+            "tasa_politica_monetaria",
+            "tasa_efectiva_dolares",
+            "inflacion_interanual"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "The official name, in Spanish",
+          "type": "string"
+        },
+        "note": {
+          "description": "Why the value isn't of the day or month asked",
+          "type": "string"
+        },
+        "requested_date": {
+          "description": "The day asked for, absent for a range",
+          "format": "date",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "as_of_note": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "retrieved_at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reference",
+            "url",
+            "as_of",
+            "retrieved_at"
+          ],
+          "type": "object"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "values": {
+          "description": "In the order of their dates",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "description": "The day the value is dated",
+                "format": "date",
+                "type": "string"
+              },
+              "period": {
+                "description": "The month of a monthly value, as YYYY-MM",
+                "type": "string"
+              },
+              "value": {
+                "description": "As published, never rounded. It can be negative",
+                "type": "string"
+              }
+            },
+            "required": [
+              "date",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "indicator",
+        "name",
+        "unit",
+        "frequency",
+        "values",
+        "source"
+      ],
+      "type": "object"
+    },
+    "title": "Get a key economic indicator of Costa Rica"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
     "description": "Looks up a taxpayer (contribuyente) in the registry of Costa Rica's Ministerio de Hacienda by ID number: cédula física, cédula jurídica, DIMEX or NITE. It returns the name (nombre or razón social), ID type, tax regime, registration status, whether it is delinquent (moroso) or a non-filer (omiso), tax office and economic activities (actividades económicas) with their codes. Use it to learn who an ID belongs to or to check the tax status of a supplier or customer. It looks up by ID only, not by name. IDs with letters can't be looked up yet. not_found means that Hacienda has no taxpayer with that ID, not that the ID or the person doesn't exist.",
     "inputSchema": {
       "additionalProperties": false,

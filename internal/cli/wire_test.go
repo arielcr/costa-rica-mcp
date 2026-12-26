@@ -30,8 +30,12 @@ func respond(status int, body string) (*http.Response, error) {
 	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 
-// fixtures answers as Hacienda did when the adapter's fixtures were recorded.
-// Any other request fails the test, and none reaches the network.
+// inflationRange is a request to the BCCR for the range that its fixture has.
+const inflationRange = "/SDDE/api/Bccr.GE.SDDE.Publico.Indicadores.API/indicadoresEconomicos/98407/series" +
+	"?fechaFin=2026%2F11%2F30&fechaInicio=2025%2F12%2F24&idioma=ES"
+
+// fixtures answers as Hacienda and the BCCR did when the adapters' fixtures were
+// recorded. Any other request fails the test, and none reaches the network.
 func fixtures(t *testing.T) http.RoundTripper {
 	t.Helper()
 	recorded := map[string]string{
@@ -43,30 +47,34 @@ func fixtures(t *testing.T) http.RoundTripper {
 		"/indicadores/tc/dolar/historico?d=2026-03-09&h=2026-03-23": "rate-history.synthetic.json",
 	}
 	return roundTripper(func(r *http.Request) (*http.Response, error) {
-		assert.Equal(t, "https://api.hacienda.go.cr", r.URL.Scheme+"://"+r.URL.Host)
 		assert.Equal(t, "costa-rica-mcp/"+version()+" (+https://github.com/arielcr/costa-rica-mcp)", r.UserAgent())
+		adapter, host := "hacienda", haciendaHost
 		name, found := recorded[r.URL.RequestURI()]
+		if r.URL.RequestURI() == inflationRange {
+			adapter, host, name, found = "bccr", bccrHost, "indicator-98407-2026-12-26.json", true
+		}
 		if !found {
 			t.Errorf("no fixture answers %s", r.URL.RequestURI())
 			return nil, errors.New("no fixture")
 		}
-		body, err := os.ReadFile("../adapter/hacienda/testdata/" + name)
+		assert.Equal(t, "https://"+host, r.URL.Scheme+"://"+r.URL.Host)
+		body, err := os.ReadFile("../adapter/" + adapter + "/testdata/" + name)
 		assert.NoError(t, err)
 		return respond(http.StatusOK, string(body))
 	})
 }
 
 // served connects a client to the server as it is really wired, so that a new
-// tool can't be left out of these tests.
+// tool can't be left out of these tests. It has a token, to have every tool.
 func served(t *testing.T) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	return connect(t, fixtures(t))
+	return connect(t, fixtures(t), token)
 }
 
-// connect is served with the answers of transport.
-func connect(t *testing.T, transport http.RoundTripper) (*mcp.ClientSession, []*mcp.Tool) {
+// connect is served with the answers of transport and the token of the BCCR.
+func connect(t *testing.T, transport http.RoundTripper, bccrToken string) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	srv, err := newServer(slog.New(slog.DiscardHandler), transport, "")
+	srv, err := newServer(slog.New(slog.DiscardHandler), transport, bccrToken)
 	require.NoError(t, err)
 	clientSide, serverSide := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(t.Context(), serverSide, nil)
@@ -117,6 +125,7 @@ func TestResultsFitTheirSchema(t *testing.T) {
 		"get_cabys":       {{"code": "83141 0000 0200"}},
 		// Past days only: a rate of today would be too old sooner or later.
 		"get_exchange_rate": {{"date": "2026-03-16"}, {"from": "2026-03-14", "to": "2026-03-18"}},
+		"get_indicator":     {{"indicator": "inflacion_interanual", "from": "2025-12-24", "to": "2026-11-30"}},
 		"convert_currency": {
 			{"to": "CRC", "items": []any{
 				map[string]any{"amount": "100", "currency": "USD", "date": "2026-03-16", "ref": "a"},
@@ -159,7 +168,7 @@ func TestAttackThroughTheTools(t *testing.T) {
 				return respond(http.StatusForbidden, "<html>Forbidden</html>")
 			}
 			return recorded.RoundTrip(r)
-		}))
+		}), "")
 		call := func(name string, args map[string]any) *mcp.CallToolResult {
 			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
 			require.NoError(t, err)
@@ -197,12 +206,13 @@ func TestRepeatedCallsAskHaciendaOnce(t *testing.T) {
 		requests[r.URL.RequestURI()]++
 		mu.Unlock()
 		return recorded.RoundTrip(r)
-	}))
+	}), token)
 
 	for name, args := range map[string]map[string]any{
 		"lookup_taxpayer": {"id": "4000004017"},
 		"search_cabys":    {"query": "desarrollo web"},
 		"get_cabys":       {"code": "8314100000200"},
+		"get_indicator":   {"indicator": "inflacion_interanual", "from": "2025-12-24", "to": "2026-11-30"},
 	} {
 		for range 2 {
 			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
@@ -217,5 +227,6 @@ func TestRepeatedCallsAskHaciendaOnce(t *testing.T) {
 		"/fe/ae?identificacion=4000004017":  1,
 		"/fe/cabys?q=desarrollo+web&top=25": 1,
 		"/fe/cabys?codigo=8314100000200":    1,
+		inflationRange:                      1,
 	}, requests)
 }
