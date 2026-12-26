@@ -66,15 +66,17 @@ func (c *Client) Indicator(ctx context.Context, i domain.Indicator, from, to dom
 }
 
 // observations reads the days from from to to that have a value, in the order of
-// their dates. A day out of that range makes a daily series doubtful, as in the
-// rates. A monthly one is left without it: a month's value is dated on its last
-// day, which can be after to.
+// their dates. A day out of that range is left out, not refused: the BCCR may
+// send tomorrow's value of a daily series, and a month's value is dated on its
+// last day, which can be after to. A daily series with days and none in the range
+// is doubtful: the range was ignored.
 func (r indicatorRecord) observations(s series, from, to domain.Date) ([]domain.Observation, bool) {
 	if r.Code != s.code || r.Series == nil {
 		return nil, false
 	}
 	var observations []domain.Observation
 	seen := map[domain.Date]bool{}
+	inRange := false
 	for _, day := range r.Series {
 		date, err := domain.ParseDate(day.Date)
 		if err != nil || seen[date] {
@@ -82,11 +84,9 @@ func (r indicatorRecord) observations(s series, from, to domain.Date) ([]domain.
 		}
 		seen[date] = true
 		if date.Compare(from) < 0 || date.Compare(to) > 0 {
-			if s.frequency == domain.Monthly {
-				continue
-			}
-			return nil, false
+			continue
 		}
+		inRange = true
 		if string(day.Value) == "null" {
 			continue
 		}
@@ -95,6 +95,9 @@ func (r indicatorRecord) observations(s series, from, to domain.Date) ([]domain.
 			return nil, false
 		}
 		observations = append(observations, domain.Observation{Date: date, Value: value})
+	}
+	if s.frequency == domain.Daily && len(r.Series) > 0 && !inRange {
+		return nil, false
 	}
 	slices.SortFunc(observations, func(a, b domain.Observation) int { return a.Date.Compare(b.Date) })
 	return observations, true

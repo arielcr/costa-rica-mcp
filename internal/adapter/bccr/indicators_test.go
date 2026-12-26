@@ -156,9 +156,9 @@ func TestIndicatorFailures(t *testing.T) {
 			incomplete,
 		},
 		"a bad date": {ok(indicatorAnswer(`[` + day("2026/03/16") + `]`)), incomplete},
-		// A daily series has no reason to send a day that wasn't asked for.
-		"a day before":                     {ok(indicatorAnswer(`[` + day("2026-03-13") + `]`)), incomplete},
-		"a day after":                      {ok(indicatorAnswer(`[` + day("2026-03-19") + `]`)), incomplete},
+		// A daily series with days, and none of the range: the range was ignored.
+		"only a day before":                {ok(indicatorAnswer(`[` + day("2026-03-13") + `]`)), incomplete},
+		"only other days":                  {ok(indicatorAnswer(`[` + day("2026-03-13") + `,` + day("2026-03-19") + `]`)), incomplete},
 		"a repeated day outside the range": {ok(indicatorAnswer(`[` + day("2026-03-19") + `,` + day("2026-03-19") + `]`)), incomplete},
 		"a repeated date":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,` + day("2026-03-16") + `]`)), incomplete},
 		"a repeated null":                  {ok(indicatorAnswer(`[` + day("2026-03-16") + `,{"fecha":"2026-03-16","valorDatoPorPeriodo":null}]`)), incomplete},
@@ -178,6 +178,19 @@ func TestIndicatorFailures(t *testing.T) {
 			assert.NotContains(t, f.log.String(), token)
 		})
 	}
+}
+
+// The daily series already have tomorrow's value, and the BCCR may send it when
+// asked up to today.
+func TestDailyIndicatorLeavesOutDaysOutOfTheRange(t *testing.T) {
+	f := always(t, ok(fixture(t, "indicator-423-2026-12-26.json")))
+
+	got, err := f.Indicator(context.Background(), domain.TasaBasicaPasiva, recordedFrom, recordedTo.AddDays(-1))
+
+	require.NoError(t, err)
+	days := values(got)
+	require.Len(t, days, 12)
+	assert.Equal(t, "2026-12-26 3.53", days[len(days)-1])
 }
 
 // A month's value is dated on its last day, which can be after the range asked.
