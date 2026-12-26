@@ -266,7 +266,7 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 - CABYS search results come in Hacienda's order, and the first one may not be the right one.
 - The territorial division is built into the binary. A later law needs a new version.
 - Past exchange rates need a BCCR token for now: see [Past dates](#past-dates).
-- Each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+- Over stdio, each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
 - There is no public remote connector yet.
 - `get_indicator` has four series only. Another of the BCCR's indicators can't be asked for.
 
