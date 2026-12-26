@@ -11,7 +11,7 @@ The first public version, v0.1.0.
 - Run the server on your computer and connect it to Claude Code, Claude Desktop or another MCP client over stdio.
 - Get the official buy and sell exchange rate of the US dollar, for today, one date or up to 92 days.
 - Convert up to 100 amounts between USD and CRC in one call, each with the rate of its own date.
-- Set `BCCR_TOKEN` to read rates from the BCCR when Hacienda can't answer. Tested with recorded answers, not yet against the live service.
+- Set `BCCR_TOKEN` to read rates from the BCCR when Hacienda can't answer or doesn't show today's rate yet. Tested with recorded answers, not yet against the live service.
 - Look up a taxpayer by ID in Hacienda's registry.
 - Search the CABYS catalog by description, or get one code with its IVA rate.
 - Find a province, canton or district, by name or code.

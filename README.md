@@ -167,7 +167,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 
 ### Past dates
 
-Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-25. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. This hasn't been seen on a business day yet.
+Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-25. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. So far this has only been checked on a holiday.
 
 With a token, the server asks the BCCR for those dates. That source is new: it is tested with recorded answers, and not yet against the live service. Check its first answers against [bccr.fi.cr](https://www.bccr.fi.cr).
 
@@ -224,8 +224,8 @@ Consulta contribuyentes por cédula, códigos CABYS y su IVA, provincias, canton
 Se instala en su computadora y funciona con Claude Code o Claude Desktop.
 Para instalarlo se necesitan Go y una terminal.
 Las conversiones usan el tipo de cambio de venta, salvo que usted pida el de compra; no es el de ventanilla, y esto no es asesoría fiscal.
-La fuente del BCCR todavía no se ha probado contra el servicio real, así que revise las primeras respuestas.
 Para el tipo de cambio de fechas pasadas, por ahora necesita un token gratuito del BCCR.
+Con ese token, revise las primeras respuestas: esa consulta todavía no se ha probado contra el servicio real del BCCR.
 Es un proyecto independiente: no es del BCCR, del Ministerio de Hacienda ni de ninguna institución del Gobierno.
 
 ## License
