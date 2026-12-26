@@ -13,10 +13,14 @@ const (
 	taxpayerTTL = 12 * time.Hour
 	cabysTTL    = 24 * time.Hour
 	notFoundTTL = time.Hour
+	// The rates change daily at most, and inflation monthly.
+	indicatorTTL = 6 * time.Hour
 
 	maxTaxpayers = 5000
 	maxSearches  = 2000
 	maxCodes     = 2000
+	// Any range of dates can be asked for, so there is a limit.
+	maxSeries = 2000
 )
 
 // Taxpayers looks up taxpayers and keeps the answers. What it returns is shared
@@ -95,6 +99,37 @@ func (c *Cabys) CabysItem(ctx context.Context, code string) (domain.CabysItem, d
 		return domain.CabysItem{}, domain.Source{}, err
 	}
 	return a.value.item, a.value.source, a.notFound
+}
+
+// Indicators reads economic indicators and keeps the answers. What it returns
+// is shared with other callers, so it is read only.
+type Indicators struct {
+	indicator func(context.Context, domain.Indicator, domain.Date, domain.Date) (domain.Series, error)
+	maxAge    func(domain.Indicator) int
+	store     *Store[domain.Series]
+	log       *slog.Logger
+}
+
+// NewIndicators keeps what indicator answers. maxAge is passed on as it is.
+func NewIndicators(indicator func(context.Context, domain.Indicator, domain.Date, domain.Date) (domain.Series, error),
+	maxAge func(domain.Indicator) int, log *slog.Logger,
+) *Indicators {
+	return &Indicators{indicator: indicator, maxAge: maxAge, store: NewStore[domain.Series](maxSeries), log: log}
+}
+
+// MaxAge returns how many days before a date its latest value can be.
+func (c *Indicators) MaxAge(i domain.Indicator) int {
+	return c.maxAge(i)
+}
+
+// Indicator returns the values of i dated from from to to, both included.
+func (c *Indicators) Indicator(ctx context.Context, i domain.Indicator, from, to domain.Date) (domain.Series, error) {
+	key := string(i) + " " + from.String() + " " + to.String()
+	return logged(ctx, c.store, c.log, domain.BCCR, "indicator", key,
+		func(ctx context.Context) (domain.Series, time.Duration, error) {
+			series, err := c.indicator(ctx, i, from, to)
+			return series, indicatorTTL, err
+		})
 }
 
 // answer is what a source said about a key: a record, or that it has none. The
