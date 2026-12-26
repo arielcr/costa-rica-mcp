@@ -694,3 +694,86 @@ func TestErrorsLeakNothing(t *testing.T) {
 		})
 	}
 }
+
+// stalledBody is a body that sends nothing until the request is given up.
+type stalledBody struct{ done <-chan struct{} }
+
+func (b stalledBody) Read([]byte) (int, error) {
+	<-b.done
+	return 0, context.DeadlineExceeded
+}
+
+func (stalledBody) Close() error { return nil }
+
+func TestStatusIsEnoughWithoutItsBody(t *testing.T) {
+	for _, status := range []int{302, 403, 429, 502, 503, 504} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &source{reply: func(_ int, r *http.Request) (*http.Response, error) {
+					res := response(status, "")
+					res.Body = stalledBody{r.Context().Done()}
+					return res, nil
+				}}
+				c := upstream.New(config(s))
+				start := time.Now()
+
+				e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
+
+				assert.NotContains(t, e.Message, "in time")
+				assert.Less(t, time.Since(start), time.Second)
+			})
+		})
+	}
+}
+
+func TestTooManyRequestsWithAStalledBody(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &source{reply: func(_ int, r *http.Request) (*http.Response, error) {
+			res := response(429, "")
+			res.Body = stalledBody{r.Context().Done()}
+			return res, nil
+		}}
+		cfg := config(s)
+		cfg.PerSecond, cfg.Burst = 1, 1
+		c := upstream.New(cfg)
+
+		together(t.Context(), c, 5)
+
+		assert.Equal(t, 1, s.count())
+	})
+}
+
+// Two calls in flight get a 429, the second one a second later.
+func TestLaterTooManyRequests(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second string
+		left                time.Duration // after the second
+		logged              []string
+	}{
+		{"shorter", "1200", "", 20*time.Minute - time.Second, []string{"for=20m0s"}},
+		{"longer", "", "86400", 24 * time.Hour, []string{"for=10m0s", "for=24h0m0s"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &source{reply: func(n int, _ *http.Request) (*http.Response, error) {
+					res := response(429, "")
+					res.Header.Set("Retry-After", []string{tc.first, tc.second}[n])
+					time.Sleep(time.Duration(n) * time.Second)
+					return res, nil
+				}}
+				cfg := config(s)
+				var logs bytes.Buffer
+				cfg.Log = slog.New(slog.NewTextHandler(&logs, nil))
+				c := upstream.New(cfg)
+
+				together(t.Context(), c, 2)
+
+				requirePaused(t, c, s, "taxpayer", tc.left)
+				assert.Equal(t, len(tc.logged), strings.Count(logs.String(), "pausing every endpoint"), logs.String())
+				for _, want := range tc.logged {
+					assert.Contains(t, logs.String(), want)
+				}
+			})
+		})
+	}
+}

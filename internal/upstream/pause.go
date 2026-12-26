@@ -16,6 +16,14 @@ const (
 	maxHostPause  = 24 * time.Hour
 )
 
+// kind is what a call adds towards the pause of its endpoint.
+type kind int
+
+const (
+	aFailure kind = iota
+	aRefusal      // a 403
+)
+
 // endpoint is what is known about one operation of the source.
 //
 // Refusals are apart from failures because the source's firewall answers 403 to
@@ -50,7 +58,7 @@ func (c *Client) succeeded(op string) {
 // failed counts a failure of the source.
 func (c *Client) failed(ctx context.Context, op, cause string) error {
 	c.warnFailed(ctx, op, cause)
-	c.count(ctx, op, false)
+	c.count(ctx, op, aFailure)
 
 	what := c.source + " didn't give a usable answer"
 	if cause == causeTimeout {
@@ -62,20 +70,20 @@ func (c *Client) failed(ctx context.Context, op, cause string) error {
 // refused counts a 403.
 func (c *Client) refused(ctx context.Context, op string) error {
 	c.warnFailed(ctx, op, "status 403")
-	c.count(ctx, op, true)
+	c.count(ctx, op, aRefusal)
 	return c.unavailable(c.source+" refused this request, maybe because of its text. Simpler text may work",
 		c.pauseLeft(op))
 }
 
 // count adds a failure or a refusal to op, and pauses it when there are enough.
-func (c *Client) count(ctx context.Context, op string, refusal bool) {
-	if c.strike(op, refusal) {
+func (c *Client) count(ctx context.Context, op string, k kind) {
+	if c.add(op, k) {
 		c.log.WarnContext(ctx, "pausing an endpoint", "source", c.source, "op", op, "for", endpointPause)
 	}
 }
 
-// strike reports whether this one started a pause.
-func (c *Client) strike(op string, refusal bool) bool {
+// add reports whether this one started a pause.
+func (c *Client) add(op string, k kind) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -85,17 +93,20 @@ func (c *Client) strike(op string, refusal bool) bool {
 	if now.Before(e.until) {
 		return false
 	}
-	n, limit := &e.failures, maxFailures
-	if refusal {
-		n, limit = &e.refusals, maxRefusals
-	}
-	*n++
-	starts := *n >= limit
-	if starts {
-		*n, e.until = 0, now.Add(endpointPause)
+	switch k {
+	case aFailure:
+		e.failures++
+		if e.failures == maxFailures {
+			e.failures, e.until = 0, now.Add(endpointPause)
+		}
+	case aRefusal:
+		e.refusals++
+		if e.refusals == maxRefusals {
+			e.refusals, e.until = 0, now.Add(endpointPause)
+		}
 	}
 	c.endpoints[op] = e
-	return starts
+	return now.Before(e.until)
 }
 
 // throttled pauses the whole host: the source says that this IP is over its
@@ -108,17 +119,18 @@ func (c *Client) throttled(ctx context.Context, op string, d time.Duration) erro
 	return c.unavailable(c.source+" says that this server has sent too many requests", c.pauseLeft(op))
 }
 
-// pauseHost reports whether the host wasn't paused already.
+// pauseHost reports whether it started a pause or made one longer. It never
+// makes one shorter.
 func (c *Client) pauseHost(d time.Duration) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	now := time.Now()
-	starts := !now.Before(c.hostUntil)
-	if until := now.Add(d); until.After(c.hostUntil) {
-		c.hostUntil = until
+	until := time.Now().Add(d)
+	if !until.After(c.hostUntil) {
+		return false
 	}
-	return starts
+	c.hostUntil = until
+	return true
 }
 
 // pauseAfter is how long a 429 pauses the host. Its Retry-After, in seconds or

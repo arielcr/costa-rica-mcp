@@ -44,7 +44,7 @@ type Config struct {
 	Burst     int
 	UserAgent string
 	Header    http.Header       // Authorization for the BCCR
-	Transport http.RoundTripper // http.DefaultTransport when nil
+	Transport http.RoundTripper // when nil, one that sends each request only once
 	Log       *slog.Logger
 }
 
@@ -60,7 +60,8 @@ type Client struct {
 	log       *slog.Logger
 	limiter   *rate.Limiter
 
-	// mu guards the pauses. It is never held during a request, a wait or a log.
+	// mu guards the pauses, and makes reserving a turn and giving it back one
+	// step. It is never held during a request, a wait or a log.
 	mu        sync.Mutex
 	hostUntil time.Time
 	endpoints map[string]endpoint
@@ -75,7 +76,7 @@ func New(c Config) *Client {
 	header.Set("User-Agent", c.UserAgent)
 	transport := c.Transport
 	if transport == nil {
-		transport = http.DefaultTransport
+		transport = newTransport()
 	}
 	return &Client{
 		source:    c.Source,
@@ -88,11 +89,27 @@ func New(c Config) *Client {
 	}
 }
 
+// newTransport makes a transport that never sends a request again by itself,
+// because every request must pass the limiter. http.Transport does that when a
+// reused connection drops, and HTTP/2 has its own retries, so it uses neither.
+// At 2 requests per second, a handshake each is cheap.
+func newTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DisableKeepAlives = true
+	t.Protocols = new(http.Protocols)
+	t.Protocols.SetHTTP1(true)
+	// The clone brings an offer of HTTP/2 in the TLS handshake. A server would
+	// accept it, and then this transport could not read the answer.
+	t.TLSClientConfig = nil
+	return t
+}
+
 // GetJSON decodes a 200 into out. op names the endpoint for pauses and logs.
 //
 // The error is a *domain.Error, a *StatusError that the caller has to give a
 // meaning, or the context's error if the caller gave up before the request or
-// during it.
+// during it. A path that makes no valid URL is a plain error, because it is a
+// bug.
 func (c *Client) GetJSON(ctx context.Context, op, path string, q url.Values, out any) error {
 	u := c.baseURL + path
 	if len(q) > 0 {
@@ -205,6 +222,10 @@ func (c *Client) send(req *http.Request) answer {
 	defer func() { _ = res.Body.Close() }() // nothing to do about it
 
 	a := answer{status: res.StatusCode, retryAfter: res.Header.Get("Retry-After")}
+	// Waiting for a body that nothing reads would delay a pause.
+	if !usesBody(a.status) {
+		return a
+	}
 	a.body, err = io.ReadAll(io.LimitReader(res.Body, maxBody+1))
 	switch {
 	case err != nil:
@@ -213,6 +234,21 @@ func (c *Client) send(req *http.Request) answer {
 		a.cause = causeTooLarge
 	}
 	return a
+}
+
+// usesBody reports whether settle needs the body: to decode it, or to hand it to
+// the adapter in a StatusError. For the other statuses, the status says it all.
+func usesBody(status int) bool {
+	switch {
+	case status >= 300 && status < 400,
+		status == http.StatusForbidden,
+		status == http.StatusTooManyRequests,
+		status == http.StatusBadGateway,
+		status == http.StatusServiceUnavailable,
+		status == http.StatusGatewayTimeout:
+		return false
+	}
+	return true
 }
 
 func causeOf(ctx context.Context, err error) string {
