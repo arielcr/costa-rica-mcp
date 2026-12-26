@@ -26,6 +26,7 @@ Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answe
 Not part of v0.1.0.
 
 - Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
+- Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
 - The log says why an answer of a source was discarded: it was incomplete, or it was an unexpected 404.
 - When Hacienda refuses a request, only a CABYS search says that simpler words may work.
 - While requests to the BCCR are paused after it rejected them with a status 500, the message still says to check `BCCR_TOKEN`.

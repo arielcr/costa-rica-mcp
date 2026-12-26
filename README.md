@@ -140,6 +140,8 @@ A flag wins over its variable. Without `--bccr`, `BCCR_TOKEN` is ignored.
 
 It takes 10 requests per second from each address, with bursts of 40, and 50 per second in all, and answers 429 above that. Set `--trusted-proxies` behind a proxy, or all clients count as one. A request has up to 64 KB and 5 seconds to arrive, carries one message and ends within 25 seconds, or about 30 if the client doesn't read its answer. A request that a browser sends from another site is refused. On SIGTERM it lets the calls in flight finish.
 
+To run it in a container for others, follow the [deployment guide](docs/deployment.md).
+
 ## Usage
 
 Ask in English or in Spanish. The client picks the tool.
