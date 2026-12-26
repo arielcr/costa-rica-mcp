@@ -87,6 +87,11 @@ func asDomainError(ctx context.Context, err error) *domain.Error {
 	return InternalError()
 }
 
+// invalidInput is the failure of an input that a tool itself rejects.
+func invalidInput(message string) *domain.Error {
+	return &domain.Error{Kind: domain.KindInvalidInput, Message: message}
+}
+
 // InternalError is all that a client learns about a bug.
 func InternalError() *domain.Error {
 	return &domain.Error{
