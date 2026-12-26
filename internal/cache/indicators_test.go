@@ -17,6 +17,7 @@ import (
 // fakeIndicators answers like the BCCR's adapter, and records what it was asked.
 type fakeIndicators struct {
 	err   error
+	empty bool // no value in the answer
 	asked []string
 }
 
@@ -25,7 +26,11 @@ func (f *fakeIndicators) Indicator(_ context.Context, i domain.Indicator, from, 
 	if f.err != nil {
 		return domain.Series{}, f.err
 	}
-	return domain.Series{Indicator: i, Source: domain.Source{Name: domain.BCCR, RetrievedAt: time.Now()}}, nil
+	series := domain.Series{Indicator: i, Source: domain.Source{Name: domain.BCCR, RetrievedAt: time.Now()}}
+	if !f.empty {
+		series.Observations = []domain.Observation{{Date: to}}
+	}
+	return series, nil
 }
 
 func march(day int) domain.Date { return domain.Date{Year: 2026, Month: time.March, Day: day} }
@@ -59,6 +64,20 @@ func TestIndicatorsAreKept(t *testing.T) {
 		ask(domain.TasaBasicaPasiva, 1, 9)
 		assert.Len(t, f.asked, 5)
 	})
+}
+
+// A value can be published at any time, and a kept answer without one would be
+// not_found for hours.
+func TestAnIndicatorAnswerWithoutValuesIsNotKept(t *testing.T) {
+	f := &fakeIndicators{empty: true}
+	c := NewIndicators(f.Indicator, slog.New(slog.DiscardHandler))
+
+	for range 2 {
+		_, err := c.Indicator(t.Context(), domain.TasaBasicaPasiva, march(1), march(8))
+		require.NoError(t, err)
+	}
+
+	assert.Len(t, f.asked, 2)
 }
 
 func TestIndicatorFailuresAreNotKept(t *testing.T) {

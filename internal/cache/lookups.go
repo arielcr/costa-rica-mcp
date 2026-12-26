@@ -122,7 +122,13 @@ func (c *Indicators) Indicator(ctx context.Context, i domain.Indicator, from, to
 	return logged(ctx, c.store, c.log, domain.BCCR, "indicator", key,
 		func(ctx context.Context) (domain.Series, time.Duration, error) {
 			series, err := c.indicator(ctx, i, from, to)
-			return series, indicatorTTL, err
+			// An answer without values is not_found to the model, which is kept
+			// for no time: the value can be published at any moment.
+			ttl := indicatorTTL
+			if len(series.Observations) == 0 {
+				ttl = 0
+			}
+			return series, ttl, err
 		})
 }
 
