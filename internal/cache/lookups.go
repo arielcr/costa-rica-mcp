@@ -34,7 +34,7 @@ func NewTaxpayers(find func(context.Context, string) (domain.Taxpayer, error), l
 
 // Taxpayer returns the taxpayer with that ID number.
 func (t *Taxpayers) Taxpayer(ctx context.Context, number string) (domain.Taxpayer, error) {
-	a, err := logged(ctx, t.store, t.log, "taxpayer", number,
+	a, err := logged(ctx, t.store, t.log, domain.Hacienda, "taxpayer", number,
 		func(ctx context.Context) (answer[domain.Taxpayer], time.Duration, error) {
 			found, err := t.find(ctx, number)
 			return answered(found, err, taxpayerTTL)
@@ -77,7 +77,7 @@ func NewCabys(search func(context.Context, string) (domain.CabysPage, error),
 // matter: the source is asked the folded query, which is also the key.
 func (c *Cabys) SearchCabys(ctx context.Context, query string) (domain.CabysPage, error) {
 	query = domain.Fold(query)
-	return logged(ctx, c.searches, c.log, "cabys-search", query,
+	return logged(ctx, c.searches, c.log, domain.Hacienda, "cabys-search", query,
 		func(ctx context.Context) (domain.CabysPage, time.Duration, error) {
 			page, err := c.search(ctx, query)
 			return page, cabysTTL, err
@@ -86,7 +86,7 @@ func (c *Cabys) SearchCabys(ctx context.Context, query string) (domain.CabysPage
 
 // CabysItem returns the item with that code.
 func (c *Cabys) CabysItem(ctx context.Context, code string) (domain.CabysItem, domain.Source, error) {
-	a, err := logged(ctx, c.codes, c.log, "cabys-code", code,
+	a, err := logged(ctx, c.codes, c.log, domain.Hacienda, "cabys-code", code,
 		func(ctx context.Context) (answer[sourcedItem], time.Duration, error) {
 			item, source, err := c.item(ctx, code)
 			return answered(sourcedItem{item, source}, err, cabysTTL)
@@ -118,7 +118,7 @@ func answered[T any](value T, err error, ttl time.Duration) (answer[T], time.Dur
 // logged is s.Do with a line that says whether this call made the request. A
 // call that ended before it asked or joined anything has no line. The line never
 // has the key, which can be an ID.
-func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, op, key string,
+func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, source, op, key string,
 	load func(context.Context) (V, time.Duration, error),
 ) (V, error) {
 	// Atomic, because a caller that gives up reads it while its load goes on.
@@ -134,6 +134,10 @@ func logged[V any](ctx context.Context, s *Store[V], log *slog.Logger, op, key s
 	if asked.Load() {
 		cache = "miss"
 	}
-	log.InfoContext(ctx, "cache lookup", "source", domain.Hacienda, "op", op, "cache", cache)
+	logLookup(ctx, log, source, op, cache)
 	return v, err
+}
+
+func logLookup(ctx context.Context, log *slog.Logger, source, op, cache string) {
+	log.InfoContext(ctx, "cache lookup", "source", source, "op", op, "cache", cache)
 }
