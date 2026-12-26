@@ -60,7 +60,9 @@ jobs:
         with:
           # Not go.mod's version: it names 1.26.0, the oldest that works, and
           # setup-go would install exactly that one, without the later fixes.
+          # check-latest, because the runner's own 1.26 can be an older patch.
           go-version: "1.26.x"
+          check-latest: true
           cache: false
       # goreleaser-action checks the signature of what it downloads only when
       # it finds cosign.
