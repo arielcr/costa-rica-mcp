@@ -27,16 +27,18 @@ func TestNoFloats(t *testing.T) {
 			return err
 		}
 		files++
-		// Identifiers only: a comment or a string holds no value.
+		// Code only: a comment or a string holds no value.
 		ast.Inspect(file, func(n ast.Node) bool {
-			id, ok := n.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			// The prefix covers every constructor of decimal that takes a float.
-			if id.Name == "float32" || id.Name == "float64" || id.Name == "InexactFloat64" ||
-				strings.HasPrefix(id.Name, "NewFromFloat") {
-				assert.Failf(t, "binary float", "%s: %s", fset.Position(id.Pos()), id.Name)
+			switch n := n.(type) {
+			case *ast.Ident:
+				if isFloatName(n.Name) {
+					assert.Failf(t, "binary float", "%s: %s", fset.Position(n.Pos()), n.Name)
+				}
+			// A literal such as 451.81 is a float that names no type.
+			case *ast.BasicLit:
+				if n.Kind == token.FLOAT {
+					assert.Failf(t, "binary float", "%s: %s", fset.Position(n.Pos()), n.Value)
+				}
 			}
 			return true
 		})
@@ -44,4 +46,15 @@ func TestNoFloats(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotZero(t, files, "found no Go files to check")
+}
+
+// isFloatName reports whether an identifier is a float type, or a function or
+// method that takes or gives one.
+func isFloatName(name string) bool {
+	switch name {
+	case "float32", "float64", "ParseFloat", "Float64", "InexactFloat64":
+		return true
+	}
+	// The prefix covers every constructor of decimal that takes a float.
+	return strings.HasPrefix(name, "NewFromFloat")
 }
