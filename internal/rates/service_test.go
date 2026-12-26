@@ -251,6 +251,12 @@ func TestOn(t *testing.T) {
 			}},
 			asked: [][]string{{"history 2026-10-06 2026-10-06", "today"}},
 		},
+		"no source is asked about a day before 1900": {
+			date:    "1900-01-03",
+			sources: []*fake{{name: hacienda, days: []domain.Quote{q(hacienda, "1900-01-03", "2")}}},
+			want:    want{sell: "2", from: hacienda},
+			asked:   [][]string{{"history 1900-01-01 1900-01-10"}},
+		},
 		"Saturday the 3rd, Hacienda has it": {
 			date:    "2026-10-03",
 			sources: []*fake{{name: hacienda, days: whole(hacienda)}, {name: bccr, days: whole(bccr)}},

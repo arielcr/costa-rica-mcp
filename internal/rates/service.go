@@ -62,7 +62,7 @@ func (s *Service) On(ctx context.Context, d domain.Date) (Applied, error) {
 		return s.current(ctx, today)
 	}
 	w := windows([]domain.Date{d}, today.AddDays(-1))[0]
-	r := s.past(ctx, w, []domain.Date{d})[d]
+	r := s.past(ctx, w)[d]
 	return r.applied, r.err
 }
 
@@ -89,7 +89,7 @@ func (s *Service) Range(ctx context.Context, from, to domain.Date) ([]domain.Quo
 	}
 	quotes := []domain.Quote{}
 	if len(past) > 0 {
-		got := s.past(ctx, window{From: from, To: past[len(past)-1]}, past)
+		got := s.past(ctx, window{From: from, To: past[len(past)-1], Dates: past})
 		for _, d := range past {
 			switch r := got[d]; {
 			case r.err == nil:
@@ -141,19 +141,8 @@ func (s *Service) lookup(ctx context.Context, dates []domain.Date) map[domain.Da
 		})
 	}
 
-	ws := windows(past, today.AddDays(-1))
-	inWindow := make([][]domain.Date, len(ws))
-	for _, d := range past {
-		// The last window that starts early enough for the date's margin. An
-		// earlier one may reach the date too, but not the days after it.
-		i := len(ws) - 1
-		for ws[i].From.Compare(d.AddDays(-margin)) > 0 {
-			i--
-		}
-		inWindow[i] = append(inWindow[i], d)
-	}
-	for i, w := range ws {
-		ask(inWindow[i], func() map[domain.Date]result { return s.past(ctx, w, inWindow[i]) })
+	for _, w := range windows(past, today.AddDays(-1)) {
+		ask(w.Dates, func() map[domain.Date]result { return s.past(ctx, w) })
 	}
 	if askToday {
 		ask([]domain.Date{today}, func() map[domain.Date]result {
@@ -232,9 +221,9 @@ func latest(ctx context.Context, src Source, today domain.Date) (domain.Quote, e
 
 // past answers the dates of one window. Each source is asked for the whole
 // window, and only while a date is missing.
-func (s *Service) past(ctx context.Context, w window, dates []domain.Date) map[domain.Date]result {
+func (s *Service) past(ctx context.Context, w window) map[domain.Date]result {
 	results := map[domain.Date]result{}
-	missing := slices.Clone(dates)
+	missing := slices.Clone(w.Dates)
 	var seen []domain.Quote // every rate of the window, for the closest ones
 	// What happened to each source: nil for one that answered.
 	failed := make([]error, len(s.sources))
