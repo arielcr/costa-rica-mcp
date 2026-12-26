@@ -69,10 +69,12 @@ func handler(s *mcp.Server, c HTTPConfig, l *limits) http.Handler {
 		// No Logger: its messages can quote what the client sent.
 	})
 	endpoint := http.NewServeMux()
-	endpoint.Handle("/mcp", deadline(streamable))
+	endpoint.Handle("/mcp", streamable)
 
 	// From the inside out, so the last one is the first to see a request.
-	guarded := oneMessage(endpoint)
+	// The time of a request starts before its body is read, or a slow one would
+	// add to it.
+	guarded := deadline(oneMessage(endpoint))
 	guarded = http.NewCrossOriginProtection().Handler(guarded)
 	guarded = limit(l, c.TrustedProxies, guarded)
 	if c.PublicHost != "" {

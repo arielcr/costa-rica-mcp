@@ -405,6 +405,34 @@ func TestTheBodyOfARefusedRequestIsNotRead(t *testing.T) {
 	})
 }
 
+// slow is a body that takes a while to arrive.
+type slow struct {
+	body  io.Reader
+	delay time.Duration
+}
+
+func (s *slow) Read(p []byte) (int, error) {
+	time.Sleep(s.delay)
+	s.delay = 0
+	return s.body.Read(p)
+}
+
+// The time a request gets counts from its arrival, or a slow body would add to
+// it.
+func TestTheTimeOfARequestIncludesItsBody(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, c, _ := remote(t, server.HTTPConfig{})
+		h := server.NewHTTPHandler(s, c)
+		r := subscription(t.Context(), "", "")
+		r.Body = io.NopCloser(&slow{strings.NewReader(listen), 9 * time.Second})
+		start := time.Now()
+
+		h.ServeHTTP(httptest.NewRecorder(), r)
+
+		assert.Equal(t, 25*time.Second, time.Since(start))
+	})
+}
+
 func TestTimeouts(t *testing.T) {
 	s, c, _ := remote(t, server.HTTPConfig{})
 
