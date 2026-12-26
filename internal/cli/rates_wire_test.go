@@ -344,3 +344,20 @@ func TestAPausedBCCRStillNamesTheToken(t *testing.T) {
 		})
 	}
 }
+
+// Only this log says that a source is wrong, when another one has the rate.
+func TestTheRatesServiceLogsToTheServersLog(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// The clock of the test is in 2000.
+		cs, log := stdio(t, "", roundTripper(func(*http.Request) (*http.Response, error) {
+			return respond(http.StatusOK, `{"venta":{"fecha":"1999-12-01","valor":510},`+
+				`"compra":{"fecha":"1999-12-01","valor":500}}`)
+		}))
+
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_exchange_rate"})
+
+		require.NoError(t, err)
+		assert.True(t, res.IsError)
+		assert.Contains(t, log.String(), `msg="rate refused"`)
+	})
+}
