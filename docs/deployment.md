@@ -32,6 +32,7 @@ It builds for amd64 and arm64. If your server's architecture isn't that of the c
 docker run -d --name costa-rica-mcp \
   --restart unless-stopped --stop-timeout 30 --memory 256m \
   --read-only --cap-drop ALL \
+  --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:8080:8080 \
   costa-rica-mcp
 ```
@@ -95,6 +96,7 @@ For a name of `mcp.example.com` and one proxy, the command is:
 docker run -d --name costa-rica-mcp \
   --restart unless-stopped --stop-timeout 30 --memory 256m \
   --read-only --cap-drop ALL \
+  --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:8080:8080 \
   -e COSTA_RICA_MCP_PUBLIC_HOST=mcp.example.com \
   -e COSTA_RICA_MCP_TRUSTED_PROXIES=1 \
@@ -112,6 +114,10 @@ The server needs DNS and HTTPS to `api.hacienda.go.cr`. With `--bccr`, also to `
 ## Logs and privacy
 
 The logs go to stderr (`docker logs costa-rica-mcp`). They have the start and the stop, the name, duration and outcome of each tool call, the source of a failure, whether the cache answered, the failures and pauses of a source, and [a warning](#count-the-proxies) when the number of proxies looks wrong. Refused requests aren't logged.
+
+Docker's default log driver, `json-file`, has no size limit, so both `docker run` commands above keep 3 files of 10 MB at most. The oldest lines are deleted.
+
+On another platform, set its own limit: the server writes to stderr and never limits how much.
 
 **They never have parameters, results, IDs, names, IP addresses or tokens.** Your proxy or platform may log addresses by itself: check its settings.
 
