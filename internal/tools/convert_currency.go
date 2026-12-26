@@ -29,9 +29,7 @@ type convertCurrencyInput struct {
 // convertItem has nothing required, and takes a null, so that a wrong item fails
 // alone. The schema can't check it without failing the whole call.
 type convertItem struct {
-	// A string, because the SDK rewrites a whole JSON number before the tool
-	// sees it: 85.000 would arrive as 85.
-	Amount   *string `json:"amount,omitempty" jsonschema:"Required. A string of digits, not a number. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500"`
+	Amount   Amount  `json:"amount,omitempty" jsonschema:"Required. A string of digits, not a number. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500"`
 	Currency *string `json:"currency,omitempty" jsonschema:"Required. The currency of the amount: USD or CRC"`
 	Date     *string `json:"date,omitempty" jsonschema:"The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently"`
 	Ref      *string `json:"ref,omitempty" jsonschema:"Your own label for the item, such as an invoice number, returned as is. At most 64 characters"`
@@ -138,15 +136,17 @@ func (in convertItem) read(out *convertedItem, today domain.Date) (rates.Item, e
 		}
 		out.Ref = in.Ref
 	}
-	var written string // a missing amount is an empty one
-	if in.Amount != nil {
-		written = *in.Amount
+	// Never converted: the SDK has already rewritten a whole one, so 85.000 is
+	// 85 by now.
+	if in.Amount.number {
+		return rates.Item{}, invalidInput("send the amount as text, in quotes, exactly as the user wrote it " +
+			"without thousands separators: a number can lose its zeros on the way")
 	}
-	amount, err := domain.ParseAmount(written)
+	amount, err := domain.ParseAmount(in.Amount.text)
 	if err != nil {
 		return rates.Item{}, err
 	}
-	out.Amount = written
+	out.Amount = in.Amount.text
 
 	var currency domain.Currency
 	if in.Currency != nil {

@@ -18,6 +18,9 @@ var typeSchemas = map[reflect.Type]*jsonschema.Schema{
 	reflect.TypeFor[decimal.Decimal](): {Type: "string"},
 	// A struct that marshals as text.
 	reflect.TypeFor[domain.Date](): {Type: "string", Format: "date"},
+	// A string. A number and a null are let through, so that they fail their
+	// item and not the whole batch.
+	reflect.TypeFor[Amount](): {Types: []string{"string", "number", "null"}},
 	// Fixed lists of a whole call.
 	reflect.TypeFor[domain.Currency](): {
 		Type: "string",

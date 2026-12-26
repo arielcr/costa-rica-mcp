@@ -164,7 +164,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 - **Today.** "Today" is the date in Costa Rica. If no source shows today's rate yet, you get the latest one found, at most 7 days old, with a note that says its date. A future date is an error.
 - **A past date without a rate is an error**, never another day's rate. The error names the closest published rates up to 7 days away, if there are any, so that you can choose one. In a range, that date is listed as missing.
 - **Rounding.** Converted amounts are rounded half-up to 2 decimals, and a total adds the rounded amounts. The rate is never rounded. Invoicing software should take the rate and compute its own lines.
-- **Amounts** use a dot for decimals and no thousands separator. The model is told to write your "1.500,75" as `1500.75`. An amount with exactly three decimals, such as `1.500`, is rejected, because it can mean 1500 or 1.50. The error gives both, so that the right one can be sent. Three real decimals are sent as four: `1.1250`. An amount is sent as text: a JSON number is rejected, because its zeros can be lost on the way. Check the amounts in the answer.
+- **Amounts** use a dot for decimals and no thousands separator. The model is told to write your "1.500,75" as `1500.75`. An amount with exactly three decimals, such as `1.500`, is rejected, because it can mean 1500 or 1.50. The error gives both, so that the right one can be sent. Three real decimals are sent as four: `1.1250`. An amount is sent as text: an item with a JSON number is rejected, because zeros can be lost on the way, and the other items are converted. Check the amounts in the answer.
 
 ### Past dates
 

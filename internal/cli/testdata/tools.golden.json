@@ -16,8 +16,9 @@
               "amount": {
                 "description": "Required. A string of digits, not a number. A dot is always the decimal point, never a thousands separator, so remove any thousands separator from a written amount. Exactly three decimals are rejected, because 1.500 can mean 1500",
                 "type": [
-                  "null",
-                  "string"
+                  "string",
+                  "number",
+                  "null"
                 ]
               },
               "currency": {

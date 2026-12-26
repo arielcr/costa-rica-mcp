@@ -359,6 +359,9 @@ func TestConvertCurrencySchema(t *testing.T) {
 		"no target":            `{"items":[]}`,
 		"an unknown rate type": `{"to":"CRC","rate_type":"venta","items":[]}`,
 		"an unknown field":     `{"to":"CRC","items":[{"amount":"1","currency":"USD","fecha":"2026-12-25"}]}`,
+		"a list as an amount":  `{"to":"CRC","items":[{"amount":["1"],"currency":"USD"}]}`,
+		"a boolean amount":     `{"to":"CRC","items":[{"amount":true,"currency":"USD"}]}`,
+		"an object amount":     `{"to":"CRC","items":[{"amount":{},"currency":"USD"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, log := convert(t, today(t), args)
@@ -370,19 +373,24 @@ func TestConvertCurrencySchema(t *testing.T) {
 }
 
 // The SDK rewrites a whole JSON number before a tool sees it, such as 85.000 to
-// 85, so an amount is a string and a number is never converted.
+// 85. So a number is never converted, and the message doesn't show it: a model
+// could send what it reads there.
 func TestConvertCurrencyNumberAmount(t *testing.T) {
-	// What the SDK says: the type, or that the number is too large for it.
-	for amount, says := range map[string]string{
-		`85.000`: "string", `1500`: "string", `1.5`: "string", `1e999999999`: "cannot be represented",
-	} {
+	const message = "send the amount as text, in quotes, exactly as the user wrote it without thousands separators: " +
+		"a number can lose its zeros on the way"
+	for _, amount := range []string{`85.000`, `1500`, `1.5`, `1.500`, `-0`} {
 		t.Run(amount, func(t *testing.T) {
 			// Raw, so that the client sends the number as it is written here.
-			res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":`+amount+`,"currency":"CRC"}]}`)
+			res, _ := convert(t, today(t), `{"to":"CRC","items":[{"amount":`+amount+`,"currency":"CRC","ref":"a"},`+
+				`{"amount":"2","currency":"CRC"}]}`)
 
-			assert.True(t, res.IsError)
-			assert.Nil(t, res.StructuredContent)
-			assert.Contains(t, text(t, res), says)
+			require.False(t, res.IsError, text(t, res))
+			got := decoded(t, res)
+			assert.Equal(t, map[string]any{
+				"ref":   "a",
+				"error": map[string]any{"kind": "invalid_input", "message": message},
+			}, got["items"].([]any)[0])
+			assert.Equal(t, "2.00", got["total"])
 		})
 	}
 }
