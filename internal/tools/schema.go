@@ -18,7 +18,17 @@ var typeSchemas = map[reflect.Type]*jsonschema.Schema{
 	reflect.TypeFor[decimal.Decimal](): {Type: "string"},
 	// A struct that marshals as text.
 	reflect.TypeFor[domain.Date](): {Type: "string", Format: "date"},
+	// A struct that reads a string or a number as it is written.
+	reflect.TypeFor[Amount](): {Types: []string{"string", "number"}},
 	// Fixed lists of a whole call.
+	reflect.TypeFor[domain.Currency](): {
+		Type: "string",
+		Enum: []any{domain.USD, domain.CRC},
+	},
+	reflect.TypeFor[domain.RateType](): {
+		Type: "string",
+		Enum: []any{domain.Sell, domain.Buy},
+	},
 	reflect.TypeFor[domain.IDType](): {
 		Type: "string",
 		Enum: []any{domain.IDFisica, domain.IDJuridica, domain.IDDIMEX, domain.IDNITE},
