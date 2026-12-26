@@ -208,6 +208,15 @@ func (a answer) transient() bool {
 	switch a.status {
 	case 0, http.StatusOK:
 		return a.cause == causeConnection
+	}
+	return fromGateway(a.status)
+}
+
+// fromGateway reports whether status says that the source couldn't be reached
+// behind what answered. The status says it all, so its body isn't read, and it
+// may be gone on a second attempt.
+func fromGateway(status int) bool {
+	switch status {
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return true
 	}
@@ -255,9 +264,7 @@ func usesBody(status int) bool {
 	case status >= 300 && status < 400,
 		status == http.StatusForbidden,
 		status == http.StatusTooManyRequests,
-		status == http.StatusBadGateway,
-		status == http.StatusServiceUnavailable,
-		status == http.StatusGatewayTimeout:
+		fromGateway(status):
 		return false
 	}
 	return true
@@ -297,10 +304,7 @@ func (c *Client) settle(ctx context.Context, op string, a answer, out any) error
 		}
 		c.succeeded(op)
 		return nil
-	case a.status >= 300 && a.status < 400,
-		a.status == http.StatusBadGateway,
-		a.status == http.StatusServiceUnavailable,
-		a.status == http.StatusGatewayTimeout:
+	case a.status >= 300 && a.status < 400, fromGateway(a.status):
 		return c.failed(ctx, op, status)
 	case a.status >= http.StatusInternalServerError:
 		_ = c.failed(ctx, op, status) // the caller gets the StatusError
