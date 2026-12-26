@@ -67,10 +67,14 @@ func keptResult(out any, cause *domain.Error) *mcp.CallToolResult {
 func reportable(ctx context.Context, log *slog.Logger, tool string, err error) *domain.Error {
 	e := asDomainError(ctx, err)
 	if e.Kind == domain.KindInternal {
-		log.ErrorContext(ctx, "internal error", "tool", tool, "error", err)
+		logBug(ctx, log, tool, err)
 		return InternalError()
 	}
 	return e
+}
+
+func logBug(ctx context.Context, log *slog.Logger, tool string, err error) {
+	log.ErrorContext(ctx, "internal error", "tool", tool, "error", err)
 }
 
 func asDomainError(ctx context.Context, err error) *domain.Error {
