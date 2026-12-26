@@ -77,8 +77,8 @@ func (d *Dataset) Find(q Query) (Result, error) {
 	return result, nil
 }
 
-// scope returns what q.Within narrows the search to: the parent it names, nil
-// without one, the entries to search and what to say about the choice.
+// scope returns the parent that q.Within names, the entries inside it and any
+// notes on how it was chosen. Without a parent it returns nil and every entry.
 func (d *Dataset) scope(q Query) (*Place, []entry, []string, error) {
 	if q.Within == "" {
 		return nil, d.entries, nil, nil

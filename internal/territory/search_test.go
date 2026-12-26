@@ -37,6 +37,7 @@ func TestFind(t *testing.T) {
 	}{
 		"canton":                  {query: Query{Text: "Barva", Level: LevelCanton}, codes: []string{"402"}, total: 1},
 		"every level":             {query: Query{Text: "Barva"}, codes: []string{"402", "40201"}, total: 2},
+		"widest level first":      {query: Query{Text: "San Rafael"}, codes: []string{"405", "10203", "10405", "11102", "11504", "20108", "20206", "20803", "21501", "30304", "30701", "40501", "60204"}, total: 13},
 		"alias":                   {query: Query{Text: "Pejibaye"}, codes: []string{"11907", "30403"}, total: 2},
 		"alias within a province": {query: Query{Text: "los angeles", Level: LevelDistrict, Within: "Heredia"}, codes: []string{"40504"}, total: 1, notes: []string{`"Heredia" is a province and also a canton. The province was used. For the canton, set within to its code, 401.`}},
 		"both halves of a name":   {query: Query{Text: "Guadalupe"}, codes: []string{"10801", "21104", "30106"}, total: 3},

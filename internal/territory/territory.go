@@ -144,8 +144,9 @@ func load(data []byte) (*Dataset, error) {
 		d.entries = append(d.entries, entry{place: place, keys: matchKeys(place)})
 	}
 
-	// The file is in code order, so each province is followed by its cantons.
-	// Results show the widest level first.
+	// The file is in code order, which puts each canton before its districts.
+	// Results show the widest level first, and a stable sort keeps the code order
+	// within a level.
 	slices.SortStableFunc(d.entries, func(a, b entry) int {
 		return cmp.Compare(len(a.place.Code), len(b.place.Code))
 	})
