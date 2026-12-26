@@ -29,7 +29,7 @@
                 ]
               },
               "date": {
-                "description": "The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice",
+                "description": "The date whose rate applies, as YYYY-MM-DD. Today in Costa Rica if omitted. For an invoice (factura), Article 15 of the Ley del IVA asks for the date of the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently",
                 "type": [
                   "null",
                   "string"
@@ -541,14 +541,14 @@
       "additionalProperties": false,
       "properties": {
         "date": {
-          "description": "One day, as YYYY-MM-DD. Today in Costa Rica if omitted along with from and to. For an invoice (factura), Article 15 of the Ley del IVA asks for the rate in force at the taxable event (hecho generador), which may not be the day of the invoice",
+          "description": "One day, as YYYY-MM-DD. Today in Costa Rica if omitted along with from and to. For an invoice (factura), Article 15 of the Ley del IVA asks for the rate in force at the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently",
           "type": [
             "null",
             "string"
           ]
         },
         "from": {
-          "description": "The first day of a range, as YYYY-MM-DD. Use it with to, and without date",
+          "description": "The first day of a range, as YYYY-MM-DD. Use it with to, and without date. If from or to comes without a year, ask the user or say which year you used",
           "type": [
             "null",
             "string"

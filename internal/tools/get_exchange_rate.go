@@ -11,8 +11,8 @@ import (
 )
 
 type getExchangeRateInput struct {
-	Date *string `json:"date,omitempty" jsonschema:"One day, as YYYY-MM-DD. Today in Costa Rica if omitted along with from and to. For an invoice (factura), Article 15 of the Ley del IVA asks for the rate in force at the taxable event (hecho generador), which may not be the day of the invoice"`
-	From *string `json:"from,omitempty" jsonschema:"The first day of a range, as YYYY-MM-DD. Use it with to, and without date"`
+	Date *string `json:"date,omitempty" jsonschema:"One day, as YYYY-MM-DD. Today in Costa Rica if omitted along with from and to. For an invoice (factura), Article 15 of the Ley del IVA asks for the rate in force at the taxable event (hecho generador), which may not be the day of the invoice. If the year isn't given, ask the user or say which year you used: never guess it silently"`
+	From *string `json:"from,omitempty" jsonschema:"The first day of a range, as YYYY-MM-DD. Use it with to, and without date. If from or to comes without a year, ask the user or say which year you used"`
 	To   *string `json:"to,omitempty" jsonschema:"The last day of a range, as YYYY-MM-DD. Both ends are included, and a range has at most 92 days"`
 }
 
