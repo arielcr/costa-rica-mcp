@@ -89,6 +89,32 @@ func TestConvertCurrency(t *testing.T) {
 	}
 }
 
+// An amount converted at an earlier day's rate has to show it, with the date of
+// the rate that was applied: buy and sell can each have their own.
+func TestConvertCurrencyWithAnEarlierDaysRate(t *testing.T) {
+	source := hacienda(t)
+	source.today.Buy.Date, source.today.Sell.Date = day(t, "2026-12-23"), day(t, "2026-12-22")
+	const note = "Today's buy and sell rates (2026-12-25) couldn't both be found yet. The latest found has " +
+		"a buy rate of 444.6, dated 2026-12-23, and a sell rate of 451.81, dated 2026-12-22"
+
+	for rateType, want := range map[string]struct{ rate, converted, date string }{
+		"sell": {"451.81", "45181.00", "2026-12-22"},
+		"buy":  {"444.6", "44460.00", "2026-12-23"},
+	} {
+		t.Run(rateType, func(t *testing.T) {
+			res, _ := convert(t, serviceOf([]rateSource{source}),
+				`{"to":"CRC","rate_type":"`+rateType+`","items":[{"amount":"100","currency":"USD"}]}`)
+
+			got := decoded(t, res)
+			assert.Equal(t, []any{map[string]any{
+				"amount": "100", "currency": "USD", "converted": want.converted, "rate": want.rate,
+				"requested_date": "2026-12-25", "rate_date": want.date, "note": note, "source": domain.Hacienda,
+			}}, got["items"])
+			assert.Equal(t, []any{cited(domain.Hacienda, want.date, "09")}, got["sources"])
+		})
+	}
+}
+
 // Items already in the target currency pass through, and count in the total.
 func TestConvertCurrencyMixedList(t *testing.T) {
 	res, _ := convert(t, today(t), `{"to":"CRC","items":[
