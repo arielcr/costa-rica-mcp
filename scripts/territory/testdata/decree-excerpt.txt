@@ -1,0 +1,93 @@
+                                           N° 44882 -MGP
+
+Artículo 1°. Excerpt of the decree, for the parser test.
+
+                                   PROVINCIA DE ALAJUELA
+
+                                      CANTÓN 203: GRECIA
+
+Distritos:
+
+
+203 01 GRECIA: 7,57 km2. Ciudad. Altitud: 999 msnm.
+       Barrios: Carmona, Chavarría, Colón, Jiménez, Pinos, Rincón de Arias, San Antonio y San
+       Vicente.
+       Poblados: Celina.
+203 02 SAN ISIDRO: 16,83 km2. Cabecera. Altitud: 1290 msnm.
+       Barrio (Grecia): Primavera.
+       Poblados: Alfaro, Bajo Achiote, Camejo, Coopevictoria, Corinto, Mesón, Mojón y Quizarrazal.
+203 03 SAN JOSÉ: 12,41 km2. Cabecera. Altitud: 1074 msnm.
+       Poblados: Arena (parte), Cedro, Delicias (parte), Guayabal (parte), Loma, Rodríguez, Santa
+       Gertrudis Norte y Santa Gertrudis Sur.
+203 04 SAN ROQUE: 26,95 km2. Cabecera. Altitud: 1077 msnm.
+       Barrios: Agualote, Bajo Sapera, Casillas, Latino, San Miguel Arriba.
+       Poblados: Cabuyal, Carbonal, Coyotera, Higuerones y San Miguel.
+203 05 TACARES: 24,9 km2. Cabecera. Altitud: 800 msnm.
+       Barrio: Pinto.
+       Poblados: Arena (parte), Bodegas, Cataluña, Cerdas, Delicias (parte), Flores, Guayabal (parte),
+       Pilas, Planta, Porvenir y Yoses.
+203 06 Se declara desierto, producto de que el anterior distrito de Río Cuarto pasa a ser el cantón N° 16
+       de la provincia de Alajuela (Ley 9440 del 30 de marzo del 2017, publicado en el diario La Gaceta
+       N°69, del día 20 de abril del 2017).
+203 07 PUENTE DE PIEDRA: 23,03 km2. Cabecera. Altitud: 875 msnm.
+       Barrio: Poró y Sevilla.
+       Poblados: Altos de Peralta, Argentina, Bajo Cedros, Lomas, Montezuma, Puerto Escondido,
+       Raiceros, Rincón de Salas y Rosales.
+203 08 BOLÍVAR: 30,78 km2. Cabecera: Ángeles. Altitud: 1060 msnm.
+       Poblados: Cajón, Cocobolo, Murillo, San Juan, San Luis y Virgencita.
+
+CANTÓN 205: ATENAS
+
+Distritos:
+
+
+205 01 ATENAS: 9,76 km2. Ciudad. Altitud: 698 msnm.
+       Barrios: Ángeles, Atenea, Boquerón, Escorpio, Güizaro, Oásis y Olivo.
+       Poblados: Matías.
+205 02 JESÚS: 18,11 km2. Cabecera. Altitud: 874 msnm.
+       Barrios: Guacalillo, Sabanalarga y San Vicente.
+       Poblados: Barroeta, Boca del Monte, Cuajiniquil, Estanquillo (parte) y Pato de Agua.
+205 03 MERCEDES: 7,84 km2. Cabecera. Altitud: 720 msnm.
+       Barrios: Cajón.
+       Poblados: Callao, Plancillo y Plazoleta.
+205 04 SAN ISIDRO: 14,39 km2. Cabecera. Altitud: 1000 msnm.
+       Poblados: Alto Naranjo, Bajo Cacao, Morazán, Pato de Agua (parte), Pavas y Rincón.
+205 05 CONCEPCIÓN: 21,91 km2. Cabecera. Altitud: 535 msnm.
+       Barrio: Río Grande
+       Poblados: Balsa, Calle Garita, Coyoles, Pan de Azúcar y Tornos.
+205 06: SAN JOSÉ: 13,47 km2. Cabecera: San José Sur. Altitud: 738 msnm.
+       Poblados: Alto Cima, Alto López, Legua, San José Norte, Torunes y Vainilla.
+205 07 SANTA EULALIA: 14,56 km2. Cabecera. Altitud: 709 msnm.
+       Poblados: Rincón Rodríguez.
+205 08 ESCOBAL: 26,28 km2. Cabecera. Altitud: 376 msnm.
+       Poblados: Cerrillo, Guácimos, Kilómetro 51, Lapas, Mangos, Quebradas y Vuelta Herrera.
+
+                                    PROVINCIA DE HEREDIA
+
+                                         CANTÓN 402: BARVA
+
+Distritos:
+
+
+402 01 BARVA: 0,84 km2. Ciudad. Altitud: 1176 msnm.
+       Barrios: Don Abraham y San Bartolomé.
+402 02 SAN PEDRO: 2,47 km2. Cabecera. Altitud: 1170 msnm.
+       Poblados: Bosque, Calle Amada, Calle Los Naranjos, Máquina y Segura.
+402 03 SAN PABLO: 6,83 km2. Cabecera. Altitud: 1300 msnm.
+       Barrios (Barva): Cementerio y Ibís.
+       Poblado: Buenavista.
+402 04 SAN ROQUE: 1,28 km2. Cabecera. Altitud: 1110 msnm.
+       Barrios: Bello Higuerón, Los Luises, Plantación y Pórtico.
+402 05 SANTA LUCÍA: 2,86 km2. Cabecera. Altitud: 1159 msnm.
+       Barrios: Doña Iris, Jardines del Beneficio, Paso Viga (parte), Pedregal.
+       Poblados: Getsemaní (parte) y Palmar (parte).
+402 06 SAN JOSÉ DE LA MONTAÑA: 37,04 km2. Cabecera. Altitud: 1530 msnm.
+       Barrios: Gallito y Monte Alto
+              Poblados: Cipresal, Doña Blanca, Doña Elena, Higuerón, Huacalillo, El Collado, Meseta,
+       Paso Llano, Plan de Birrí, Porrosatí, Roblealto, Sacramento, San Martín, San Miguel, Santa Clara
+       y Zapata.
+402 07 PUENTE SALAS: 4,7 km2. Cabecera. Altitud: 1238 msnm.
+       Poblados: Altos del Espino, Calle Central, Calle Segura, Calle Polaco, Calle Sánchez, Las Tres
+       Marías, El Macarrón, Mirador, Morazán, San Isidro y Vista Llana.
+
+( D44882- IN2025922538 ).

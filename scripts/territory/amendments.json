@@ -1,0 +1,33 @@
+{
+  "checked": {
+    "date": "2026-12-25",
+    "against": "Tribunal Supremo de Elecciones, Decreto 5-2026 (2026-09-14): same 494 district codes"
+  },
+  "laws": [
+    {
+      "name": "Ley 10688",
+      "published": "2025-05-30",
+      "url": "https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf",
+      "add": { "50405": "Pijije" }
+    },
+    {
+      "name": "Ley 10709",
+      "published": "2025-05-30",
+      "url": "https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf",
+      "add": { "60310": "Cabagra" }
+    },
+    {
+      "name": "Ley 10694",
+      "published": "2025-05-30",
+      "url": "https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf",
+      "rename": { "30403": "Pejivalle" }
+    }
+  ],
+  "aliases": {
+    "21009": ["La Palmera"],
+    "30403": ["Pejibaye"],
+    "30512": ["El Chirripó"],
+    "40504": ["Los Ángeles"],
+    "50202": ["Mansión"]
+  }
+}
