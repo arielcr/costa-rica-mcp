@@ -252,8 +252,8 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 | ID formats | Hacienda's [Anexos y Estructuras v4.4](https://www.hacienda.go.cr/docs/ANEXOS_Y_ESTRUCTURAS_V4.4.pdf), updated 2026-04-22 |
 | Territorial division | [Decreto Ejecutivo 44882-MGP](https://www.imprentanacional.go.cr/pub/2025/01/28/ALCA12_28_01_2025.pdf) (2025-01-28) and the [laws published on 2025-05-30](https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf), checked on 2026-12-25: 7 provinces, 84 cantons and 494 districts |
 
-- Every result names its source and says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so. A conversion that uses no rate, because everything is already in the target currency, has no source to name.
-- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time.
+- Every result names its source and, except for a taxpayer, says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so. A conversion that uses no rate, because everything is already in the target currency, has no source to name.
+- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time. That of a taxpayer has none, because it would tell that someone else had looked up the same ID, and when: it says that it can be up to 12 hours old.
 - A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
 - Logs go to stderr. They never hold parameters, results, IDs, names, IP addresses or tokens.
 

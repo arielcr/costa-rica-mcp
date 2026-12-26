@@ -1009,9 +1009,6 @@
             "reference": {
               "type": "string"
             },
-            "retrieved_at": {
-              "type": "string"
-            },
             "url": {
               "type": "string"
             }
@@ -1021,7 +1018,7 @@
             "reference",
             "url",
             "as_of",
-            "retrieved_at"
+            "as_of_note"
           ],
           "type": "object"
         },

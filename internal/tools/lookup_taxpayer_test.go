@@ -74,8 +74,12 @@ func TestLookupTaxpayer(t *testing.T) {
 		"activities": []any{map[string]any{
 			"code": "6411.0", "description": "Banca central", "active": true, "primary": false,
 		}},
-		"notes":  []any{},
-		"source": sourceJSON("Taxpayer registration"),
+		"notes": []any{},
+		// Without retrieved_at, which would tell that someone asked before.
+		"source": map[string]any{
+			"name": "Ministerio de Hacienda", "reference": "Taxpayer registration", "url": "https://api.hacienda.go.cr/docs/",
+			"as_of": nil, "as_of_note": "The source doesn't publish a date. This answer can be up to 12 hours old",
+		},
 	}, got)
 }
 
