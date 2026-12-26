@@ -201,7 +201,7 @@ func latest(ctx context.Context, src Source, today domain.Date) (domain.Quote, e
 			return domain.Quote{}, err
 		}
 		for _, day := range days {
-			if day.Buy.Date == today && day.Sell.Date == today {
+			if day.Sell.Date == today {
 				return day, nil
 			}
 		}
