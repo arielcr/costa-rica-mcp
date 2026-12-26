@@ -73,7 +73,7 @@ echo "$(go env GOPATH)/bin/costa-rica-mcp"
 
 On Windows the file is `costa-rica-mcp.exe`, and each `\` of its path is written `\\` in the JSON.
 
-Then ask something, such as "¿A cuánto está el dólar hoy?" (what is the dollar rate today?).
+Then ask something, such as "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?).
 
 ### BCCR token (optional)
 
@@ -110,7 +110,7 @@ Ask in English or in Spanish. The client picks the tool.
 |---|---|---|
 | `get_exchange_rate` | Buy and sell reference rate of the US dollar: today, one date or up to 92 days | "What is the dollar rate today?" |
 | `convert_currency` | Converts up to 100 amounts between USD and CRC, each with its own date | "What do these five dollar invoices add up to in colones?" |
-| `lookup_taxpayer` | Name, regime, tax status and economic activities of an ID in Hacienda's registry | "Is the supplier with cédula jurídica 4-000-042149 moroso?" |
+| `lookup_taxpayer` | Name, regime, tax status and economic activities of an ID in Hacienda's registry | "What are the economic activities of cédula jurídica 4-000-042149?" |
 | `search_cabys` | Searches the CABYS catalog of goods and services by description | "Which CABYS code is web development?" |
 | `get_cabys` | Description, IVA rate and category path of a 13-digit CABYS code | "What IVA does code 8314100000200 have?" |
 | `find_territory` | Provinces, cantons and districts, with their codes | "Which districts does the canton of Barva have?" |
@@ -122,7 +122,7 @@ Ask in English or in Spanish. The client picks the tool.
 
 These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opus-5-6`) with this server as its only tool, and no BCCR token. The wording is the model's, so yours will differ.
 
-**Today's rate.** Asked "¿A cuánto está el dólar hoy?" (what is the dollar rate today?), it called `get_exchange_rate`:
+**Today's rate.** Asked "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?), it called `get_exchange_rate`:
 
 > Dólar hoy, 25 de diciembre de 2026:
 >
@@ -131,7 +131,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 >
 > Es el tipo de cambio de referencia del BCCR, publicado por el Ministerio de Hacienda (consultado el 25/12/2026). El precio en la ventanilla de cada banco puede variar.
 
-**Three invoices in one call.** Asked in Spanish to total three invoices in colones, it called `convert_currency` once:
+**Three invoices in one call.** Asked "Tengo estas facturas de hoy: F-101 por $1.500,75, F-102 por $320 y F-103 por ₡85.000. ¿Cuánto suman en colones, con el tipo de cambio que pide la ley?" (I have these invoices from today. What do they add up to in colones, at the rate that the law asks for?), it called `convert_currency` once. The amount written "$1.500,75" reached the tool as `1500.75`:
 
 > **Suman ₡907.633,06**, con el tipo de cambio de venta de hoy: ₡451,81 por dólar.
 >
@@ -146,7 +146,7 @@ These are real answers, recorded on 2026-12-25 in Claude Code (model `claude-opu
 >
 > Fuente: tipo de cambio de referencia del BCCR, publicado por el Ministerio de Hacienda, 25/12/2026.
 
-**A past date while Hacienda's history was down.** Asked for the rate of March 16, 2026, it called `get_exchange_rate`, got an error twice and gave no number:
+**A past date while Hacienda's history was down.** Asked "What was Costa Rica's official USD exchange rate on March 16, 2026?", it called `get_exchange_rate`, got an error twice and gave no number:
 
 > I couldn't get the March 16, 2026 rate. The source, Ministerio de Hacienda, gave no usable answer on two attempts. I won't quote a figure from memory, because it could be wrong.
 >
