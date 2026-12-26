@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptrace"
 	"strings"
 	"sync/atomic"
@@ -33,7 +34,8 @@ var errRetried = errors.New("the connection failed, or a gateway answered 502, 5
 // tests also run on GitHub, and Hacienda may block its IPs.
 func live(t *testing.T) (*hacienda.Client, func(error)) {
 	t.Helper()
-	client, log := logged(t)
+	var log bytes.Buffer
+	client := hacienda.New(upstream.New(liveConfig(io.MultiWriter(t.Output(), &log))))
 	return client, func(err error) {
 		t.Helper()
 		if errors.Is(err, context.Canceled) { // oneRequest stopped a retry
@@ -48,18 +50,41 @@ func live(t *testing.T) (*hacienda.Client, func(error)) {
 	}
 }
 
-// logged is the live client with its log, which says why a call got no answer.
-func logged(t *testing.T) (*hacienda.Client, *bytes.Buffer) {
-	t.Helper()
-	log := &bytes.Buffer{}
-	return hacienda.New(upstream.New(upstream.Config{
+func liveConfig(log io.Writer) upstream.Config {
+	return upstream.Config{
 		Source:    domain.Hacienda,
 		BaseURL:   "https://api.hacienda.go.cr",
 		PerSecond: 2,
 		Burst:     4,
 		UserAgent: "costa-rica-mcp/integration (+https://github.com/arielcr/costa-rica-mcp)",
-		Log:       slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), log), nil)),
-	})), log
+		Log:       slog.New(slog.NewTextHandler(log, nil)),
+	}
+}
+
+// statusRecorder sends requests as upstream does by itself, and keeps the status
+// of the answer, or 0 if none arrived.
+type statusRecorder struct {
+	transport *http.Transport
+	status    int
+}
+
+// newStatusRecorder repeats the settings of upstream's transport, so that no
+// request is sent again behind the back of oneRequest.
+func newStatusRecorder() *statusRecorder {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DisableKeepAlives = true
+	t.Protocols = new(http.Protocols)
+	t.Protocols.SetHTTP1(true)
+	t.TLSClientConfig = nil // the clone offers HTTP/2 in it
+	return &statusRecorder{transport: t}
+}
+
+func (r *statusRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := r.transport.RoundTrip(req)
+	if err == nil {
+		r.status = res.StatusCode
+	}
+	return res, err
 }
 
 // oneRequest is a context that ends if a second request starts. The client
@@ -125,19 +150,21 @@ func TestIntegrationRateToday(t *testing.T) {
 }
 
 // The history has never answered, so its fixture is synthetic. This test is
-// skipped until it answers, and then fails to have the fixture replaced.
+// skipped until Hacienda answers a 200, and then fails, whatever the body is, to
+// have the fixture replaced.
 func TestIntegrationRateHistory(t *testing.T) {
-	client, log := logged(t)
+	answer := newStatusRecorder()
+	config := liveConfig(t.Output())
+	config.Transport = answer
+	client := hacienda.New(upstream.New(config))
 	from := domain.Date{Year: 2026, Month: time.March, Day: 14}
 
 	got, err := client.History(oneRequest(t), from, from.AddDays(4))
 
-	// An unusable body is a 200 too: an answer of another shape.
-	failed := errors.Is(err, context.Canceled) || strings.Contains(log.String(), "upstream call failed")
-	if failed && !strings.Contains(log.String(), "unusable body") {
-		if errors.Is(err, context.Canceled) {
-			err = errRetried
-		}
+	if errors.Is(err, context.Canceled) { // oneRequest stopped a retry
+		err = errRetried
+	}
+	if answer.status != http.StatusOK {
 		t.Skipf("Hacienda's rate history still doesn't answer: %v", err)
 	}
 	t.Fatalf("Hacienda's rate history answered. Record the answer with scripts/capture-fixtures.sh, "+
