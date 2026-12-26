@@ -66,7 +66,7 @@ func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond 
 	cabys := cache.NewCabys(source.SearchCabys, source.CabysItem, log)
 
 	// In the order they are asked. Each one is cached, which also bounds the
-	// time it gets of a call.
+	// time of each request.
 	rateSources := []rates.Source{cache.NewRates(source, time.Now, log)}
 	var served []tools.Tool
 	if bccrToken != "" {

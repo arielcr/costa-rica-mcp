@@ -21,6 +21,10 @@ const (
 	maxRange = 92
 	// maxWindows is the most ranges of history that one batch asks for.
 	maxWindows = 4
+	// sourceTime is what a source gets of a call for all that it is asked, so
+	// that a slow one leaves time for the next. It covers the longest wait for a
+	// turn and one whole attempt.
+	sourceTime = 14 * time.Second
 )
 
 // No rate is older, and a source that fails on a strange year would be paused
@@ -185,7 +189,7 @@ func (s *Service) current(ctx context.Context, today domain.Date) (Applied, erro
 	var late *domain.Quote // the newest one found that isn't of today
 	var failed []error
 	for i, src := range s.sources {
-		q, err := latest(ctx, src, today)
+		q, err := latestInTime(ctx, src, today)
 		if err == nil {
 			if q.Buy.Date == today && q.Sell.Date == today {
 				return Applied{Requested: today, Quote: q}, nil
@@ -209,6 +213,19 @@ func (s *Service) current(ctx context.Context, today domain.Date) (Applied, erro
 		return Applied{}, s.unavailable(today, failed)
 	}
 	return Applied{Requested: today, Quote: *late, Note: note(today, *late)}, nil
+}
+
+// latestInTime is latest within the time of a source. Its two requests have a
+// time limit each, and together they could take the whole call.
+func latestInTime(ctx context.Context, src Source, today domain.Date) (domain.Quote, error) {
+	own, cancel := context.WithTimeout(ctx, sourceTime)
+	defer cancel()
+	q, err := latest(own, src, today)
+	// With the call still running, it is the time of the source that ended.
+	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		return domain.Quote{}, unusable(src, "didn't answer in time")
+	}
+	return q, err
 }
 
 // latest returns the newest rate of src that can be used today.

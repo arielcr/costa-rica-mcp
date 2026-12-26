@@ -29,3 +29,4 @@ Not part of v0.1.0.
 - The log says why an answer of a source was discarded: it was incomplete, or it was an unexpected 404.
 - When Hacienda refuses a request, only a CABYS search says that simpler words may work.
 - While requests to the BCCR are paused after it rejected them with a status 500, the message still says to check `BCCR_TOKEN`.
+- A slow Hacienda no longer uses up the whole call when it is asked for today's rate. After 14 seconds in all, the next source is asked.

@@ -114,7 +114,7 @@ func invalid(format string, args ...any) error {
 	return &domain.Error{Kind: domain.KindInvalidInput, Message: fmt.Sprintf(format, args...)}
 }
 
-// unusable is for an answer that a source gave and can't be used today.
+// unusable is for a source that gave nothing that can be used today.
 func unusable(src Source, what string) error {
 	return &domain.Error{
 		Kind:    domain.KindSourceUnavailable,

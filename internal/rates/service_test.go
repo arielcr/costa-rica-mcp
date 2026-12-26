@@ -636,6 +636,76 @@ func TestOnACallThatEnds(t *testing.T) {
 	})
 }
 
+// Today's rate and the history of a source share its 14 seconds of a call, or a
+// slow source would leave none for the next one.
+func TestASourceHasItsTimeForAllItIsAsked(t *testing.T) {
+	// Hacienda shows tomorrow's rate, so its history is asked too.
+	slow := func(takes time.Duration) *fake {
+		return &fake{name: hacienda, today: quote(t, hacienda, "2026-10-07", "470"), takes: takes}
+	}
+	today := date(t, "2026-10-06")
+	// The time of a call, as the server gives it.
+	call := func(t *testing.T) (context.Context, context.CancelFunc) {
+		return context.WithTimeout(t.Context(), 20*time.Second)
+	}
+
+	for name, takes := range map[string]time.Duration{"two slow answers": 13 * time.Second, "one too slow": 15 * time.Second} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				second := &fake{name: bccr, today: quote(t, bccr, "2026-10-06", "462.29")}
+				ctx, cancel := call(t)
+				defer cancel()
+				start := time.Now()
+
+				got, err := service(slow(takes), second).On(ctx, today)
+
+				require.NoError(t, err)
+				assert.Equal(t, Applied{Requested: today, Quote: second.today}, got)
+				assert.Equal(t, 14*time.Second, time.Since(start))
+			})
+		})
+	}
+	t.Run("the only source", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := call(t)
+			defer cancel()
+
+			_, err := service(slow(13*time.Second)).On(ctx, today)
+
+			e := domainError(t, err)
+			assert.Equal(t, domain.KindSourceUnavailable, e.Kind)
+			assert.Equal(t, hacienda, e.Source)
+			assert.Contains(t, e.Message, hacienda+" didn't answer in time. ")
+			assert.Contains(t, e.Message, "BCCR_TOKEN")
+		})
+	})
+	t.Run("the user leaves", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			second := &fake{name: bccr}
+			ctx, cancel := call(t)
+			defer cancel()
+			time.AfterFunc(13500*time.Millisecond, cancel)
+
+			_, err := service(slow(13*time.Second), second).On(ctx, today)
+
+			assert.Equal(t, context.Canceled, err)
+			assert.Empty(t, second.requests())
+		})
+	})
+	t.Run("the call ends first", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			second := &fake{name: bccr}
+			ctx, cancel := context.WithTimeout(t.Context(), 13500*time.Millisecond)
+			defer cancel()
+
+			_, err := service(slow(13*time.Second), second).On(ctx, today)
+
+			assert.ErrorContains(t, err, "this call ran out of time while asking "+hacienda+" for the rate")
+			assert.Empty(t, second.requests())
+		})
+	})
+}
+
 func TestRange(t *testing.T) {
 	days := func(source string, ds ...string) []domain.Quote {
 		var quotes []domain.Quote
