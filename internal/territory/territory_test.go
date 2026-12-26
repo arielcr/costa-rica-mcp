@@ -46,6 +46,14 @@ func TestEmbeddedData(t *testing.T) {
 	}, laws)
 }
 
+// A Roman numeral keeps its capitals.
+func TestRomanNumeralName(t *testing.T) {
+	got, err := dataset(t).Find(Query{Text: "11304"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "León XIII", got.Places[0].Name)
+}
+
 func TestAliases(t *testing.T) {
 	d := dataset(t)
 

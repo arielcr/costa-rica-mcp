@@ -172,8 +172,9 @@ func (p *parser) add(code, name string) error {
 
 var particles = []string{"de", "del", "la", "las", "los", "el", "y", "e", "o"}
 
-// Names where an article is part of a proper name.
+// Names that the rules of properCase would get wrong.
 var properNames = map[string]string{
+	"LEÓN XIII":                "León XIII",
 	"SAN ISIDRO DE EL GENERAL": "San Isidro de El General",
 	"VALLE LA ESTRELLA":        "Valle La Estrella",
 }

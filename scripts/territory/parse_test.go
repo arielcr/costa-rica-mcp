@@ -76,6 +76,7 @@ func TestProperCase(t *testing.T) {
 		"LA MANSIÓN":                "La Mansión",
 		"SAN ISIDRO DE EL GENERAL":  "San Isidro de El General",
 		"VALLE LA ESTRELLA":         "Valle La Estrella",
+		"LEÓN XIII":                 "León XIII",
 		"ÁNGELES":                   "Ángeles",
 		"SAN JOSÉ o PIZOTE":         "San José o Pizote",
 		"  PUENTE   DE  PIEDRA ":    "Puente de Piedra",
