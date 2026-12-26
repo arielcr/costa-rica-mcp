@@ -1,10 +1,14 @@
-.PHONY: build test lint data
+.PHONY: build test lint integration data
 
 build:
 	go build -o bin/costa-rica-mcp ./cmd/costa-rica-mcp
 
 test:
 	go test -race ./...
+
+# Calls the real APIs, with one request per test.
+integration:
+	go test -tags integration -count=1 -run Integration ./...
 
 # Checks formatting too: golangci-lint runs gofumpt.
 lint:

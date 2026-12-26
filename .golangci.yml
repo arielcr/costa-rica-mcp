@@ -1,5 +1,10 @@
 version: "2"
 
+run:
+  # So that every push compiles and checks the tests that call real APIs.
+  build-tags:
+    - integration
+
 linters:
   default: none
   enable:
