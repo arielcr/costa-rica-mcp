@@ -30,5 +30,5 @@ Not part of v0.1.0.
 - Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
 - The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
 - When Hacienda refuses a request, only a CABYS search says that simpler words may work.
-- Three answers of 401 in a row pause a request for 60 seconds, as three of 500 do. While requests to the BCCR are paused after either, the message still says to check `BCCR_TOKEN`.
+- Three answers of 401 in a row pause that kind of request for 60 seconds, as three of 500 do. While requests to the BCCR are paused after either, the message still says to check `BCCR_TOKEN`.
 - A slow Hacienda no longer uses up the whole call when it is asked for today's rate. After 14 seconds in all, the next source is asked.

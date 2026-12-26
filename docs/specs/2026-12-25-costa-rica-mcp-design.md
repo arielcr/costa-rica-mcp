@@ -366,7 +366,7 @@ Claude on the web connects from Anthropic's infrastructure, not from the user's 
 - An IPv6 client is counted by its /64, because it owns all of it.
 - The table of IPs has at most 10,000 entries and forgets idle ones first.
 - A request refused by the limit of its IP doesn't use the total, so one address can't spend it for the rest. Several can, such as a customer with many /64s.
-- With a wrong number of proxies the limit by IP does nothing, so the server warns once when the header has no address where the number says.
+- With too low a number of proxies, everyone shares one limit and nothing warns. With too high a number, a client can invent its address. The server warns once, the first time that the header has no address where the number says.
 - A refused request isn't logged, or an attacker would fill the log. An accepted one is, so the deployment guide limits the size of the log.
 
 These limits protect this server. Hacienda is protected by 7.2, whatever happens here. Someone who sends many different searches can still use up the shared budget and make others see `busy`. That is accepted for a free service: it recovers by itself and never reaches Hacienda.
