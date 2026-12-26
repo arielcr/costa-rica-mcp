@@ -229,15 +229,11 @@ func shift(breaks []int, by int) []int {
 // only how to write it, and the reader is sent back to the document.
 func noIDReason(id string, groups []string) string {
 	if full, ok := fullFisica(groups); ok {
-		fisica := "A cédula física is written 1-4-4 with its zeros, which would make this " + full +
-			": don't look that up unless the document shows it."
-		juridica := "A cédula jurídica has 10 characters, written 1-3-6."
-		forms := fisica + " " + juridica
-		if len(groups[0]) == 1 && len(groups[1]) == 3 {
-			forms = juridica + " " + fisica
-		}
 		return "It fits no ID type: digits are missing, and they are never filled in. " +
-			"Ask for the number as the document shows it. " + forms
+			"Ask for the number as the document shows it. " +
+			"A cédula jurídica has 10 characters, written 1-3-6. " +
+			"A cédula física is written 1-4-4 with its zeros, which would make this " + full +
+			": don't look that up unless the document shows it."
 	}
 	// Some type has this length, so the separators are what is wrong.
 	if len(groups) > 1 && len(idTypes(id, nil)) > 0 {
