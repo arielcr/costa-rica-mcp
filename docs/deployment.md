@@ -119,7 +119,7 @@ Docker's default log driver, `json-file`, has no size limit, so both `docker run
 
 On another platform, set its own limit: the server writes to stderr and never limits how much.
 
-**They never have parameters, results, IDs, names, IP addresses or tokens.** Your proxy or platform may log addresses by itself: check its settings.
+**They never have parameters, results, IDs, names, clients' IP addresses or tokens.** The server does log the address it listens on. Your proxy or platform may log addresses by itself: check its settings.
 
 Taxpayer data is kept in memory only, for up to 12 hours, and the cache is shared. An answer doesn't say when it was fetched, only that it can be up to 12 hours old. Someone who tries can still learn that an ID was looked up in that time, though never by whom: a cached answer comes faster, and it comes while Hacienda fails or is paused.
 

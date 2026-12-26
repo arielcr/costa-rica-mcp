@@ -28,7 +28,7 @@ Run `make lint test` before every commit.
 
 Write the failing test first. Tests are table-driven, with testify, and fakes sit at the interfaces. There are two kinds.
 
-**The ordinary ones** need no network. Adapters are tested against recorded answers. Time comes from `testing/synctest` or from an injected `now`, never from a real sleep. A change to what the model reads shows up in a golden file: run `go test ./internal/cli -update` and read the diff.
+**The ordinary ones** need no network. Adapters are tested against recorded answers. Time comes from `testing/synctest` or from an injected `now`, never from a real sleep. A golden file holds the tools' names, descriptions and schemas: after a change to them, run `go test ./internal/cli -update` and read the diff. It doesn't hold the server's instructions, errors, hints or notes.
 
 **The integration ones** have the `integration` build tag and call the real Hacienda and BCCR, with one request each. The BCCR ones are skipped without `BCCR_TOKEN`. Don't run them in a loop: Hacienda blocks an IP that asks too much.
 
@@ -42,7 +42,7 @@ A [workflow](.github/workflows/integration.yml) runs them every Monday, never on
 - No `float32` or `float64` holds an amount or a rate, tests included.
 - Idiomatic Go. An interface is declared by its consumer, and only when a test or a second implementation needs it. No speculative options or helpers.
 - Comments explain why, not what.
-- Logs never hold parameters, results, IDs, names, IP addresses or tokens. In stdio mode, only the protocol writes to stdout.
+- Logs never hold parameters, results, IDs, names, clients' IP addresses or tokens. In stdio mode, only the protocol writes to stdout.
 - English everywhere, except official names and the README's "En español" section.
 - [Conventional commits](https://www.conventionalcommits.org), one logical step each.
 
@@ -62,4 +62,14 @@ The recorded answers are in the `testdata` folder of each adapter, and its `READ
 
 [`internal/territory/data/territory.json`](internal/territory/data/territory.json) is built into the binary. `make data` regenerates it, by hand, when a law changes a province, canton or district. It isn't run in CI.
 
-The program in [`scripts/territory`](scripts/territory) downloads the official publications, checks their SHA-256, reads the decree with `pdftotext` and applies [`amendments.json`](scripts/territory/amendments.json), which is written by hand with one entry per law. A new law is an entry there, and `internal/territory` has tests of the counts and of each amendment.
+The program in [`scripts/territory`](scripts/territory) downloads the official publications, checks their SHA-256, reads the decree with `pdftotext` and applies [`amendments.json`](scripts/territory/amendments.json), which is written by hand with one entry per law.
+
+To add a law that creates or renames a district:
+
+1. If its gazette is new, add it to `documents` in [`scripts/territory/main.go`](scripts/territory/main.go): title, publication date, URL and the SHA-256 of the PDF (`shasum -a 256 file.pdf`). The decree stays first.
+2. Add the law to `amendments.json`: its name, publication date, the URL of that document, and `add` or `rename` by code. Update `checked` too, with the day and what you compared the result with.
+3. Run `make data`.
+4. Run `go test ./...` and update what the law changes: the counts, the laws, the documents, their dates and the day checked, in [`territory_test.go`](internal/territory/territory_test.go) and [`find_territory_test.go`](internal/tools/find_territory_test.go).
+5. Update the row of the territorial division in the README's "Sources and dates", and the changelog.
+
+The program only adds and renames districts. A change to a canton or a province, or a district that goes away, needs code.

@@ -39,7 +39,7 @@ The sources are asked in order. Hacienda is always the first. The BCCR is the se
 
 ### 4. The cache
 
-Each source sits behind its own [cache](../internal/cache/rates.go). It looks for each day of the window in memory, and asks the source only for the span of the days it lacks. If the same request is already on its way for another caller, this call joins it.
+Each source sits behind its own [cache](../internal/cache/rates.go). It looks for each day of the window in memory, and asks the source only for the span of the days it lacks, with one day more on each side where the window has it. If the same request is already on its way for another caller, this call joins it.
 
 That shared request belongs to no caller. If this client gives up, it goes on for the others, with a time limit of its own of 14 seconds.
 
@@ -51,7 +51,7 @@ The client checks that these requests aren't paused, waits for its turn in the r
 
 ### 6. When the source is down
 
-Today Hacienda's history endpoint answers 503. The retry gets a 503 too, so the client counts one failure and returns a `source_unavailable` error.
+On 2026-12-26, Hacienda's history endpoint answered 503. The retry gets a 503 too, so the client counts one failure and returns a `source_unavailable` error.
 
 With no token, that is the answer. The message adds that the server can also read the BCCR when it runs on your own computer. The model gets no number to repeat.
 
@@ -79,19 +79,19 @@ No `float32` or `float64` holds an amount or a rate. Values are [`decimal.Decima
 - Rounding is half-up to 2 decimals, once. Dividing colones by the rate rounds directly, not after a first rounding.
 - A total adds the rounded amounts, so it matches what the reader sees.
 
-[A test](../internal/domain/nofloats_test.go) reads every Go file under `internal/` and fails on a float type, a float literal or a function that returns one.
+[A test](../internal/domain/nofloats_test.go) reads every Go file under `internal/`. It fails on `float32`, `float64`, a float literal, and a fixed list of names: `ParseFloat`, `Float64`, `InexactFloat64` and the decimal constructors that start with `NewFromFloat`. It doesn't see a float that another function returns, such as `Duration.Seconds`.
 
 ## Limits and pauses
 
 Hacienda blocks an IP for 10 minutes above 10 requests per second. A server that many people use shares one IP, so the protection is in the process.
 
-Each process sends Hacienda at most 2 requests per second, with a burst of 4, and the BCCR at most 1. Retries count against the limit. A setting of the HTTP server can lower Hacienda's rate to 1, and nothing raises it. A call waits up to 5 seconds for its turn, and then answers `busy` with the time to retry.
+Each process sends Hacienda at most 2 requests per second, with a burst of 4, and the BCCR at most 1. Retries count against the limit. A setting of the HTTP server can lower Hacienda's rate to 1, and nothing raises it. A call that would wait more than 5 seconds for its turn, or past its deadline, doesn't wait: it gets `busy` at once, with the time to retry.
 
 [Pauses](../internal/upstream/pause.go) stop requests that are likely to fail:
 
 - **3 failures in a row** pause that endpoint for 60 seconds. A timeout, a connection error, an unreadable body, a redirect, a 401 and any 5xx count. Other 4xx don't, because odd input can cause them.
 - **5 answers of 403 in a row** pause that endpoint for 60 seconds. Hacienda's firewall answers 403 to input it dislikes, so anyone can cause one. It must not turn off the rest.
-- **A 429** pauses every request to that source, for 10 minutes or for as long as `Retry-After` says, up to a day.
+- **A 429** pauses every request to that source for at least 10 minutes, longer if `Retry-After` says so, up to a day.
 
 ## The cache, and what it can tell
 
@@ -108,7 +108,7 @@ The cache is in memory, with a size limit and least-recently-used eviction. Erro
 | A CABYS code that doesn't exist | 1 hour |
 | An indicator with values | 6 hours |
 
-A cache that everyone shares says something about the others. An answer about a taxpayer has no retrieval time, and a cached one has the same fields and the same note as a new one. Still, someone who tries can learn that an ID was looked up: a cached answer comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
+A cache that everyone shares says something about the others. A CABYS, exchange rate or indicator answer keeps its original `retrieved_at`, so on a shared server it tells that someone asked the same before, and when. Only a taxpayer hides it, because only that is about someone. An answer about a taxpayer has no retrieval time, and a cached one has the same fields and the same note as a new one. Still, someone who tries can learn that an ID was looked up: a cached answer comes faster, it comes while Hacienda fails or is paused, and it can be out of date.
 
 Whoever keeps asking also sees when the answer is dropped, and can work back to when it was looked up. So that time is random, which places the lookup in a window of 6 hours, or of 30 minutes for an ID that Hacienda doesn't have, or less if they started to ask soon after it. One case is more exact. Whoever fills the cache with 5,000 other lookups, which takes about 40 minutes at Hacienda's limit, leaves in it only what was asked for since they began. Nothing tells who looked an ID up.
 
@@ -125,7 +125,7 @@ A failure is a [`domain.Error`](../internal/domain/errors.go) with a kind, a mes
 | `busy` | This server is at its own limit towards the source |
 | `internal` | A bug |
 
-`not_found` and `source_unavailable` are never mixed up. "This ID isn't registered" and "Hacienda is down" lead to different decisions. For a taxpayer, a 404 means `not_found` only with Hacienda's own JSON body. A gateway's error page doesn't read as "not registered".
+"This ID isn't registered" and "Hacienda is down" lead to different decisions, so a failure that the source shows is never `not_found`. A source that leaves days out of its answer without saying so can still turn up as `not_found`. For a taxpayer, a 404 means `not_found` only with Hacienda's own JSON body. A gateway's error page doesn't read as "not registered".
 
 A bug goes to the log, and the client learns only that there is one. In `convert_currency`, each item has its own result or error, so one bad invoice doesn't discard the rest.
 
