@@ -275,7 +275,7 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 
 These are done before this section is final:
 
-1. Whether Hacienda's history endpoint recovers. It still returned 503 on 2026-12-25 at 21:47. More tries are scheduled for 2026-12-26.
+1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-26 at 15:41. The weekly test keeps asking (11).
 2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
@@ -475,7 +475,7 @@ In English, with a short "En español" section. Besides the usual content (heade
 
 - Failing test first. Table-driven tests with testify, and fakes at the interfaces.
 - `go test ./...` needs no network. Adapters are tested against `httptest` servers that replay recorded responses, with the origin and date of each fixture in a README. Synthetic fixtures are labeled.
-- Tests with the `integration` tag call the real APIs with a handful of requests. They run by hand and once a week in CI, not on each push. The BCCR ones are skipped without a token. **(call)**
+- Tests with the `integration` tag call the real APIs with a handful of requests. They run by hand and once a week in CI, not on each push. The BCCR ones are skipped without a token. **(call)** Hacienda's history gets one request, for five days. While it gives no rates, the test is skipped and says what the answer was. Once it answers 200, the test fails on purpose, so that someone looks at 5.7.
 - The limiter, pauses, cache expiry and midnight in Costa Rica are tested with a fake clock, never with sleeps.
 - Tool definitions have a golden file, so any change to what the model reads shows up in review.
 - golangci-lint, Makefile, GitHub Actions pinned by SHA and Dependabot, as in wp-agent.
