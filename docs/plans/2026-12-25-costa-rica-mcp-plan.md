@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Module path `github.com/arielcr/costa-rica-mcp`. `go.mod` says `go 1.26`.
+- Module path `github.com/arielcr/costa-rica-mcp`. `go.mod` says `go 1.26.0`, and CI uses the latest 1.26.x.
 - `domain` imports nothing from the project. `rates` and `territory` import only `domain`. `tools` never imports an adapter. Adapters are imported only by `cli`. `depguard` checks it.
 - An interface is declared by its consumer, and only when a test or a second implementation needs it. No `ports` package.
 - No `float32` or `float64` holds an amount or a rate, tests included.
@@ -61,9 +61,9 @@ internal/cache/                       store.go rates.go lookups.go
 internal/upstream/                    client.go pause.go errors.go
 internal/adapter/hacienda/            hacienda.go rates.go taxpayer.go cabys.go testdata/
 internal/adapter/bccr/                bccr.go rates.go indicators.go testdata/
-internal/server/                      server.go middleware.go http.go inbound.go testdata/tools.golden.json
+internal/server/                      server.go middleware.go http.go inbound.go
 internal/config/config.go
-internal/cli/                         root.go stdio.go serve.go wire.go
+internal/cli/                         root.go stdio.go serve.go wire.go testdata/tools.golden.json
 scripts/territory/                    main.go parse.go amendments.json testdata/
 scripts/capture-fixtures.sh
 ```
@@ -240,7 +240,7 @@ func (d *Dataset) Documents() []Document
 
 ### Task 5: MCP server over stdio
 
-**Files:** Create `internal/tools/tool.go`, `schema.go`, `validate_id.go`, `find_territory.go`; `internal/server/server.go`, `middleware.go`, `testdata/tools.golden.json`; `internal/cli/stdio.go`, `wire.go`; tests.
+**Files:** Create `internal/tools/tool.go`, `schema.go`, `validate_id.go`, `find_territory.go`; `internal/server/server.go`, `middleware.go`; `internal/cli/stdio.go`, `wire.go`, `testdata/tools.golden.json`; tests.
 
 **Interfaces:**
 - Consumes `domain.CheckID`, `territory.Dataset`.
@@ -263,7 +263,7 @@ func New(version string, log *slog.Logger, tools ...tools.Tool) *mcp.Server
   - `TestErrorsAreJSON`: a handler that returns a `domain.Error` gives `isError`, one text content that decodes to `kind`, `message`, `source` and `retry_after_seconds`, and no structured content. A plain `error` gives `internal` with a generic message, and its text goes to the log only.
   - `TestPanicIsContained`: a tool that panics gives `internal`, and the next call works. The log has the stack and not the panic's value.
   - `TestLogsHaveNoParameters`: after calling `validate_id` with `1-1234-0567`, the log has the tool's name, duration and outcome, and neither form of the ID.
-  - `TestToolDefinitions`: `tools/list` matches the golden file. `-update` rewrites it.
+  - `TestToolDefinitions`: `tools/list` of the server that `cli` really wires matches the golden file. `-update` rewrites it.
 - [ ] **Step 2: Run them.** They fail to build.
 - [ ] **Step 3: Implement.** `define` infers the schemas with `jsonschema.For` and one shared `TypeSchemas` map (dates and decimals are strings), sets `ReadOnlyHint`, the title and `OpenWorldHint`, and turns errors into results. One receiving middleware recovers panics, applies the 20 second limit and logs. The server's instructions say what the server covers, that it is unofficial, and to quote the source and date.
 - [ ] **Step 4: Failing process test** `TestStdioProcess`: build the binary, send `initialize`, `tools/list` and one call, then close stdin. Every line on stdout is valid JSON-RPC, the exit code is 0, and it exits within 5 seconds. Run it also with a tool error. With invalid JSON, only the rule about stdout applies.
@@ -382,6 +382,7 @@ func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, 
   - Hacienda's JSON 404 is `not_found`, and an HTML 404 is `source_unavailable`;
   - `8314100000200`: 13 percent, and the category path without consecutive repeats;
   - an unknown code (`[]`) is `not_found`, and an empty search is `Total: 0` without an error;
+  - a network error whose text has the URL, and so the ID, never reaches a log or a message;
   - a 200 with `{"code":503,"status":"Service unavailable"}`, a taxpayer without a name and a CABYS item without `impuesto` are `source_unavailable`;
   - the query `a&b=c/%` reaches the server as one encoded value.
 - [ ] **Step 3: Implement.** Operations are `taxpayer`, `cabys-search` and `cabys-code`. Search always asks for `top=25`.
