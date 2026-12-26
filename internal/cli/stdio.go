@@ -28,7 +28,6 @@ func serveStdio(cmd *cobra.Command, _ []string) error {
 
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	context.AfterFunc(ctx, stop) // a second signal ends the process at once
 
 	// Someone who runs it by hand would otherwise see nothing happen.
 	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
