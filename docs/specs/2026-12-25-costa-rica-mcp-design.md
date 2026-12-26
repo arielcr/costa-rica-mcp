@@ -401,7 +401,7 @@ The platform is chosen before the deployment, with the author's approval.
 
 A cédula física lookup returns a person's name. It is public data, but it is personal.
 
-- Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
+- Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or clients' IP addresses.
 - Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be learned.
 - Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 

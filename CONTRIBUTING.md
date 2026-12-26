@@ -64,12 +64,12 @@ The recorded answers are in the `testdata` folder of each adapter, and its `READ
 
 The program in [`scripts/territory`](scripts/territory) downloads the official publications, checks their SHA-256, reads the decree with `pdftotext` and applies [`amendments.json`](scripts/territory/amendments.json), which is written by hand with one entry per law.
 
-To add a law that creates or renames a district:
+To add a law that creates a district or renames a place:
 
 1. If its gazette is new, add it to `documents` in [`scripts/territory/main.go`](scripts/territory/main.go): title, publication date, URL and the SHA-256 of the PDF (`shasum -a 256 file.pdf`). The decree stays first.
 2. Add the law to `amendments.json`: its name, publication date, the URL of that document, and `add` or `rename` by code. Update `checked` too, with the day and what you compared the result with.
 3. Run `make data`.
-4. Run `go test ./...` and update what the law changes: the counts, the laws, the documents, their dates and the day checked, in [`territory_test.go`](internal/territory/territory_test.go) and [`find_territory_test.go`](internal/tools/find_territory_test.go).
+4. Run `go test ./...` and update what the law changes: the counts, the laws, the documents, their dates and the day checked, in [`territory_test.go`](internal/territory/territory_test.go), [`find_territory_test.go`](internal/tools/find_territory_test.go) and [`parse_test.go`](scripts/territory/parse_test.go).
 5. Update the row of the territorial division in the README's "Sources and dates", and the changelog.
 
-The program only adds and renames districts. A change to a canton or a province, or a district that goes away, needs code.
+The program adds districts, and renames any place, a canton or a province too. Adding a canton or a province, or removing a place, needs code.
