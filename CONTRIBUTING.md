@@ -50,7 +50,7 @@ A [workflow](.github/workflows/integration.yml) runs them every Monday, never on
 
 ## Data rules
 
-- **No real person's ID or name** in code, fixtures or docs. Public institutions only, such as the BCCR (4-000-004017).
+- **No real person's ID or name** in code, fixtures or docs. The only real IDs are cédulas jurídicas of public institutions, such as the BCCR (4-000-004017) and the Universidad de Costa Rica (4-000-042149): they are public by law and aren't personal data. Never use the ID of a person or of a private company.
 - A made-up cédula with a valid format could be someone's. Use the volume 9876, such as `1-9876-0543`, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 - Never commit a credential or a local path.
 
