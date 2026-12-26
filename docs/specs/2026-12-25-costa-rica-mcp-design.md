@@ -191,6 +191,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 - The business day is the date in `America/Costa_Rica`, never UTC. At 19:00 in San José it is already tomorrow in UTC. The binary embeds the time zone database, and the clock is injected in tests.
 - Dates are `YYYY-MM-DD`. Nothing else is accepted, because `03/04/2026` means different days to different people. The error states the format. **(call)**
 - A date after today is `invalid_input`. The BCCR publishes tomorrow's rate in the afternoon, and the server drops it. A rate dated in the future is never used, as in the author's WordPress plugin. If Hacienda's current rate is already tomorrow's, today's comes from the cache, then from Hacienda's history, then from the next source, and this doesn't count as a failure of the endpoint. Whether this happens is one of the checks in 5.7.
+- A date before 1900 is `invalid_input` too, and no source is asked. A source that fails on a strange year would be paused for everyone. **(call)**
 - `get_exchange_rate` without a date means today.
 
 **Weekends and holidays.** What was verified:
@@ -241,7 +242,7 @@ Tests cover the boundaries: x.xx4, x.xx5, x.xx49999, 0, the largest amount, and 
 - **An item already in the target currency passes through unchanged**, with no rate, and counts in the total. A mixed list of invoices gives one correct total.
 - Each item returns its amount, the converted amount, the rate, `rate_type`, `requested_date`, `rate_date` and its source.
 - **One bad item doesn't discard the rest.** Each has its own result or error. The call is an error only when all of them fail. The total covers the items that worked and says how many didn't.
-- Dates are fetched as ranges. Past dates are grouped into windows of up to 366 days, each reaching 7 days before and after (never past today) to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
+- Dates are fetched as ranges. Past dates are grouped into windows that reach 7 days before the first date and 7 after the last (never past yesterday), with at most 366 days in all, to find the closest rates for rule 3 of 5.2. They are requested at the same time and through the same limiter, and days already cached aren't requested again. The grouping depends only on the dates asked, never on the cache, so the same batch always gets the same answer. A date missing from a window follows rule 3 of 5.2, so a source that cuts a long range short can't cause a wrong rate. A batch that needs more than 4 windows is `invalid_input` and asks to split it. **(call)**
 
 ### 5.6 `get_indicator`
 

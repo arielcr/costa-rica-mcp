@@ -524,6 +524,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 |---|---|
 | the 6th, source has it | its rate, no note |
 | the 7th | `invalid_input`, and no source is called |
+| 1899-12-31 | `invalid_input`, and no source is called |
 | today, Hacienda still dated the 5th | the 5th's rate, with a note that names both dates |
 | today, Hacienda dated 8 days ago | `source_unavailable` |
 | today, Hacienda dated the 7th | today's from history; if history fails, from the next source |
@@ -538,7 +539,7 @@ func NewRates(src rates.Source, now func() time.Time, log *slog.Logger) *Rates /
 | Hacienda down, no other source | `source_unavailable`, with the hint about a free BCCR token |
 
 - [ ] **Step 2: Failing test `TestRange`:** 93 days, `from` after `to` and a future `to` are `invalid_input`. A range that ends today joins history and today's rate. **With history down it fails, and today's rate alone isn't returned.** Days missing in Hacienda are filled from the BCCR, each with its own source. If the BCCR is down, a range with a gap fails, because the BCCR might have the day. Days that every source answered without are left out of the result.
-- [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates up to 366 days apart share one. No window is longer than 366 days. The order and repetition of the input don't matter.
+- [ ] **Step 3: Failing test `TestWindows`:** one date gives one window from 7 days before to 7 after, cut at yesterday. Dates share one while it has at most 366 days, the 7 on each side included. The order and repetition of the input don't matter.
 - [ ] **Step 4: Implement.** Every request to a source goes through `Store.Do`, which gives each source its own 14 seconds. With the context of the call instead, the second source would get only what is left of the 20, and its timeout would count as a failure. Windows run at the same time. Their goroutines recover a panic as an `internal` error, with a test. `not_found` needs every source to have answered. Each load makes one request: a second one could start after the 14 seconds, and its bare `DeadlineExceeded` would read as a bug. If the call's own 20 seconds end first, the error names the sources that were tried. The cache's log line takes the source as a parameter, because there are two now.
 - [ ] **Step 5: Failing test `TestCachedRates`:**
   - a published past rate is never requested again, and a missing one is requested again after 1 hour;
