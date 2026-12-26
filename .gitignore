@@ -1,0 +1,6 @@
+bin/
+dist/
+.DS_Store
+.superpowers/
+.claude/settings.local.json
+.claude/*.lock

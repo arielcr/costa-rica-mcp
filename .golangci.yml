@@ -1,0 +1,67 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - depguard
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - misspell
+    - revive
+    - staticcheck
+    - unparam
+
+  settings:
+    # Who may import what inside the module. In lax mode the longer match wins,
+    # so an allow entry ending in $ is an exception to a denied prefix.
+    depguard:
+      rules:
+        domain:
+          list-mode: lax
+          files: ["**/internal/domain/**"]
+          allow:
+            - github.com/arielcr/costa-rica-mcp/internal/domain$
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp
+              desc: domain imports nothing from the project
+        rates:
+          list-mode: lax
+          files: ["**/internal/rates/**"]
+          allow:
+            - github.com/arielcr/costa-rica-mcp/internal/domain$
+            - github.com/arielcr/costa-rica-mcp/internal/rates$
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp
+              desc: rates imports only domain
+        territory:
+          list-mode: lax
+          files: ["**/internal/territory/**"]
+          allow:
+            - github.com/arielcr/costa-rica-mcp/internal/domain$
+            - github.com/arielcr/costa-rica-mcp/internal/territory$
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp
+              desc: territory imports only domain
+        # Covers tools, and every other package outside the two below.
+        adapters:
+          files: ["!**/internal/cli/**", "!**/internal/adapter/**"]
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp/internal/adapter
+              desc: only cli imports adapters
+        # An adapter does not import another one.
+        hacienda:
+          files: ["**/internal/adapter/hacienda/**"]
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp/internal/adapter/bccr
+              desc: only cli imports adapters
+        bccr:
+          files: ["**/internal/adapter/bccr/**"]
+          deny:
+            - pkg: github.com/arielcr/costa-rica-mcp/internal/adapter/hacienda
+              desc: only cli imports adapters
+
+formatters:
+  enable:
+    - gofumpt
