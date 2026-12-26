@@ -12,6 +12,7 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/adapter/bccr"
 	"github.com/arielcr/costa-rica-mcp/internal/adapter/hacienda"
 	"github.com/arielcr/costa-rica-mcp/internal/cache"
+	"github.com/arielcr/costa-rica-mcp/internal/config"
 	"github.com/arielcr/costa-rica-mcp/internal/domain"
 	"github.com/arielcr/costa-rica-mcp/internal/rates"
 	"github.com/arielcr/costa-rica-mcp/internal/server"
@@ -20,13 +21,11 @@ import (
 	"github.com/arielcr/costa-rica-mcp/internal/upstream"
 )
 
-// Hacienda blocks an IP that asks too much, so no configuration raises its
-// limit.
+// The limit towards Hacienda is config.MaxHaciendaPerSecond, or lower.
 const (
-	haciendaURL       = "https://api.hacienda.go.cr"
-	haciendaPerSecond = 2
-	haciendaBurst     = 4
-	repository        = "https://github.com/arielcr/costa-rica-mcp"
+	haciendaURL   = "https://api.hacienda.go.cr"
+	haciendaBurst = 4
+	repository    = "https://github.com/arielcr/costa-rica-mcp"
 )
 
 // The BCCR's threshold isn't known, so it is asked gently.
@@ -39,14 +38,14 @@ const (
 // stdioServer is the server of the stdio command. The token of the BCCR comes
 // from the environment only: a flag would show up in the list of processes.
 func stdioServer(log *slog.Logger, transport http.RoundTripper) (*mcp.Server, error) {
-	return newServer(log, transport, strings.TrimSpace(os.Getenv("BCCR_TOKEN")))
+	return newServer(log, transport, config.MaxHaciendaPerSecond, strings.TrimSpace(os.Getenv("BCCR_TOKEN")))
 }
 
 // newServer wires the server that every transport serves. transport is nil
 // except in tests: upstream then makes one that sends each request only once.
 // Without a bccrToken, the rates come from Hacienda alone and there is no tool
 // for indicators.
-func newServer(log *slog.Logger, transport http.RoundTripper, bccrToken string) (*mcp.Server, error) {
+func newServer(log *slog.Logger, transport http.RoundTripper, haciendaPerSecond int, bccrToken string) (*mcp.Server, error) {
 	divisions, err := territory.Load()
 	if err != nil {
 		return nil, err

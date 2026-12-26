@@ -18,6 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/config"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -74,7 +76,7 @@ func served(t *testing.T) (*mcp.ClientSession, []*mcp.Tool) {
 // connect is served with the answers of transport and the token of the BCCR.
 func connect(t *testing.T, transport http.RoundTripper, bccrToken string) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	srv, err := newServer(slog.New(slog.DiscardHandler), transport, bccrToken)
+	srv, err := newServer(slog.New(slog.DiscardHandler), transport, config.MaxHaciendaPerSecond, bccrToken)
 	require.NoError(t, err)
 	clientSide, serverSide := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(t.Context(), serverSide, nil)

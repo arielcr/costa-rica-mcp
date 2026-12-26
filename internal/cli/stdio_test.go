@@ -23,6 +23,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/config"
 )
 
 const (
@@ -103,7 +105,7 @@ func TestStopWithACallInFlight(t *testing.T) {
 			close(asked)
 			<-r.Context().Done() // it never answers
 			return nil, r.Context().Err()
-		}), "")
+		}), config.MaxHaciendaPerSecond, "")
 		require.NoError(t, err)
 
 		ctx, stop := context.WithCancel(t.Context())
@@ -126,7 +128,9 @@ func TestStopWithACallInFlight(t *testing.T) {
 	})
 }
 
-func TestStdioProcess(t *testing.T) {
+// buildBinary builds the command, as a user would run it.
+func buildBinary(t *testing.T) string {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 
@@ -136,6 +140,13 @@ func TestStdioProcess(t *testing.T) {
 	}
 	out, err := exec.CommandContext(ctx, "go", "build", "-o", binary, "../../cmd/costa-rica-mcp").CombinedOutput() //nolint:gosec // the output path is a temporary directory
 	require.NoError(t, err, string(out))
+	return binary
+}
+
+func TestStdioProcess(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	binary := buildBinary(t)
 
 	// start runs the binary and sends the messages.
 	start := func(t *testing.T, messages ...string) (*exec.Cmd, io.WriteCloser, *bufio.Reader, *strings.Builder) {
