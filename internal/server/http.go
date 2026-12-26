@@ -23,7 +23,8 @@ const (
 	// A request is at most readTimeout of arriving, headers and body, and
 	// callTimeout of its call: 5 and 20 seconds, which fit in the 25 of
 	// requestTimeout. So a call that runs out of time still answers with its own
-	// error, and no request lasts longer than a stop waits.
+	// error. A client that doesn't read its answer is cut at about 30 seconds,
+	// by the write timeout.
 	readTimeout    = 5 * time.Second
 	requestTimeout = 25 * time.Second
 )
@@ -71,7 +72,9 @@ func handler(s *mcp.Server, c HTTPConfig, l *limits) http.Handler {
 		// With a public host, a proxy on this computer sends it over loopback,
 		// which the SDK would refuse. onlyHost checks it instead.
 		DisableLocalhostProtection: c.PublicHost != "",
-		// No Logger: its messages can quote what the client sent.
+		// No Logger: its messages don't follow the rules of this server's logs,
+		// and some quote what the client sent. No request can cause one of those
+		// with these settings, so no test would notice a Logger here.
 	})
 	endpoint := http.NewServeMux()
 	endpoint.Handle("/mcp", streamable)
@@ -143,9 +146,10 @@ func oneMessage(next http.Handler) http.Handler {
 	})
 }
 
-// deadline ends every request in time. A subscriptions/listen waits for its
-// context to end, and the server's write timeout doesn't end a handler that
-// isn't writing.
+// deadline ends every request in time. The tools of this server don't change,
+// so a subscriptions/listen ends at once. The guard is for a handler that waits
+// for its context, as that one would if they did: the server's write timeout
+// doesn't end a handler that isn't writing.
 func deadline(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
