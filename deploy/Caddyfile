@@ -1,0 +1,36 @@
+{
+	admin off
+	persist_config off
+
+	# No visitor in the log: no address, header or path. There is no access log
+	# unless one is asked for, but errors tell who made the request, even in the
+	# text of the message. So these two say nothing, and the rest loses the
+	# fields that would.
+	log {
+		exclude http.log.error http.handlers
+		format filter {
+			request delete
+			remote delete
+			remote_addr delete
+			user_agent delete
+		}
+	}
+
+	servers {
+		# No h3: it needs UDP 443, which the firewall doesn't open.
+		protocols h1 h2
+		# Someone who sends slowly doesn't hold a connection for long.
+		timeouts {
+			read_header 10s
+			read_body 10s
+		}
+	}
+}
+
+{$PUBLIC_HOST} {
+	reverse_proxy server:8080 {
+		# An update leaves no server for about a second. A request that arrives
+		# then waits, instead of failing.
+		lb_try_duration 5s
+	}
+}

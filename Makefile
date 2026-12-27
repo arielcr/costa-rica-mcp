@@ -1,4 +1,4 @@
-.PHONY: build test lint integration data image release-check snapshot banner demo-gif
+.PHONY: build test lint integration data image deploy-check cloud-init-check release-check snapshot banner demo-gif
 
 # The version that the workflows name too: change them together. `go install`
 # puts it in bin/, and it then builds with whatever Go is on your PATH, even
@@ -15,6 +15,14 @@ test:
 # The Docker image of the remote server. scripts/image-check.sh checks it.
 image:
 	docker build -t costa-rica-mcp:dev .
+
+# Tries the files of deploy/ here, in containers: the server behind Caddy and
+# the update command, and then a first start of a new server.
+deploy-check: image
+	scripts/deploy-check.sh
+
+cloud-init-check:
+	scripts/cloud-init-check.sh
 
 # Calls the real APIs, with one request per test. -v shows why one was skipped.
 integration:

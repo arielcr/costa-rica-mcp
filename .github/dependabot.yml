@@ -14,6 +14,12 @@ updates:
     groups:
       go-modules:
         update-types: [minor, patch]
+  # Caddy, in front of the public server. The server's own image isn't written
+  # there: deploy/update sets it.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
   - package-ecosystem: docker
     directory: /
     schedule:

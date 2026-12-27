@@ -1,0 +1,82 @@
+#cloud-config
+# Prepares a new Ubuntu 24.04 server for costa-rica-mcp. It is pasted as user
+# data when the server is created, and runs once, at the first start.
+#
+# Before pasting it, put your public key in ssh_authorized_keys, below: the line
+# in the file that ends in .pub. Without it nobody can get in, and the only way
+# out is to create the server again.
+#
+# docs/deployment.md has the steps before and after.
+
+# For the logs, and for the hour of the restarts below. It has no daylight
+# saving time.
+timezone: America/Costa_Rica
+
+# Only this user can log in, and only with the key. Its password is locked.
+# Whoever has the key can do anything here: sudo asks for nothing.
+users:
+  - name: deploy
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - "SSH_PUBLIC_KEY"
+disable_root: true
+ssh_pwauth: false
+
+write_files:
+  # sshd keeps the first value that it reads, so the name starts with 00: other
+  # files in this directory can say otherwise.
+  - path: /etc/ssh/sshd_config.d/00-costa-rica-mcp.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+
+  # Ubuntu's security updates are on already. This adds Docker's own packages,
+  # and restarts the server at 3:00 when an update needs it.
+  - path: /etc/apt/apt.conf.d/52costa-rica-mcp
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+
+  # The containers keep running while Docker itself is updated.
+  - path: /etc/docker/daemon.json
+    content: |
+      {"live-restore": true}
+
+# Docker comes from its own repository, which has Compose too. The key is asked
+# for by its whole fingerprint, so another one isn't accepted.
+apt:
+  sources:
+    docker.list:
+      source: "deb [signed-by=$KEY_FILE] https://download.docker.com/linux/ubuntu $RELEASE stable"
+      keyid: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+
+package_update: true
+package_upgrade: true
+packages:
+  - ufw
+  - unattended-upgrades
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-compose-plugin
+
+runcmd:
+  # So that `cloud-init status` tells about a command that fails.
+  - set -e
+  # SSH is let in before the firewall is on. Docker opens the ports that it
+  # publishes by itself, around these rules, so what matters is that only Caddy
+  # publishes any: see compose.yaml.
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  - systemctl try-reload-or-restart ssh
+  - install -d -o deploy -g deploy /opt/costa-rica-mcp
