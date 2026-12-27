@@ -1,25 +1,56 @@
-# costa-rica-mcp
+<p><a name="banner"><img alt="costa-rica-mcp: Costa Rica's public data for AI agents, from the official sources. An independent MCP server, written in Go. A terminal shows an agent, asked in Spanish, search the CABYS catalog and answer 8314100000200, with 13% IVA and its source." src="docs/assets/banner.png" width="100%"></a></p>
+
+<div align="center">
 
 [![CI](https://github.com/arielcr/costa-rica-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arielcr/costa-rica-mcp/actions/workflows/ci.yml)
 [![Go version](https://img.shields.io/github/go-mod/go-version/arielcr/costa-rica-mcp)](go.mod)
 [![Go Reference](https://pkg.go.dev/badge/github.com/arielcr/costa-rica-mcp.svg)](https://pkg.go.dev/github.com/arielcr/costa-rica-mcp)
 [![License: MIT](https://img.shields.io/github/license/arielcr/costa-rica-mcp)](LICENSE)
 
-[Install](#installation) · [Quick start](#quick-start) · [Usage](#usage) · [Exchange rates](#exchange-rates) · [Sources](#sources-and-dates) · [Limitations](#known-limitations) · [En español](#en-español)
+  <p>
+    <a href="#installation">Install</a> ·
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#usage">Usage</a> ·
+    <a href="#how-it-works">How it works</a> ·
+    <a href="#safety">Safety</a> ·
+    <a href="README.es.md">En español</a>
+  </p>
+</div>
 
-An open-source [MCP](https://modelcontextprotocol.io) server, written in Go, that gives AI agents official Costa Rican public data: exchange rates, taxpayers, the CABYS catalog, the territorial division and ID formats.
+![Claude Code is asked, in Spanish, for the CABYS code of web page development. It calls this server twice, and answers 8314100000200, with 13% IVA and its source](docs/demo.gif)
 
-It is an independent project. It is not affiliated with the BCCR (Banco Central de Costa Rica), the Ministerio de Hacienda or any government body.
+<sub>A real session of Claude Code with this server as its only tool, recorded with [VHS](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape). The question is "What is the CABYS code for web page development?"</sub>
 
-It runs on your computer, and your MCP client starts it over stdio. You can also [run it as an HTTP server](#run-the-server-yourself). A public remote connector, to use without installing anything, is planned and there is none yet.
+costa-rica-mcp is an open-source [MCP](https://modelcontextprotocol.io) server, written in Go, that gives an AI agent Costa Rica's official public data: the exchange rate of the US dollar, the taxpayers registered with Hacienda (the finance ministry and tax authority), CABYS (the official catalog of goods and services, with the VAT rate, or IVA, of each one), the territorial division and ID formats. An agent needs them to prepare an invoice, check a supplier or convert a price.
 
-## Why
+When the server can't get the data from a source, the answer is an error and not a guess. It is an independent project, not affiliated with the BCCR (Banco Central de Costa Rica), the Ministerio de Hacienda or any government body.
 
-An agent with only web search answers Costa Rican questions badly. It can mix the BCCR reference exchange rate with Monex prices, return rates from Bolivia or the Dominican Republic, or look up a Costa Rican ID in the tax agency of Colombia or Peru.
+It runs on your computer, and your MCP client starts it over stdio. You can also [run it as an HTTP server](#run-the-server-yourself). A [public remote connector](#remote-connector), to use without installing anything, is planned and there is none yet.
 
-With this server, one tool call returns the value from an official source, with that source and its date. When the server can't get it, the answer is an error, not a guess: a clear error is better than a plausible wrong number.
+## What you can ask
+
+One question for each tool. [Usage](#usage) has the tools and recorded answers.
+
+- "What is the dollar rate today?"
+- "What do these five dollar invoices add up to in colones?"
+- "What is the tasa básica pasiva today?" (an interest rate; needs a free [BCCR token](#bccr-token-optional))
+- "What are the economic activities of cédula jurídica 4-000-042149?" (the ID of a company or an institution)
+- "Which CABYS code is web development?"
+- "What IVA does code 8314100000200 have?"
+- "Which districts does the canton of Barva have?"
+- "Is 4-000-042149 a valid cédula?"
+
+```sh
+# Once it is installed: see below.
+claude mcp add costa-rica -- costa-rica-mcp
+claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
+```
 
 ## Installation
+
+Only `go install` needs Go. Today it is also the only one of these four that works: the others come with the next release.
+
+### With Go
 
 You need [Go](https://go.dev/dl/) 1.26 or later.
 
@@ -40,6 +71,38 @@ go install ./cmd/costa-rica-mcp
 ```sh
 costa-rica-mcp version
 ```
+
+### Homebrew (next release)
+
+```sh
+brew install arielcr/tap/costa-rica-mcp
+```
+
+### Archives (next release)
+
+The [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has an archive for each system and processor, and a `checksums.txt` to check it with. A name such as `costa-rica-mcp_0.2.0_linux_amd64.tar.gz` has the version without its `v`, and the Windows ones end in `.zip`. For that file, on Linux:
+
+```sh
+sha256sum --ignore-missing -c checksums.txt
+tar -xzf costa-rica-mcp_0.2.0_linux_amd64.tar.gz
+./costa-rica-mcp version
+```
+
+Nobody has signed the binary, so macOS blocks one that came through a browser until its quarantine mark is taken off. The Homebrew install does that by itself. By hand:
+
+```sh
+xattr -dr com.apple.quarantine costa-rica-mcp
+```
+
+### Docker image (next release)
+
+The image at `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64, runs the remote server:
+
+```sh
+docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 ghcr.io/arielcr/costa-rica-mcp:latest
+```
+
+Run one instance only. To put it on the internet, follow the [deployment guide](docs/deployment.md).
 
 ## Quick start
 
@@ -65,11 +128,13 @@ Open the app's config file from Settings, Developer, Edit Config. It is `claude_
 }
 ```
 
-Use the full path, because the app doesn't read your shell's `PATH`. This prints it on macOS and Linux:
+Use the full path, because the app doesn't read your shell's `PATH`. If your shell finds the binary, this prints it on macOS and Linux:
 
 ```sh
-echo "$(go env GOPATH)/bin/costa-rica-mcp"
+command -v costa-rica-mcp
 ```
+
+On Windows, `where.exe costa-rica-mcp` does the same. If nothing is printed, give the path where you put the file: `go install` puts it in `$(go env GOPATH)/bin`, unless `GOBIN` is set.
 
 On Windows the file is `costa-rica-mcp.exe`, and each `\` of its path is written `\\` in the JSON.
 
@@ -102,45 +167,52 @@ In Claude Desktop:
 
 The token stays in that client's config file, in plain text. The `claude` command also stays in your shell's history. The server reads the token from the environment only and never logs it.
 
-## Run the server yourself
+## Why costa-rica-mcp
 
-`costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source. There is no public server yet.
+The author asked three questions to an agent that only had web search (Claude Opus 5.5 in claude.ai, in December 2026), and then to an agent with this server.
 
-`serve` is not in v0.1.0, which is what `@latest` installs. Until a release has it, build it from the `main` branch:
+### The official rate of March 16, 2026
 
-```sh
-go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@main
-```
+**Web search only:** news articles with Monex prices and bank ranges, none of them the BCCR reference rate, and results from Bolivia and the Dominican Republic for the same date.
 
-Start the server. It runs until you stop it:
+**With this server**, asked "What was Costa Rica's official USD exchange rate on March 16, 2026?": buy ₡466.60 and sell ₡472.88, from the Banco Central de Costa Rica. This needed a free BCCR token on the author's computer, because Hacienda's rate history was down. Without one, the agent got an error and gave no number. [Both answers are below](#get_exchange_rate-and-convert_currency).
 
-```sh
-costa-rica-mcp serve
-```
+### The CABYS code for web development
 
-Then, in another terminal, connect a client to it. If you followed the [Quick start](#quick-start), run `claude mcp remove costa-rica` first, because that name exists already:
+**Web search only:** general explanations and codes of other services, never the code asked for.
 
-```sh
-claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
-```
+**With this server**, asked "What's the CABYS code for web development services?", the agent searched the catalog twice and answered:
 
-**It has no sign-in: anyone who can reach the address can use it.** It speaks plain HTTP, so put TLS in front of it before you open it to others.
+> **`8314100000200`**: "Servicios de diseño y desarrollo de tecnologías de información para páginas web", 13% IVA.
+>
+> Related codes, also 13%, if the work isn't strictly a website:
+>
+> | Code | Description |
+> |---|---|
+> | `8314100000100` | Servicios de diseño y desarrollo de tecnologías de información para aplicaciones |
+> | `8314100009900` | Servicios de diseño y desarrollo de aplicaciones informáticas, n.c.p. |
+> | `8315100000000` | Servicios de hospedaje (hosting) de sitios web |
+>
+> Source: Ministerio de Hacienda, CABYS catalog (https://api.hacienda.go.cr/docs/), retrieved 2026-12-26. The source doesn't publish a date for the catalog.
 
-**Run one instance only.** The limits towards the sources, their pauses and the cache live in the process's memory. Every extra instance sends Hacienda as many requests again, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+### The taxpayer behind a public institution's cédula jurídica
 
-| Flag | Variable | Default | What it does |
-|---|---|---|---|
-| `--addr` | `COSTA_RICA_MCP_ADDR` | `127.0.0.1:8080` | Where it listens |
-| `--public-host` | `COSTA_RICA_MCP_PUBLIC_HOST` | none | The name it is reached by. Then only that name and the loopback ones are accepted. Set it behind a proxy on the same machine: without it, the requests that the proxy passes on get a 403 |
-| `--trusted-proxies` | `COSTA_RICA_MCP_TRUSTED_PROXIES` | `0` | How many proxies are in front, to take each client's address from `X-Forwarded-For`. With `0` the header is ignored |
-| `--hacienda-rps` | `COSTA_RICA_MCP_HACIENDA_RPS` | `2` | Requests per second to Hacienda: 1 or 2 |
-| `--bccr` | `COSTA_RICA_MCP_BCCR` | off | Serves the BCCR's data too, with the token in `BCCR_TOKEN`. Use it only with the BCCR's authorization |
+**Web search only:** every result was from Colombia (DIAN) or Peru (SUNAT), none from Costa Rica.
 
-A flag wins over its variable. Without `--bccr`, `BCCR_TOKEN` is ignored.
+**With this server**, asked "Is cédula jurídica 4-000-042149 registered with Hacienda, and what are its economic activities?", about a public university:
 
-It takes 10 requests per second from each address, with bursts of 40, and 50 per second in all, and answers 429 above that. Behind a proxy, set `--trusted-proxies`, or all clients count as one, and let nothing else reach the port. A request has up to 64 KB and 5 seconds to arrive, carries one message and ends within 25 seconds, or about 30 if the client doesn't read its answer. A request that a browser sends from another site is refused. On SIGTERM it lets the calls in flight finish.
+> Yes. 4-000-042149 is **Universidad de Costa Rica**, and its status with Hacienda is "Inscrito" (registered).
+>
+> It has one economic activity: **8530.1, Enseñanza universitaria** (university education), which is active and primary.
+>
+> - **Regime:** Régimen general
+> - **Delinquent (moroso):** no
+> - **Non-filer (omiso):** no
+> - **Tax office:** Dirección de Grandes Contribuyentes Nacionales
+>
+> Source: [Ministerio de Hacienda](https://api.hacienda.go.cr/docs/). It publishes no date for this data, and the answer can be up to 12 hours old.
 
-To run it in a container for others, follow the [deployment guide](docs/deployment.md).
+The answers with this server are real, recorded with `claude-opus-5-6` and this server as its only tool. The CABYS and taxpayer answers are from 2026-12-26. The wording is the model's, so yours will differ.
 
 ## Usage
 
@@ -159,9 +231,11 @@ Ask in English or in Spanish. The client picks the tool.
 
 `validate_id` and `find_territory` work offline. `get_indicator` asks the BCCR. The other tools ask Hacienda, and the exchange rate tools can also ask the BCCR.
 
-### Examples
+The quoted answers below are real, recorded on 2026-12-25 and 2026-12-26 in Claude Code (model `claude-opus-5-6`) with this server as its only tool. The wording is the model's, so yours will differ.
 
-These are real answers, recorded on 2026-12-25 and 2026-12-26 in Claude Code (model `claude-opus-5-6`) with this server as its only tool. The first three had no BCCR token. The wording is the model's, so yours will differ.
+### `get_exchange_rate` and `convert_currency`
+
+The reference rate of the US dollar, and conversions between dollars and colones. See [Exchange rates](#exchange-rates) for the rules. The first three answers here had no BCCR token.
 
 **Today's rate.** Asked "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?), it called `get_exchange_rate`:
 
@@ -205,11 +279,23 @@ These are real answers, recorded on 2026-12-25 and 2026-12-26 in Claude Code (mo
 >
 > Source: [Banco Central de Costa Rica](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), rate dated 2026-03-16.
 
+### `get_indicator`
+
+It exists only with a [BCCR token](#bccr-token-optional). See [Economic indicators](#economic-indicators).
+
 **An economic indicator, with the token.** Asked "¿Cuál fue la inflación interanual de Costa Rica en marzo de 2026?" (what was Costa Rica's year-on-year inflation in March 2026?), it called `get_indicator`:
 
 > **−2,09 %**: los precios bajaron respecto a marzo de 2025.
 >
 > Fuente: [Banco Central de Costa Rica](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/), indicador 98407 (variación interanual del IPC), dato al 31 de marzo de 2026, consultado el 26 de diciembre de 2026.
+
+### `lookup_taxpayer`, `search_cabys` and `get_cabys`
+
+`lookup_taxpayer` takes an ID as people write it, with or without dashes, and looks up by ID only, not by name. `search_cabys` takes words in Spanish and shows up to 25 matches, 10 unless asked otherwise. `get_cabys` takes a 13-digit code. Recorded answers are above, for a [taxpayer](#the-taxpayer-behind-a-public-institutions-cédula-jurídica) and for a [CABYS search](#the-cabys-code-for-web-development).
+
+### `find_territory` and `validate_id`
+
+Both work offline. `find_territory` takes a name or an official code and returns each match with its full path, at most 25. `validate_id` checks the format of a cédula física, a cédula jurídica, a DIMEX or a NITE.
 
 ## Exchange rates
 
@@ -253,9 +339,95 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 | Territorial division | [Decreto Ejecutivo 44882-MGP](https://www.imprentanacional.go.cr/pub/2025/01/28/ALCA12_28_01_2025.pdf) (2025-01-28) and the [laws published on 2025-05-30](https://www.imprentanacional.go.cr/pub/2025/05/30/ALCA69_30_05_2025.pdf), checked on 2026-12-25: 7 provinces, 84 cantons and 494 districts |
 
 - Every result names its source and, except for a taxpayer, says when the data was retrieved, or for the built-in data, last checked. Hacienda gives no publication date for a taxpayer or a CABYS code, and the result says so. A conversion that uses no rate, because everything is already in the target currency, has no source to name.
-- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time. That of a taxpayer has none, because it would tell that someone else had looked up the same ID, and when: it says that it can be up to 12 hours old.
+- Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time. A taxpayer's answer has no retrieval time, because the time would tell that someone else had looked up the same ID, and when. It says instead that it can be up to 12 hours old.
 - A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
-- Logs go to stderr. They never hold parameters, results, IDs, names, IP addresses or tokens.
+
+## Remote server and connector
+
+`costa-rica-mcp serve` runs the server over HTTP.
+
+### Remote connector
+
+For people who don't want to install anything.
+
+> [!WARNING]
+> **There is no public server yet, so you can't add this today.** `https://SERVER-NOT-DEPLOYED-YET.example/mcp` below is a placeholder, not an address.
+
+A remote connector won't have:
+
+- **The BCCR's indicators** (`get_indicator`).
+- **Past exchange rates**, while Hacienda's [history endpoint is down](#past-dates).
+
+To have both, [install the server](#installation) on your computer, create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set it as [`BCCR_TOKEN`](#bccr-token-optional).
+
+A public server also has one cache for all its users. Someone who tries can learn that an ID was looked up, and roughly when, never by whom: see [Logs and privacy](docs/deployment.md#logs-and-privacy).
+
+The steps in Claude on the web, on a Free, Pro or Max plan:
+
+1. Open [Customize > Connectors](https://claude.ai/customize/connectors).
+2. Select **Add**, then **Add custom connector**.
+3. Enter `https://SERVER-NOT-DEPLOYED-YET.example/mcp` (the placeholder), and a name if asked, and select **Continue**.
+4. Keep or choose **No sign-in**.
+5. Select **Add**, then **Connect** if it shows.
+
+Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+
+### Run the server yourself
+
+`costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source.
+
+`serve` is not in v0.1.0, which is what `@latest` installs. Until a release has it, build it from the `main` branch:
+
+```sh
+go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@main
+```
+
+Start the server. It runs until you stop it:
+
+```sh
+costa-rica-mcp serve
+```
+
+Then, in another terminal, connect a client to it. If you followed the [Quick start](#quick-start), run `claude mcp remove costa-rica` first, because that name exists already:
+
+```sh
+claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
+```
+
+**It has no sign-in: anyone who can reach the address can use it.** It speaks plain HTTP, so put TLS in front of it before you open it to others.
+
+**Run one instance only.** The limits towards the sources, their pauses and the cache live in the process's memory. Every extra instance sends Hacienda as many requests again, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
+
+| Flag | Variable | Default | What it does |
+|---|---|---|---|
+| `--addr` | `COSTA_RICA_MCP_ADDR` | `127.0.0.1:8080` | Where it listens |
+| `--public-host` | `COSTA_RICA_MCP_PUBLIC_HOST` | none | The name it is reached by. Then only that name and the loopback ones are accepted. Set it behind a proxy on the same machine: without it, the requests that the proxy passes on get a 403 |
+| `--trusted-proxies` | `COSTA_RICA_MCP_TRUSTED_PROXIES` | `0` | How many proxies are in front, to take each client's address from `X-Forwarded-For`. With `0` the header is ignored |
+| `--hacienda-rps` | `COSTA_RICA_MCP_HACIENDA_RPS` | `2` | Requests per second to Hacienda: 1 or 2 |
+| `--bccr` | `COSTA_RICA_MCP_BCCR` | off | Serves the BCCR's data too, with the token in `BCCR_TOKEN`. Use it only with the BCCR's authorization |
+
+A flag wins over its variable. Without `--bccr`, `BCCR_TOKEN` is ignored.
+
+It takes 10 requests per second from each address, with bursts of 40, and 50 per second in all, and answers 429 above that. Behind a proxy, set `--trusted-proxies`, or all clients count as one, and let nothing else reach the port. A request has up to 64 KB and 5 seconds to arrive, carries one message and ends within 25 seconds, or about 30 if the client doesn't read its answer. A request that a browser sends from another site is refused. On SIGTERM it lets the calls in flight finish.
+
+To run it in a container for others, follow the [deployment guide](docs/deployment.md).
+
+## How it works
+
+- One Go binary on the [official MCP SDK](https://github.com/modelcontextprotocol/go-sdk). A tool that asks a source declares what it needs as a small interface, and a lint rule checks which package may import which.
+- Exchange rates come from a chain of sources, asked in order. A past date gets its own rate or none.
+- No binary floating point holds an amount or a rate. A test fails on a float type, a float literal or a known float function under `internal/`.
+- One HTTP client per source limits, retries and pauses the requests to it. A cache in memory keeps what it answered.
+- `go test ./...` needs no network. Tests of time use a fake clock, and a golden file shows any change to the tools' names, descriptions and schemas.
+
+[How it works](docs/how-it-works.md) follows one question from the client to the source and back.
+
+## Safety
+
+- **Read-only.** No tool changes or writes anything.
+- **Logs** go to stderr. They never hold parameters, results, IDs, names, clients' IP addresses or tokens. In stdio mode, only the protocol writes to stdout.
+- **Answers** never carry your token or the address of a request. A taxpayer's answer doesn't say when it was fetched.
+- **Limits.** Each server process sends Hacienda at most 2 requests per second, with bursts of 4, and the BCCR at most 1. No setting raises them. After repeated failures it pauses the requests of that kind.
 
 ## Known limitations
 
@@ -267,39 +439,28 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 - The territorial division is built into the binary. A later law needs a new version.
 - Past exchange rates need a BCCR token for now: see [Past dates](#past-dates).
 - Over stdio, each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
-- There is no public remote connector yet.
 - `get_indicator` has four series only. Another of the BCCR's indicators can't be asked for.
 
-## How it is built
+## Roadmap
 
-- One Go binary on the [official MCP SDK](https://github.com/modelcontextprotocol/go-sdk). Adapters for each source sit behind small interfaces, and a lint rule checks which package may import which.
-- No binary floating point holds an amount or a rate. A test fails if a float appears in the code.
-- One HTTP client limits, retries and pauses the requests to each source.
-- `go test ./...` needs no network. Tests of time use a fake clock, and a golden file shows any change to what the model reads.
+None of this exists yet:
 
-`make lint test` runs the checks, with [golangci-lint](https://golangci-lint.run) 2.x. The [design](docs/specs/2026-12-25-costa-rica-mcp-design.md) has the reasons, and the [plan](docs/plans/2026-12-25-costa-rica-mcp-plan.md) the order of work. Changes are in the [changelog](CHANGELOG.md).
+- A public remote connector.
+- Installation with Homebrew, binaries to download and a published Docker image.
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the make targets, the tests and the conventions, and [Adding a tool](docs/adding-a-tool.md) walks through a change. The [design](docs/specs/2026-12-25-costa-rica-mcp-design.md) has the reasons and is the source of truth, the [plan](docs/plans/2026-12-25-costa-rica-mcp-plan.md) has the order of work, and changes are in the [changelog](CHANGELOG.md).
 
 ## Related projects
 
 | Project | Covers | Difference |
 |---|---|---|
-| [mcp-hacienda-cr](https://github.com/jmnzcn/mcp-hacienda-cr) | Today's rate, taxpayer, CABYS, exemptions, invoice XML checks | stdio only, PolyForm Noncommercial license |
-| [ticorates](https://github.com/jonach1998/ticorates) | BCCR rates in 43 currencies, with history | Rates only, remote and local, MIT |
-| [hacienda-cr](https://github.com/DojoCodingLabs/hacienda-cr) | Issues electronic invoices | Complementary: this server doesn't issue them |
+| [mcp-hacienda-cr](https://github.com/jmnzcn/mcp-hacienda-cr) | Today's rate (dollar and euro), taxpayers, CABYS, tax exemptions, checks of an electronic invoice's XML | Runs over stdio, from npm. PolyForm Noncommercial license |
+| [ticorates](https://github.com/jonach1998/ticorates) | BCCR rates in 43 currencies, with history and conversion | Exchange rates only. Remote server with no token, local server and REST API. MIT |
+| [hacienda-cr](https://github.com/DojoCodingLabs/hacienda-cr) | Electronic invoices: SDK, CLI and MCP server | Complementary: this server makes no invoices. MIT |
 
-costa-rica-mcp is one MIT binary that adds the territorial division and ID validation, and cites the source and date in its answers.
-
-## En español
-
-costa-rica-mcp es un servidor MCP de código abierto que le da a un asistente de IA datos públicos oficiales de Costa Rica.
-Responde el tipo de cambio de referencia del dólar y convierte montos entre dólares y colones.
-Con un token gratuito del BCCR, también da la tasa básica pasiva, la tasa de política monetaria, la tasa efectiva en dólares y la inflación interanual.
-Consulta contribuyentes por cédula, códigos CABYS y su IVA, provincias, cantones y distritos, y revisa el formato de una cédula.
-Se instala en su computadora y funciona con Claude Code o Claude Desktop.
-Para instalarlo se necesitan Go y una terminal.
-Las conversiones usan el tipo de cambio de venta, salvo que usted pida el de compra; no es el de ventanilla, y esto no es asesoría fiscal.
-Para el tipo de cambio de fechas pasadas, por ahora necesita un token gratuito del BCCR.
-Es un proyecto independiente: no es del BCCR, del Ministerio de Hacienda ni de ninguna institución del Gobierno.
+costa-rica-mcp is one MIT binary. It also has tools for the territorial division and ID formats, and its results name their [source](#sources-and-dates).
 
 ## License
 

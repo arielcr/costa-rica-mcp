@@ -401,7 +401,7 @@ The platform is chosen before the deployment, with the author's approval.
 
 A cédula física lookup returns a person's name. It is public data, but it is personal.
 
-- Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or IP addresses.
+- Logs have the tool, duration, outcome, source and cache result. They never have parameters, results, IDs, names or clients' IP addresses.
 - Taxpayer data is only in memory, for up to 12 hours. An answer doesn't say when it was fetched, and 4.1 has what can still be learned.
 - Fixtures and examples use public institutions only, such as the BCCR (4-000-004017). No real person's ID appears in the repository. A well-formed made-up cédula could be someone's, so tests use the volume 9876, which the Registro Civil is centuries from reaching, or the entry 0000. A made-up DIMEX is a 1 and zeros.
 
@@ -474,9 +474,10 @@ type IndicatorSource interface {
 
 ## 10. README
 
-In English, with a short "En español" section. Besides the usual content (header, quick start for Claude Code, Claude Desktop and the remote connector, tools table, example conversations, sources and dates, license), it must have:
+`README.md` is in English and `README.es.md` is the same document in Spanish, with the same facts. A change to one goes to the other in the same commit. Besides the usual content (header, quick start for Claude Code, Claude Desktop and the remote connector, tools table, example conversations, sources and dates, license), it must have:
 
-- **Why:** the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
+- **What you can ask:** right after the introduction, one question for each tool, with no answers. They are the questions of the tools table.
+- **Why**, after the quick start: the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
 - **What the remote connector doesn't have**, stated before the instructions to add it: BCCR indicators, and historical rates while Hacienda's endpoint is down. Next to it, how to get both locally: create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set `BCCR_TOKEN`.
 - **Limitations:** ID checks are format only, a cédula jurídica with a digit too many can pass as a DIMEX, IDs with letters can't be looked up yet, CABYS results follow Hacienda's order, the date of the territorial data, and USD and CRC only.
 - **Independence:** not affiliated with the BCCR, Hacienda or any government body.

@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  The source of banner.png, for README.md and the repository's social preview,
+  and of banner.es.png, for README.es.md: opened with #es, its left side is in
+  Spanish. Render both with `make banner`. Previews can be cropped, so nothing
+  that matters goes near the edges.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>costa-rica-mcp</title>
+<style>
+  @font-face {
+    font-family: "Space Grotesk"; font-weight: 700;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@6.0.0/files/space-grotesk-latin-700-normal.woff2");
+  }
+  @font-face {
+    font-family: "Inter"; font-weight: 400;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/inter@6.0.0/files/inter-latin-400-normal.woff2");
+  }
+  @font-face {
+    font-family: "JetBrains Mono"; font-weight: 400;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@6.0.0/files/jetbrains-mono-latin-400-normal.woff2");
+  }
+
+  /* The colors of logo-light.svg, and of logo-dark.svg inside the terminal. */
+  :root {
+    --ink: #1f2328; --blue: #1f4e9e;
+    --night: #0d1117; --snow: #f0f6fc; --sky: #6ea0f0; --coral: #f0656e;
+  }
+
+  body {
+    box-sizing: border-box; width: 1280px; height: 640px; margin: 0; padding: 0 72px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f3f5f9; color: var(--ink);
+  }
+
+  .logo { display: block; width: 124px; margin: 0 0 24px -6px; }
+  h1 { margin: 0 0 18px; font: 700 57px/1 "Space Grotesk"; letter-spacing: -2px; }
+  h1 span { color: var(--blue); }
+  html[lang=en] .es, html[lang=es] .en { display: none; }
+  .tagline { margin: 0 0 10px; font: 400 24px/1.4 "Inter"; letter-spacing: -.2px; }
+
+  .terminal {
+    width: 648px; border-radius: 16px; overflow: hidden;
+    background: var(--night); color: var(--snow);
+    box-shadow: 0 24px 56px rgb(13 17 23 / .24);
+  }
+  .bar { display: flex; gap: 9px; padding: 15px 20px; background: #1b212b; }
+  .bar i { width: 13px; height: 13px; border-radius: 50%; }
+  pre { margin: 0; padding: 24px 28px 28px; font: 400 16.8px/1.65 "JetBrains Mono"; font-variant-ligatures: none; }
+  .prompt { color: var(--coral); }
+  .answer::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px;
+    border-radius: 50%; background: var(--snow);
+  }
+  .key { color: var(--sky); }
+  .dim { color: #9aa5b4; }
+</style>
+
+<div>
+  <img class="logo" src="logo-light.svg" alt="">
+  <h1><span>costa-rica</span>-mcp</h1>
+  <div class="en">
+    <p class="tagline">Costa Rica's public data for<br>AI agents, from the official sources.</p>
+    <p class="tagline">An independent MCP server,<br>written in Go.</p>
+  </div>
+  <div class="es">
+    <p class="tagline">Datos públicos de Costa Rica<br>para agentes de IA, tomados de<br>las fuentes oficiales.</p>
+    <p class="tagline">Un servidor MCP independiente,<br>escrito en Go.</p>
+  </div>
+</div>
+
+<!--
+  Cut from the session that docs/demo.gif shows. The ellipsis stands for a
+  paragraph, and the excerpt stops before the last sentence.
+-->
+<div class="terminal">
+  <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<pre lang="es"><span class="prompt">&gt;</span> ¿Cuál es el código CABYS para desarrollo de páginas web?
+
+  <span class="dim">Called costa-rica 2 times (ctrl+o to expand)</span>
+
+<span class="answer">El código CABYS es <span class="key">8314100000200</span>: "Servicios de diseño</span>
+  y desarrollo de tecnologías de información para páginas
+  web", con <span class="key">IVA del 13 %</span>. …
+
+  <span class="dim">Fuente: catálogo CABYS del Ministerio de Hacienda
+  (https://api.hacienda.go.cr/docs/), consultado el 26 de
+  diciembre de 2026.</span></pre>
+</div>
+
+<script>
+  if (location.hash === "#es") document.documentElement.lang = "es";
+
+  // scripts/banner.sh reads this line: another font would change the layout.
+  document.fonts.ready.then(() => {
+    const missing = [...document.fonts].filter((font) => font.status !== "loaded");
+    console.log(missing.length ? "banner: missing " + missing.map((font) => font.family) : "banner: ready");
+  });
+</script>
+</html>
