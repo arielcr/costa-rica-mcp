@@ -18,15 +18,7 @@ Answers stay correct. Only the protection is lost, and the server can't detect i
 
 ## Run it
 
-The server isn't in the v0.1.0 release, so build the image from the source:
-
-```sh
-git clone https://github.com/arielcr/costa-rica-mcp.git
-cd costa-rica-mcp
-docker build -t costa-rica-mcp .
-```
-
-It builds for amd64 and arm64. If your server's architecture isn't that of the computer that builds, add `--platform` with the server's: `--platform linux/amd64` or `--platform linux/arm64`.
+The published image is for amd64 and arm64. `v0.2.0` below is a version: the [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has the newest one.
 
 ```sh
 docker run -d --name costa-rica-mcp \
@@ -34,10 +26,12 @@ docker run -d --name costa-rica-mcp \
   --read-only --cap-drop ALL \
   --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:8080:8080 \
-  costa-rica-mcp
+  ghcr.io/arielcr/costa-rica-mcp:v0.2.0
 ```
 
-This publishes the port on this computer only. To open it to others, put a proxy with TLS in front (see [Behind a proxy](#behind-a-proxy)).
+To run your own build, `make image` in a clone makes `costa-rica-mcp:dev`, for the architecture of that computer. Put that name in the last line.
+
+The command publishes the port on this computer only. To open it to others, put a proxy with TLS in front (see [Behind a proxy](#behind-a-proxy)).
 
 - MCP is at `POST /mcp`, without sessions.
 - `GET /healthz` answers `ok` while the process is up. It asks no source, and it has no limit and no check of the name. The image has no `HEALTHCHECK`: point your platform's check at this path.
@@ -56,7 +50,7 @@ Set them as environment variables, with `-e`. Each has a flag too, and the flag 
 | `--hacienda-rps` | `COSTA_RICA_MCP_HACIENDA_RPS` | `2` | Requests per second to Hacienda, 1 or 2 |
 | `--bccr` | `COSTA_RICA_MCP_BCCR` | off | Serve the BCCR's data too, with `BCCR_TOKEN`. Needs the authorization of the BCCR |
 
-To pass flags instead, repeat the whole command after the image name: `costa-rica-mcp serve --addr :8080 --hacienda-rps 1`. Without `--addr :8080` the server listens inside the container only, and nothing reaches it. For the same reason, `COSTA_RICA_MCP_ADDR` does nothing in this image.
+To pass flags instead, repeat the whole command after the image's name: `ghcr.io/arielcr/costa-rica-mcp:v0.2.0 serve --addr :8080 --hacienda-rps 1`. Without `--addr :8080` the server listens inside the container only, and nothing reaches it. For the same reason, `COSTA_RICA_MCP_ADDR` does nothing in this image.
 
 ## Behind a proxy
 
@@ -100,7 +94,7 @@ docker run -d --name costa-rica-mcp \
   -p 127.0.0.1:8080:8080 \
   -e COSTA_RICA_MCP_PUBLIC_HOST=mcp.example.com \
   -e COSTA_RICA_MCP_TRUSTED_PROXIES=1 \
-  costa-rica-mcp
+  ghcr.io/arielcr/costa-rica-mcp:v0.2.0
 ```
 
 If the container from [Run it](#run-it) exists, remove it first with `docker stop -t 30 costa-rica-mcp && docker rm costa-rica-mcp`.
@@ -131,7 +125,7 @@ By default the server serves no data from the Banco Central de Costa Rica's own 
 
 `--bccr` adds that data: a second source of exchange rates, with past dates, and the `get_indicator` tool. **Turn it on only with the BCCR's authorization.** The terms of its website forbid distributing its content without it, and a public server distributes it.
 
-With the authorization, export `BCCR_TOKEN` in your shell. Remove the container that runs, with `docker stop -t 30 costa-rica-mcp && docker rm costa-rica-mcp`, and run your `docker run` command again with this line just above the last one, which is the image name `costa-rica-mcp`:
+With the authorization, export `BCCR_TOKEN` in your shell. Remove the container that runs, with `docker stop -t 30 costa-rica-mcp && docker rm costa-rica-mcp`, and run your `docker run` command again with this line just above the last one, which is the image's name:
 
 ```sh
   -e COSTA_RICA_MCP_BCCR=true -e BCCR_TOKEN \

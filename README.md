@@ -48,7 +48,7 @@ claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 
 ## Installation
 
-Only `go install` needs Go. Today it is also the only one of these four that works: the others come with the next release.
+Only `go install` needs Go.
 
 ### With Go
 
@@ -72,13 +72,13 @@ go install ./cmd/costa-rica-mcp
 costa-rica-mcp version
 ```
 
-### Homebrew (next release)
+### Homebrew
 
 ```sh
 brew install arielcr/tap/costa-rica-mcp
 ```
 
-### Archives (next release)
+### Archives
 
 The [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has an archive for each system and processor, and a `checksums.txt` to check it with. A name such as `costa-rica-mcp_0.2.0_linux_amd64.tar.gz` has the version without its `v`, and the Windows ones end in `.zip`. For that file, on Linux:
 
@@ -94,7 +94,7 @@ Nobody has signed the binary, so macOS blocks one that came through a browser un
 xattr -dr com.apple.quarantine costa-rica-mcp
 ```
 
-### Docker image (next release)
+### Docker image
 
 The image at `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64, runs the remote server:
 
@@ -376,12 +376,6 @@ Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has
 
 `costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source.
 
-`serve` is not in v0.1.0, which is what `@latest` installs. Until a release has it, build it from the `main` branch:
-
-```sh
-go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@main
-```
-
 Start the server. It runs until you stop it:
 
 ```sh
@@ -443,10 +437,7 @@ To run it in a container for others, follow the [deployment guide](docs/deployme
 
 ## Roadmap
 
-None of this exists yet:
-
-- A public remote connector.
-- Installation with Homebrew, binaries to download and a published Docker image.
+- A public remote connector. It doesn't exist yet.
 
 ## Contributing
 

@@ -48,7 +48,7 @@ claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 
 ## Instalación
 
-Solo `go install` necesita Go. Por ahora también es la única de estas cuatro formas que funciona: las demás llegan con la próxima versión.
+Solo `go install` necesita Go.
 
 ### Con Go
 
@@ -72,13 +72,13 @@ go install ./cmd/costa-rica-mcp
 costa-rica-mcp version
 ```
 
-### Homebrew (próxima versión)
+### Homebrew
 
 ```sh
 brew install arielcr/tap/costa-rica-mcp
 ```
 
-### Archivos para descargar (próxima versión)
+### Archivos para descargar
 
 La [página de versiones](https://github.com/arielcr/costa-rica-mcp/releases) tiene un archivo para cada sistema y procesador, y un `checksums.txt` para verificarlo. Un nombre como `costa-rica-mcp_0.2.0_linux_amd64.tar.gz` lleva la versión sin la `v`, y los de Windows terminan en `.zip`. Con ese archivo, en Linux:
 
@@ -94,7 +94,7 @@ El binario no está firmado, así que macOS bloquea el que se bajó con un naveg
 xattr -dr com.apple.quarantine costa-rica-mcp
 ```
 
-### Imagen de Docker (próxima versión)
+### Imagen de Docker
 
 La imagen `ghcr.io/arielcr/costa-rica-mcp`, para amd64 y arm64, corre el servidor remoto:
 
@@ -370,12 +370,6 @@ La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de
 
 `costa-rica-mcp serve` ofrece las mismas herramientas por Streamable HTTP, en `POST /mcp`, sin sesiones. `GET /healthz` dice que el proceso está activo y no consulta ninguna fuente.
 
-`serve` no está en v0.1.0, que es lo que instala `@latest`. Mientras no haya una versión que lo tenga, compílelo desde la rama `main`:
-
-```sh
-go install github.com/arielcr/costa-rica-mcp/cmd/costa-rica-mcp@main
-```
-
 Inicie el servidor. Corre hasta que usted lo detenga:
 
 ```sh
@@ -437,10 +431,7 @@ Para correrlo en un contenedor para otras personas, siga la [guía de despliegue
 
 ## Próximos pasos
 
-Nada de esto existe todavía:
-
-- Un conector remoto público.
-- Instalación con Homebrew, binarios para descargar y una imagen de Docker publicada.
+- Un conector remoto público. Todavía no existe.
 
 ## Cómo contribuir
 
