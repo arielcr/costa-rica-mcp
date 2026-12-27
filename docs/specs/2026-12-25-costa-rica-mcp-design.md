@@ -395,7 +395,12 @@ Nothing in the process can detect this, so the documentation has to prevent it. 
 
 The outbound IP should belong to this server alone. On a platform that shares outbound addresses, another tenant's traffic to Hacienda counts against the same limit, and this design can't prevent that.
 
-The platform is chosen before the deployment, with the author's approval.
+**The platform is a small virtual server of its own, a DigitalOcean droplet with Ubuntu 24.04, chosen by the author.** Its IPv4 address is only this server's, and it runs one instance because nothing there starts another. It keeps no data, so it has no backups: it is created again from `deploy/`.
+
+- Caddy is in front, with the certificate, and it is the only one that publishes ports. Docker's go around the server's firewall. **(call)**
+- The name is on Cloudflare as DNS only. Its proxy would read every request, IDs included, and could stop Claude. The price is a public address with nothing in front of it.
+- Neither log says who asked: Caddy has no access log, and what its errors would tell about a request is left out.
+- The image is deployed by digest, by hand, with one command that goes back by itself when the new version doesn't answer.
 
 ### 8.4 Privacy
 
@@ -502,6 +507,7 @@ Each milestone ends with a stop for review. A milestone that adds tools first tr
 3. **Exchange rates.** Money, date rule, chain, `get_exchange_rate`, `convert_currency`, BCCR adapter, `get_indicator`. **Tag v0.1.0**, installable with `go install`, once the stdio server is complete.
 4. **Remote.** HTTP transport, inbound limits, Docker image, deployment guide.
 5. **Release.** README with real results, GoReleaser, Homebrew.
+6. **Deployment.** The public server, its guide, the test from end to end in Claude, and the MCP registry.
 
 Creating the GitHub repository, pushing, tagging, deploying, creating tokens and publishing to the MCP registry each need the author's approval first.
 

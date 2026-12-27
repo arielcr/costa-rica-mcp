@@ -16,6 +16,105 @@ The limits towards the sources, their pauses and the cache live in the process's
 
 Answers stay correct. Only the protection is lost, and the server can't detect it. A rolling deploy that overlaps the old and the new instance for a moment is safe: that is 4 per second.
 
+## A server of your own, step by step
+
+The files in [`deploy/`](../deploy) set up one small server: [Caddy](https://caddyserver.com), which gets the certificate by itself, in front of one instance. To run the image somewhere else, go to [Run it](#run-it).
+
+You need:
+
+- A provider that takes cloud-init and has Ubuntu 24.04, with 1 GB of memory and an IPv4 address that only your server uses.
+- A domain whose DNS you manage.
+- An SSH key.
+
+Run the commands from a clone of this repository, on the tag of the version you deploy. `mcp.example.com` and `203.0.113.10` stand for your name and your server's address.
+
+### 1. Create the server
+
+Put your public key in the cloud-init file. This prints the result, and leaves the file as it is:
+
+```sh
+sed "s|SSH_PUBLIC_KEY|$(cat ~/.ssh/id_ed25519.pub)|" deploy/cloud-init.yaml
+```
+
+Create the server with Ubuntu 24.04 and paste that as its user data. On DigitalOcean the box is in Additional Options, "Startup scripts". Don't turn on IPv6: Docker can hide the addresses of IPv6 clients, and then they'd all share one limit.
+
+At its first start, the server:
+
+- Creates the user `deploy`, which logs in with your key and can use `sudo` without a password. Nobody logs in as root or with a password.
+- Closes every port except 22, 80 and 443.
+- Installs Docker.
+- Turns on automatic security updates, Docker's included. When one needs it, the server restarts at 3:00 in Costa Rica.
+
+**Keep the key.** If you lose it, nobody can get in, and the way back is a new server. That loses nothing: the server keeps no data.
+
+### 2. Connect
+
+Add the server to `~/.ssh/config`:
+
+```text
+Host costa-rica-mcp
+  HostName 203.0.113.10
+  User deploy
+```
+
+The first time, SSH shows the fingerprint of the server's key. Compare it with the one that cloud-init prints in the server's console, on your provider's website. Then wait until the first start ends:
+
+```sh
+ssh costa-rica-mcp cloud-init status --wait --long
+```
+
+It has to say `status: done`, with no errors. With an error, the firewall may not be on: create the server again.
+
+**Can it reach Hacienda?** Check now, before the rest. Hacienda may refuse the addresses of some providers or regions:
+
+```sh
+ssh costa-rica-mcp curl -sS --max-time 20 https://api.hacienda.go.cr/indicadores/tc/dolar
+```
+
+### 3. Point the name to it
+
+Create an A record from `mcp.example.com` to the server's IPv4 address, and no AAAA. On Cloudflare, set it to "DNS only": [In a flood](#in-a-flood) says why. Wait until `dig +short mcp.example.com` shows the address, because Caddy asks for the certificate at its first start.
+
+### 4. Deploy
+
+```sh
+scp deploy/compose.yaml deploy/Caddyfile deploy/update costa-rica-mcp:/opt/costa-rica-mcp/
+scp deploy/deploy.env.example costa-rica-mcp:/opt/costa-rica-mcp/deploy.env
+ssh costa-rica-mcp "sed -i 's|^PUBLIC_HOST=.*|PUBLIC_HOST=mcp.example.com|' /opt/costa-rica-mcp/deploy.env"
+ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.0
+```
+
+Then run the checks in [Check a new deployment](#check-a-new-deployment). The number of proxies is 1 and is set already. Point an uptime monitor at `https://mcp.example.com/healthz`. It says that the server is up, not that Hacienda is.
+
+### Update, and go back
+
+```sh
+ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.1
+```
+
+This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second, and the requests that arrive then wait. To go back later, run it with the older version.
+
+When a release changes the files in `deploy/`, copy the three of them again before you update. If the `Caddyfile` changed, restart Caddy too: `ssh costa-rica-mcp sudo docker restart costa-rica-mcp-caddy-1`.
+
+### Read the logs
+
+```sh
+ssh costa-rica-mcp sudo docker logs --tail 50 costa-rica-mcp-server-1
+ssh costa-rica-mcp sudo docker logs --tail 50 costa-rica-mcp-caddy-1
+```
+
+Neither says who asked or for what. Caddy keeps no access log, and its messages about failed requests are off, because they'd have the client's address. So when the server doesn't answer, look at the server's log.
+
+### In a flood
+
+With "DNS only", the server's address is public and nothing stands in front of it. The [limits](#count-the-proxies) stop a client that asks too much, not one that fills the connection.
+
+Cloudflare's proxy would stop it, but then Cloudflare reads every request, IDs included, and its protection against bots can stop Claude. It's for an emergency, and it takes three changes together:
+
+1. In `compose.yaml`, 2 trusted proxies instead of 1.
+2. In the `Caddyfile`, Cloudflare's [ranges](https://www.cloudflare.com/ips/) in `trusted_proxies`, inside `servers`.
+3. In your provider's firewall, ports 80 and 443 open to those ranges only. The server's own firewall can't do it: Docker opens its ports around it.
+
 ## Run it
 
 The published image is for amd64 and arm64. `v0.2.0` below is a version: the [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has the newest one.
