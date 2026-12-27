@@ -4,14 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0-rc1] - 2026-12-26
+
+A candidate, to try the release before 0.2.0. Homebrew and the image's `latest` tag come with 0.2.0.
+
 ### Added
 
-- Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
-- The log warns once when a client's address can't be read from `X-Forwarded-For`, which means that the number of trusted proxies is wrong, that a proxy adds the port to the address, or that something else reaches the server.
-- Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
-- The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
 - Download a binary for macOS, Linux or Windows from the releases page, or install it with Homebrew.
-- Run the remote server from the image `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64.
+- Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
+- Run the remote server from the image `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64, or build your own from the source. The [deployment guide](https://github.com/arielcr/costa-rica-mcp/blob/main/docs/deployment.md) explains how to run it.
+- The log warns once when a client's address can't be read from `X-Forwarded-For`, which means that the number of trusted proxies is wrong, that a proxy adds the port to the address, or that something else reaches the server.
+- The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
 
 ### Changed
 
@@ -38,5 +41,6 @@ The first public version.
 
 Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answered 503 every time it was tried.
 
-[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.0-rc1...HEAD
+[0.2.0-rc1]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...v0.2.0-rc1
 [0.1.0]: https://github.com/arielcr/costa-rica-mcp/releases/tag/v0.1.0
