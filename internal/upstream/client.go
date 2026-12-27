@@ -46,6 +46,11 @@ type Config struct {
 	Header    http.Header       // Authorization for the BCCR
 	Transport http.RoundTripper // when nil, one that sends each request only once
 	Log       *slog.Logger
+	// Hint is what the source adds to the message of a refusal or of a pause,
+	// or "". status is 403 for a refusal. For a pause it is that of the failure
+	// that started it, and 0 if nothing answered or if refusals did. It may be
+	// nil.
+	Hint func(op string, status int) string
 }
 
 // Client makes the requests to one source. Its limit and its pauses hold for
@@ -58,6 +63,7 @@ type Client struct {
 	// and the Authorization header never travels to another host.
 	transport http.RoundTripper
 	log       *slog.Logger
+	hint      func(op string, status int) string
 	limiter   *rate.Limiter
 
 	// mu guards the pauses, and makes reserving a turn and giving it back one
@@ -84,6 +90,7 @@ func New(c Config) *Client {
 		header:    header,
 		transport: transport,
 		log:       c.Log,
+		hint:      c.Hint,
 		limiter:   rate.NewLimiter(rate.Limit(c.PerSecond), c.Burst),
 		endpoints: map[string]endpoint{},
 	}
@@ -152,7 +159,7 @@ func (c *Client) turn(ctx context.Context, op string) error {
 	// A pause may have started during the wait. Without this check, everything
 	// in the queue would follow a 429.
 	if left := c.pauseLeft(op); left > 0 {
-		return c.paused(left)
+		return c.paused(op, left)
 	}
 	return nil
 }
@@ -160,7 +167,7 @@ func (c *Client) turn(ctx context.Context, op string) error {
 // reserve books the next turn and says how long it is until then.
 func (c *Client) reserve(ctx context.Context, op string) (*rate.Reservation, time.Duration, error) {
 	if left := c.pauseLeft(op); left > 0 {
-		return nil, 0, c.paused(left)
+		return nil, 0, c.paused(op, left)
 	}
 
 	// A reservation can only be undone in full while it is the last one, so
@@ -284,17 +291,21 @@ func (c *Client) settle(ctx context.Context, op string, a answer, out any) error
 	case a.status == http.StatusForbidden:
 		return c.refused(ctx, op)
 	case a.cause != "":
-		return c.failed(ctx, op, a.cause)
+		return c.failed(ctx, op, a.status, a.cause)
 	case a.status == http.StatusOK:
 		if json.Unmarshal(a.body, out) != nil {
-			return c.failed(ctx, op, "unusable body")
+			return c.failed(ctx, op, a.status, "unusable body")
 		}
 		c.succeeded(op)
 		return nil
 	case a.status >= 300 && a.status < 400, fromGateway(a.status):
-		return c.failed(ctx, op, status)
-	case a.status >= http.StatusInternalServerError:
-		_ = c.failed(ctx, op, status) // the caller gets the StatusError
+		return c.failed(ctx, op, a.status, status)
+	// A 401 is of the credentials of this server, so it is the same for every
+	// request: without a pause, a token that expired would be sent for as long as
+	// anyone asks. The other 4xx don't count, because odd input can cause them,
+	// and nobody may switch an endpoint off on demand.
+	case a.status >= http.StatusInternalServerError, a.status == http.StatusUnauthorized:
+		_ = c.failed(ctx, op, a.status, status) // the caller gets the StatusError
 	case a.status == http.StatusNotFound:
 		c.succeeded(op) // the source answered: it has no such record
 	default:

@@ -18,6 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/arielcr/costa-rica-mcp/internal/config"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -74,7 +76,7 @@ func served(t *testing.T) (*mcp.ClientSession, []*mcp.Tool) {
 // connect is served with the answers of transport and the token of the BCCR.
 func connect(t *testing.T, transport http.RoundTripper, bccrToken string) (*mcp.ClientSession, []*mcp.Tool) {
 	t.Helper()
-	srv, err := newServer(slog.New(slog.DiscardHandler), transport, bccrToken)
+	srv, err := newServer(slog.New(slog.DiscardHandler), transport, config.MaxHaciendaPerSecond, bccrToken)
 	require.NoError(t, err)
 	clientSide, serverSide := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(t.Context(), serverSide, nil)
@@ -184,7 +186,9 @@ func TestAttackThroughTheTools(t *testing.T) {
 			if i == 5 {
 				want = "has paused these requests"
 			}
-			assert.Contains(t, res.Content[0].(*mcp.TextContent).Text, want, query)
+			got := res.Content[0].(*mcp.TextContent).Text
+			assert.Contains(t, got, want, query)
+			assert.Equal(t, i < 5, strings.Contains(got, "simpler words may work"), query)
 		}
 		assert.Equal(t, 5, searches, "a paused search is not sent")
 

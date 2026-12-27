@@ -69,6 +69,7 @@ func config(baseURL string, log io.Writer, transport http.RoundTripper) upstream
 		Burst:     1000,
 		Transport: transport,
 		Log:       slog.New(slog.NewTextHandler(log, nil)),
+		Hint:      hacienda.Hint,
 	}
 }
 
@@ -131,4 +132,23 @@ func assertSource(t *testing.T, got domain.Source, reference string, before time
 		URL:       "https://api.hacienda.go.cr/docs/",
 		AsOfNote:  "The source doesn't publish a date",
 	}, got)
+}
+
+func TestHint(t *testing.T) {
+	tests := []struct {
+		op     string
+		status int
+		want   string
+	}{
+		{"cabys-search", http.StatusForbidden, "In a search, simpler words may work"},
+		{"cabys-search", http.StatusInternalServerError, ""},
+		{"cabys-search", 0, ""}, // a pause
+		{"cabys-code", http.StatusForbidden, ""},
+		{"taxpayer", http.StatusForbidden, ""},
+		{"rate-today", http.StatusForbidden, ""},
+		{"rate-history", http.StatusForbidden, ""},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, hacienda.Hint(tt.op, tt.status), "%s %d", tt.op, tt.status)
+	}
 }

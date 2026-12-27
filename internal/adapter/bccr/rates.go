@@ -51,6 +51,8 @@ func (c *Client) Today(ctx context.Context) (domain.Quote, error) {
 			return q, nil
 		}
 	}
+	// Every day has a rate, so this answer is wrong too.
+	c.upstream.Discarded(ctx, "rate-today", "no recent rate")
 	return domain.Quote{}, unavailable("has no rate for the last 7 days. Try again later")
 }
 
@@ -68,7 +70,7 @@ func (c *Client) rates(ctx context.Context, op string, from, to domain.Date) ([]
 	}
 	// No rates is an empty list. A missing one is not.
 	if r.OK == nil || r.Data == nil {
-		return nil, incomplete()
+		return nil, c.incomplete(ctx, op)
 	}
 
 	// By indicator. Each one has to be there, even without a day.
@@ -77,7 +79,7 @@ func (c *Client) rates(ctx context.Context, op string, from, to domain.Date) ([]
 		for _, indicator := range table.Indicators {
 			days, ok := indicator.rates()
 			if !ok {
-				return nil, incomplete()
+				return nil, c.incomplete(ctx, op)
 			}
 			rates[indicator.Code] = append(rates[indicator.Code], days...)
 		}
@@ -85,12 +87,12 @@ func (c *Client) rates(ctx context.Context, op string, from, to domain.Date) ([]
 	buy, hasBuy := rates[buyIndicator]
 	sell, hasSell := rates[sellIndicator]
 	if len(r.Data) > 0 && (!hasBuy || !hasSell) {
-		return nil, incomplete()
+		return nil, c.incomplete(ctx, op)
 	}
 
 	quotes, ok := domain.PairRates(buy, sell, from, to, source("BCCR reference exchange rate"))
 	if !ok {
-		return nil, incomplete()
+		return nil, c.incomplete(ctx, op)
 	}
 	return quotes, nil
 }

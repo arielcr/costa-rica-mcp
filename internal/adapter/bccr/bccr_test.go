@@ -72,6 +72,7 @@ func config(baseURL string, log io.Writer, transport http.RoundTripper) upstream
 		Header:    http.Header{"Authorization": {"Bearer " + token}},
 		Transport: transport,
 		Log:       slog.New(slog.NewTextHandler(log, nil)),
+		Hint:      bccr.Hint,
 	}
 }
 
@@ -94,4 +95,24 @@ func assertFailure(t *testing.T, err error, message string) {
 	assert.NotContains(t, strings.ToLower(e.Message), token)
 	var status *upstream.StatusError
 	assert.NotErrorAs(t, err, &status)
+}
+
+func TestHint(t *testing.T) {
+	const renew = "Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired"
+	tests := []struct {
+		status int
+		want   string
+	}{
+		{http.StatusInternalServerError, renew},
+		{http.StatusUnauthorized, renew},
+		{http.StatusForbidden, ""},
+		{http.StatusServiceUnavailable, ""},
+		{http.StatusOK, ""},
+		{0, ""},
+	}
+	for _, op := range []string{"rate-today", "rate-history", "indicator"} {
+		for _, tt := range tests {
+			assert.Equal(t, tt.want, bccr.Hint(op, tt.status), "%s %d", op, tt.status)
+		}
+	}
 }

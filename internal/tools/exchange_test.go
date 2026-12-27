@@ -2,6 +2,7 @@ package tools_test
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func serviceOf(sources []rateSource) *rates.Service {
 	for i, s := range sources {
 		all[i] = s
 	}
-	return rates.NewService(clock, all...)
+	return rates.NewService(clock, slog.New(slog.DiscardHandler), all...)
 }
 
 // cited is one entry of sources. asOf is nil when its rates have several dates.

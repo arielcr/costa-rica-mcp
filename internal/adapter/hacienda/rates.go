@@ -47,7 +47,7 @@ func (c *Client) Today(ctx context.Context) (domain.Quote, error) {
 	buy, buyOK := r.Buy.rate()
 	sell, sellOK := r.Sell.rate()
 	if !buyOK || !sellOK {
-		return domain.Quote{}, incomplete()
+		return domain.Quote{}, c.incomplete(ctx, "rate-today")
 	}
 	return domain.NewQuote(buy, sell, source(rateReference)), nil
 }
@@ -68,7 +68,7 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 	}
 	// No rates is an empty list. A null is not one.
 	if records == nil {
-		return nil, incomplete()
+		return nil, c.incomplete(ctx, "rate-history")
 	}
 
 	buys := make([]domain.Rate, len(records))
@@ -78,7 +78,7 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 		buy, buyOK := domain.ParseRate(r.Buy)
 		sell, sellOK := domain.ParseRate(r.Sell)
 		if !dateOK || !buyOK || !sellOK {
-			return nil, incomplete()
+			return nil, c.incomplete(ctx, "rate-history")
 		}
 		buys[i] = domain.Rate{Value: buy, Date: date}
 		sells[i] = domain.Rate{Value: sell, Date: date}
@@ -86,7 +86,7 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 
 	quotes, ok := domain.PairRates(buys, sells, from, to, source(rateReference))
 	if !ok {
-		return nil, incomplete()
+		return nil, c.incomplete(ctx, "rate-history")
 	}
 	return quotes, nil
 }

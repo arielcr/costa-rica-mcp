@@ -3,6 +3,7 @@ package upstream_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -219,8 +220,7 @@ func TestAttackerCannotSwitchTheServerOff(t *testing.T) {
 		for round := 1; round <= 2; round++ {
 			for i := range 5 {
 				e := requireError(t, attack(), domain.KindSourceUnavailable)
-				assert.Equal(t, "Hacienda refused this request, and would probably refuse it again. "+
-					"In a search, simpler words may work", e.Message)
+				assert.Equal(t, "Hacienda refused this request, and would probably refuse it again", e.Message)
 				if i < 4 {
 					assert.Zero(t, e.RetryAfter)
 				} else {
@@ -286,13 +286,40 @@ func TestCallsInFlightStartOnePause(t *testing.T) {
 
 func TestOtherStatusesNeitherCountNorReset(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := answers(500, 500, 400, 401, 500)
+		s := answers(500, 500, 400, 409, 500)
 		c := upstream.New(config(s))
 		for range 5 {
 			_ = get(t.Context(), c, "taxpayer")
 		}
 		requirePaused(t, c, s, "taxpayer", time.Minute)
 	})
+}
+
+// A token that expired gets a 401 every time, so without a pause it would be
+// sent for as long as anyone asks. Odd input can cause the other 4xx, and nobody
+// may switch an endpoint off on demand.
+func TestOnlyA401AmongThe4xxPausesAnEndpoint(t *testing.T) {
+	for status, pauses := range map[int]bool{400: false, 401: true, 404: false, 409: false, 422: false} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := answers(status)
+				c := upstream.New(config(s))
+				for range 3 {
+					// The adapter still gives each one its meaning.
+					var se *upstream.StatusError
+					require.ErrorAs(t, get(t.Context(), c, "taxpayer"), &se)
+					assert.Equal(t, status, se.Code)
+				}
+
+				if pauses {
+					requirePaused(t, c, s, "taxpayer", time.Minute)
+					requireOpen(t, c, s, "rate-today")
+				} else {
+					requireOpen(t, c, s, "taxpayer")
+				}
+			})
+		})
+	}
 }
 
 func TestTooManyRequestsWithAStalledBody(t *testing.T) {
@@ -431,5 +458,131 @@ func TestTooManyRequestsCountsWithoutItsCaller(t *testing.T) {
 		_ = get(ctx, c, "taxpayer")
 
 		requirePaused(t, c, s, "cabys-code", 10*time.Minute)
+	})
+}
+
+// hintOf500 is a hint for the pauses that a status 500 started.
+func hintOf500(_ string, status int) string {
+	if status == http.StatusInternalServerError {
+		return "Check the token"
+	}
+	return ""
+}
+
+// noAnswer stands for a request that times out, among the statuses of a test.
+const noAnswer = 0
+
+// A pause hides the answer that started it, and with it what the user can do.
+func TestAPauseSaysWhatStartedIt(t *testing.T) {
+	const paused = "this server has paused these requests to Hacienda after errors from it. Try again in about 60 seconds"
+	tests := map[string]struct {
+		statuses []int
+		want     string
+	}{
+		"the status of the hint":    {[]int{500, 500, 500}, paused + ". Check the token"},
+		"another status":            {[]int{503, 503, 503, 503, 503, 503}, paused},
+		"the hint's was not last":   {[]int{500, 500, 503, 503}, paused},
+		"the hint's came last":      {[]int{503, 503, 503, 503, 500}, paused + ". Check the token"},
+		"refusals, after a failure": {[]int{500, 403, 403, 403, 403, 403}, paused},
+		"timeouts":                  {[]int{noAnswer, noAnswer, noAnswer}, paused},
+		"unusable bodies":           {[]int{200, 200, 200}, paused},
+		// Nothing of an earlier pause stays.
+		"refusals, after the hint's pause":      {[]int{500, 500, 500, 403, 403, 403, 403, 403}, paused},
+		"the hint's, after a pause of the host": {[]int{429, 500, 500, 500}, paused + ". Check the token"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &source{reply: func(n int, r *http.Request) (*http.Response, error) {
+					switch status := tt.statuses[n]; status {
+					case noAnswer:
+						return hang(r)
+					case http.StatusOK:
+						return response(status, "<html>maintenance</html>"), nil
+					default:
+						return response(status, ""), nil
+					}
+				}}
+				cfg := config(s)
+				cfg.Hint = hintOf500
+				c := upstream.New(cfg)
+				for s.count() < len(tt.statuses) {
+					err := get(t.Context(), c, "taxpayer")
+					require.Error(t, err)
+					// A pause that isn't the last one is waited out.
+					var e *domain.Error
+					if errors.As(err, &e) && s.count() < len(tt.statuses) {
+						time.Sleep(e.RetryAfter)
+					}
+				}
+
+				e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
+
+				assert.Equal(t, tt.want, e.Message)
+				assert.Equal(t, len(tt.statuses), s.count())
+			})
+		})
+	}
+}
+
+// A call that was already waiting for its turn finds the pause when it wakes.
+func TestAPauseThatStartsDuringAWaitSaysWhatStartedIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := answers(500)
+		cfg := config(s)
+		cfg.PerSecond, cfg.Burst = 1, 1
+		cfg.Hint = hintOf500
+		c := upstream.New(cfg)
+
+		// The first goes at once, the others after 1, 2 and 3 seconds.
+		errs := together(t.Context(), c, 4)
+
+		var messages []string
+		for _, err := range errs {
+			var e *domain.Error
+			if errors.As(err, &e) {
+				messages = append(messages, e.Message)
+			}
+		}
+		assert.Equal(t, []string{"this server has paused these requests to Hacienda after errors from it. " +
+			"Try again in about 59 seconds. Check the token"}, messages)
+		assert.Equal(t, 3, s.count())
+	})
+}
+
+// The hint hears of the operation, and of a 403 only for the request that got
+// it: the pause that follows says nothing of one request.
+func TestTheHintOfARefusalAndOfItsPause(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := config(answers(403))
+		cfg.Hint = func(op string, status int) string { return op + " " + strconv.Itoa(status) }
+		c := upstream.New(cfg)
+		for range 5 {
+			e := requireError(t, get(t.Context(), c, "search"), domain.KindSourceUnavailable)
+			assert.Equal(t, "Hacienda refused this request, and would probably refuse it again. search 403", e.Message)
+		}
+
+		e := requireError(t, get(t.Context(), c, "search"), domain.KindSourceUnavailable)
+
+		assert.Equal(t, "this server has paused these requests to Hacienda after errors from it. "+
+			"Try again in about 60 seconds. search 0", e.Message)
+	})
+}
+
+// After a 429 the whole host waits, and nothing that the user can fix ends it.
+func TestAPauseOfTheHostHasNoHint(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := answers(500, 500, 500, 429)
+		cfg := config(s)
+		cfg.Hint = hintOf500
+		c := upstream.New(cfg)
+		for range 3 {
+			require.Error(t, get(t.Context(), c, "taxpayer"))
+		}
+		require.Error(t, get(t.Context(), c, "rate-today"))
+
+		e := requireError(t, get(t.Context(), c, "taxpayer"), domain.KindSourceUnavailable)
+
+		assert.NotContains(t, e.Message, "token")
 	})
 }

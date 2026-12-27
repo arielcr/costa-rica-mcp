@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +18,10 @@ const (
 	exitFailure = 1
 	exitUsage   = 2
 )
+
+// usageError is a mistake of the caller that cobra can't see, such as a bad
+// variable of the environment.
+type usageError struct{ error }
 
 // Execute runs the command line of this process and returns its exit code.
 func Execute() int {
@@ -40,6 +45,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err := root.ExecuteContext(ctx); err != nil {
 		// Nothing is left to do if stderr itself fails.
 		_, _ = fmt.Fprintf(stderr, "costa-rica-mcp: %v\n", err)
+		var usage usageError
+		if errors.As(err, &usage) {
+			return exitUsage
+		}
 		return code
 	}
 	return exitOK
@@ -57,7 +66,7 @@ func newRootCmd() *cobra.Command {
 		SilenceErrors:     true,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
-	root.AddCommand(newVersionCmd())
+	root.AddCommand(newServeCmd(nil), newVersionCmd())
 
 	// Cobra's help command answers an unknown topic on stdout and succeeds.
 	root.InitDefaultHelpCmd()

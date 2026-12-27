@@ -1,10 +1,14 @@
-.PHONY: build test lint integration data
+.PHONY: build test lint integration data image
 
 build:
 	go build -o bin/costa-rica-mcp ./cmd/costa-rica-mcp
 
 test:
 	go test -race ./...
+
+# The Docker image of the remote server. scripts/image-check.sh checks it.
+image:
+	docker build -t costa-rica-mcp:dev .
 
 # Calls the real APIs, with one request per test. -v shows why one was skipped.
 integration:

@@ -652,7 +652,7 @@ func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET 
   - With `TrustedProxies: 0`, a forged `X-Forwarded-For` doesn't change the client. With 1, the last address counts, not the first.
   - The table of IPs stays under 10,000 entries after 50,000 different ones.
   - With `Host: mcp.example.com` through loopback: 403 without `PublicHost`, 200 with it, and 403 for any other host.
-- [ ] **Step 2: Implement.** `Stateless` and `JSONResponse` are on. With `PublicHost` set, the SDK's localhost check is off and the handler does its own. Timeouts: header 5 s, read 10 s, write 30 s, idle 120 s.
+- [ ] **Step 2: Implement.** `Stateless` and `JSONResponse` are on. With `PublicHost` set, the SDK's localhost check is off and the handler does its own. Timeouts: read 5 s, headers included, write 30 s, idle 120 s.
 - [ ] **Step 3: Failing tests of `serve`:**
   - Without flags it listens on `127.0.0.1:8080`.
   - `BCCR_TOKEN` without `--bccr`: no BCCR source, no `get_indicator`, and one warning in the log. `--bccr` without a token exits with 2.

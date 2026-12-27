@@ -14,3 +14,12 @@ updates:
     groups:
       go-modules:
         update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The builder stays on the line of Go that CI tests with. A new line is
+      # taken by hand, in the Dockerfile and in the workflows.
+      - dependency-name: golang
+        update-types: [version-update:semver-major, version-update:semver-minor]

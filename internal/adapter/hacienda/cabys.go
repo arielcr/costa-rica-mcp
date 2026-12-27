@@ -44,21 +44,21 @@ func (r *searchRecord) UnmarshalJSON(b []byte) error {
 func (c *Client) SearchCabys(ctx context.Context, query string) (domain.CabysPage, error) {
 	var r searchRecord
 	q := url.Values{"q": {query}, "top": {strconv.Itoa(searchSize)}}
-	if err := c.get(ctx, "cabys-search", "/fe/cabys", q, &r); err != nil {
+	if err := c.get(ctx, searchOp, "/fe/cabys", q, &r); err != nil {
 		return domain.CabysPage{}, err
 	}
 	// A missing total or list would read as "nothing matches".
 	// More items than were asked for isn't an answer to this request.
 	if r.Total == nil || r.Items == nil || len(r.Items) > searchSize ||
 		*r.Total < len(r.Items) || *r.Total > 0 && len(r.Items) == 0 {
-		return domain.CabysPage{}, incomplete()
+		return domain.CabysPage{}, c.incomplete(ctx, searchOp)
 	}
 
 	items := make([]domain.CabysItem, len(r.Items))
 	for i, record := range r.Items {
-		item, err := record.item()
-		if err != nil {
-			return domain.CabysPage{}, err
+		item, ok := record.item()
+		if !ok {
+			return domain.CabysPage{}, c.incomplete(ctx, searchOp)
 		}
 		items[i] = item
 	}
@@ -77,19 +77,19 @@ func (c *Client) CabysItem(ctx context.Context, code string) (domain.CabysItem, 
 		return domain.CabysItem{}, domain.Source{},
 			notFound("Hacienda has no CABYS item with that code. Check the code, or search the catalog by description")
 	case len(records) != 1 || records[0].Code != code:
-		return domain.CabysItem{}, domain.Source{}, incomplete()
+		return domain.CabysItem{}, domain.Source{}, c.incomplete(ctx, "cabys-code")
 	}
-	item, err := records[0].item()
-	if err != nil {
-		return domain.CabysItem{}, domain.Source{}, err
+	item, ok := records[0].item()
+	if !ok {
+		return domain.CabysItem{}, domain.Source{}, c.incomplete(ctx, "cabys-code")
 	}
 	return item, source(cabysReference), nil
 }
 
-func (r itemRecord) item() (domain.CabysItem, error) {
+func (r itemRecord) item() (domain.CabysItem, bool) {
 	vat, ok := vatPercent(r.Tax)
 	if !ok || r.Code == "" || r.Description == "" || len(r.Categories) == 0 || slices.Contains(r.Categories, "") {
-		return domain.CabysItem{}, incomplete()
+		return domain.CabysItem{}, false
 	}
 	return domain.CabysItem{
 		Code:        r.Code,
@@ -98,7 +98,7 @@ func (r itemRecord) item() (domain.CabysItem, error) {
 		// Hacienda repeats a level to fill the depth of the tree. This has to
 		// happen before the item is cached and shared.
 		Categories: slices.Compact(r.Categories),
-	}, nil
+	}, true
 }
 
 // vatPercent reads a rate that can be one: a plain JSON number from 0 to 100.

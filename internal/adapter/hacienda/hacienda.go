@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"time"
 
@@ -24,18 +25,36 @@ func New(c *upstream.Client) *Client {
 	return &Client{upstream: c}
 }
 
+// searchOp is the one operation with words of the user, which Hacienda's
+// firewall can dislike.
+const searchOp = "cabys-search"
+
+// Hint is what the upstream client of Hacienda adds to the message of a refusal
+// or of a pause.
+func Hint(op string, status int) string {
+	if op == searchOp && status == http.StatusForbidden {
+		return "In a search, simpler words may work"
+	}
+	return ""
+}
+
 // get is GetJSON without a StatusError: a status that reaches it means that the
 // source failed. A caller for which a status means more has to look first.
 func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any) error {
 	err := c.upstream.GetJSON(ctx, op, path, q, out)
 	var status *upstream.StatusError
 	if errors.As(err, &status) {
-		return statusFailure(status)
+		return c.statusFailure(ctx, op, status)
 	}
 	return err
 }
 
-func statusFailure(e *upstream.StatusError) *domain.Error {
+// statusFailure is for a status that nothing gives a meaning to. upstream has
+// logged all of them but a 404, which can be an answer.
+func (c *Client) statusFailure(ctx context.Context, op string, e *upstream.StatusError) *domain.Error {
+	if e.Code == http.StatusNotFound {
+		c.upstream.Discarded(ctx, op, upstream.Cause404(e.Body))
+	}
 	return unavailable(fmt.Sprintf("answered with an unexpected status (%d)", e.Code))
 }
 
@@ -52,7 +71,8 @@ func unavailable(what string) *domain.Error {
 // counted towards a pause, because anyone could ask for the same bad record
 // again and again. It doesn't ask to try again: the record itself is the
 // problem, and each repeat costs a request.
-func incomplete() *domain.Error {
+func (c *Client) incomplete(ctx context.Context, op string) *domain.Error {
+	c.upstream.Discarded(ctx, op, "incomplete answer")
 	return &domain.Error{
 		Kind: domain.KindSourceUnavailable,
 		Message: domain.Hacienda + " answered with incomplete or unexpected data, so none of it is shown. " +

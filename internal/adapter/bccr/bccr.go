@@ -51,9 +51,28 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 	err := c.upstream.GetJSON(ctx, op, path, q, out)
 	var status *upstream.StatusError
 	if errors.As(err, &status) {
+		// upstream has logged every other status of these.
+		if status.Code == http.StatusNotFound {
+			c.upstream.Discarded(ctx, op, upstream.Cause404(status.Body))
+		}
 		return statusFailure(status.Code)
 	}
 	return err
+}
+
+// renewHint is what the user can do about a token that doesn't work.
+const renewHint = "Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired"
+
+// Hint is for the upstream client of the BCCR. A pause lasts long enough to
+// read, and without this the one thing that the user can fix would disappear for
+// all of it.
+func Hint(_ string, status int) string {
+	// A token that the BCCR can't read gets a 500, and one that it refuses, a 401.
+	switch status {
+	case http.StatusUnauthorized, http.StatusInternalServerError:
+		return renewHint
+	}
+	return ""
 }
 
 // statusFailure says what the user can do. The BCCR answers 500 to a token it
@@ -61,12 +80,10 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 func statusFailure(code int) *domain.Error {
 	switch code {
 	case http.StatusUnauthorized:
-		return unavailable("refused the request: the token is missing, invalid or expired. " +
-			"Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired")
+		return unavailable("refused the request: the token is missing, invalid or expired. " + renewHint)
 	case http.StatusInternalServerError:
 		return unavailable("answered with status 500. It does that when the token is invalid, and also when " +
-			"the service fails. Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired. " +
-			"Otherwise try again later")
+			"the service fails. " + renewHint + ". Otherwise try again later")
 	}
 	return unavailable(fmt.Sprintf("answered with an unexpected status (%d). Try again later", code))
 }
@@ -82,7 +99,8 @@ func unavailable(what string) *domain.Error {
 
 // incomplete is for an answer that was decoded but can't be trusted. It doesn't
 // ask to try again: the answer itself is the problem.
-func incomplete() *domain.Error {
+func (c *Client) incomplete(ctx context.Context, op string) *domain.Error {
+	c.upstream.Discarded(ctx, op, "incomplete answer")
 	return unavailable("answered with incomplete or unexpected data, so none of it is shown. " +
 		"Trying again may not help. The data can be checked with the BCCR")
 }

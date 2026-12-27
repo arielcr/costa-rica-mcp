@@ -304,3 +304,60 @@ func TestTheBCCRIsAskedOncePerSecond(t *testing.T) {
 		assert.Equal(t, time.Second, time.Since(start))
 	})
 }
+
+// The token is the one thing that the user can fix, so a pause that it may have
+// caused still names it. The pause also stops the server from sending a token
+// that the BCCR refuses for as long as people ask.
+func TestAPausedBCCRStillNamesTheToken(t *testing.T) {
+	const renew = "Check BCCR_TOKEN, and create a new token on the BCCR's site if it expired"
+	for status, before := range map[int]string{
+		http.StatusUnauthorized: "Banco Central de Costa Rica refused the request: the token is missing, " +
+			"invalid or expired. " + renew,
+		http.StatusInternalServerError: "Banco Central de Costa Rica answered with status 500. It does that when " +
+			"the token is invalid, and also when the service fails. " + renew + ". Otherwise try again later",
+	} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var mu sync.Mutex
+				sent := 0
+				cs, _ := stdio(t, token, roundTripper(func(r *http.Request) (*http.Response, error) {
+					if r.URL.Host != bccrHost {
+						return respond(http.StatusOK, `[]`)
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					sent++
+					return respond(status, "")
+				}))
+				// The clock of the test is in 2000.
+				for range 3 {
+					_, got := rateOf(t, cs, "1999-06-01")
+					assert.Contains(t, got, before)
+				}
+
+				_, got := rateOf(t, cs, "1999-06-01")
+
+				assert.Contains(t, got, "has paused these requests")
+				assert.Contains(t, got, renew)
+				assert.Equal(t, 3, sent)
+			})
+		})
+	}
+}
+
+// Only this log says that a source is wrong, when another one has the rate.
+func TestTheRatesServiceLogsToTheServersLog(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// The clock of the test is in 2000.
+		cs, log := stdio(t, "", roundTripper(func(*http.Request) (*http.Response, error) {
+			return respond(http.StatusOK, `{"venta":{"fecha":"1999-12-01","valor":510},`+
+				`"compra":{"fecha":"1999-12-01","valor":500}}`)
+		}))
+
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_exchange_rate"})
+
+		require.NoError(t, err)
+		assert.True(t, res.IsError)
+		assert.Contains(t, log.String(), `msg="rate refused"`)
+	})
+}

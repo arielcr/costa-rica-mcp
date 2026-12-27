@@ -328,7 +328,7 @@ Hacienda blocks an IP for 10 minutes above 10 requests per second. The remote se
 - **A 403 never pauses the host.** Hacienda's firewall answers 403 to input it dislikes, so anyone can cause one with an odd request. One 403 fails only its own request. Five in a row on the same endpoint, with no success between them, pause **that endpoint** for 60 seconds and log a warning. The rest keep working, so nobody can switch the server off on demand. A test plays the attacker: it triggers the pause and checks that the other endpoints still answer.
 - Only a 429 pauses the whole host, because it is Hacienda saying that the IP is over its limit.
 - "Endpoint" here means one operation: today's rate, rate history, taxpayer, CABYS search and CABYS code each have their own pause, although the last two share a path.
-- For the BCCR, a 500 can mean an invalid token, so its message names both causes. A 401 says that the token is missing, invalid or expired.
+- For the BCCR, a 500 can mean an invalid token, so its message names both causes. A 401 says that the token is missing, invalid or expired. Both count as failures, or a server with an expired token would send it once per second for as long as people ask. The message of the pause names the token too. The other 4xx don't count, because odd input can cause them.
 
 ### 7.3 Cache
 
@@ -356,9 +356,13 @@ Rates are stored by their own date, never as "the current one", so a cached rate
 
 - `POST /mcp`, stateless Streamable HTTP with JSON responses. No sessions means nothing to lose on a restart. `GET /healthz` says that the process is up and never calls a source.
 - No sign-in, since the data is public. The server holds no user secrets.
-- Request bodies are limited to 64 KB. Header, read and write timeouts are set. SIGTERM drains requests before exiting.
+- Request bodies are limited to 64 KB. Read, write and idle timeouts are set. SIGTERM drains requests before exiting.
+- **One message for each request.** The SDK accepts a list of messages from a client that sends no protocol version, so one body could carry hundreds of tool calls and count as one in 8.2. A list is a 400.
+- **Each request ends in 25 seconds:** 5 to arrive, headers and body, and the 20 of a call. A call isn't always ended by its request, so one that started late would otherwise leave an empty answer. A subscription would wait for its client for ever, and a few clients could hold every connection. A client that doesn't read its answer is cut at 30.
+- The server announces that its tools don't change, so a client has nothing to subscribe to.
 - It listens on `127.0.0.1:8080` by default, and on all interfaces in the Docker image. TLS belongs to the platform.
-- The SDK rejects requests that reach a loopback address with another `Host`, as a defense against DNS rebinding. Behind a proxy on the same machine that would reject every call, so `--public-host` names the one public host to accept.
+- The SDK rejects requests that reach a loopback address with another `Host`, as a defense against DNS rebinding. Behind a proxy on the same machine that would reject every call, so `--public-host` names the one public host to accept, besides the loopback names. `/healthz` accepts any, because platforms call it by IP.
+- A request that a browser makes from another site is rejected, so that a web page can't use a visitor's browser to reach a server on their computer. Claude's requests don't come from a browser.
 
 ### 8.2 Inbound limits
 
@@ -366,7 +370,11 @@ Claude on the web connects from Anthropic's infrastructure, not from the user's 
 
 - 10 requests per second per IP with a burst of 40, and 50 per second in total. Above that, HTTP 429 with `Retry-After`. **(call)**
 - The client IP comes from `X-Forwarded-For` only when the number of trusted proxies is configured. Otherwise it is the connection's address, because the header can be forged.
-- The table of IPs has a maximum size and forgets idle ones.
+- An IPv6 client is counted by its /64, because it owns all of it.
+- The table of IPs has at most 10,000 entries and forgets idle ones first.
+- A request refused by the limit of its IP doesn't use the total, so one address can't spend it for the rest. Several can, such as a customer with many /64s.
+- With too low a number of proxies, everyone shares one limit and nothing warns. With too high a number, a client can invent its address. The server warns once, the first time that the header has no address where the number says.
+- A refused request isn't logged, or an attacker would fill the log. An accepted one is, so the deployment guide limits the size of the log.
 
 These limits protect this server. Hacienda is protected by 7.2, whatever happens here. Someone who sends many different searches can still use up the shared budget and make others see `busy`. That is accepted for a free service: it recovers by itself and never reaches Hacienda.
 
