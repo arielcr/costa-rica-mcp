@@ -708,7 +708,7 @@ func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET 
 
 1. v0.1.0 is tagged.
 2. Milestones 4 and 5 are merged into `main`.
-3. The author creates the Homebrew token. `v0.2.0-rc1` is released, and the package on ghcr.io is made public.
+3. The author creates the Homebrew token. `v0.2.0-rc1` is released, and its image is checked.
 4. v0.2.0 is released.
 
 The work goes in a branch from `main`, `milestone-6-deployment`.

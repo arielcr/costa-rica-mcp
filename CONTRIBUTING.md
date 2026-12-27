@@ -103,35 +103,23 @@ Once pushed, a version tag stays where it is. The Go module proxy keeps the code
 
 `ghcr.io` needs no secret: the workflow uses its own `GITHUB_TOKEN`.
 
-Try the first release as a candidate, such as `v0.2.0-rc1`, with its own section in the changelog. It runs the whole workflow and creates the package on ghcr.io, so you can make the package public before the README announces `docker run`, and it leaves `latest` and the cask alone.
+Try the first release as a candidate, such as `v0.2.0-rc1`, with its own section in the changelog. It runs the whole workflow and creates the package on ghcr.io, so you can check the image before the README announces `docker run`, and it leaves `latest` and the cask alone.
 
 ### Steps
 
 The commands below release 0.2.0: change the number to yours.
 
-1. Give the changelog its section for the release. Turn `## [Unreleased]` into `## [0.2.0] - ` followed by today's date, as `YYYY-MM-DD`, and start a new, empty `## [Unreleased]` over it. GitHub shows that section as the release notes, and a tag without one publishes nothing, a candidate's tag included.
-2. For the first final release with binaries only, and not for its candidate, make the documents say that it exists. When all of it is done, the grep below comes back empty:
-
-   - `README.md`, Installation: take "(next release)" off the headings, and the sentence that says the other ways come with the next release.
-   - `README.md`, "Run the server yourself": remove what says that `serve` is not in v0.1.0 or has to be built from `main`.
-   - `README.md`, Roadmap: remove the bullet about Homebrew, binaries to download and the Docker image.
-   - `README.es.md`: the same three places, "Instalación", "Correr el servidor por su cuenta" and "Próximos pasos".
-   - `docs/deployment.md`: remove the sentence about v0.1.0, and use the published image, `ghcr.io/arielcr/costa-rica-mcp`, where the guide builds one and names its own.
-
-   ```sh
-   grep -rn -e 'next release' -e 'not in v0.1.0' -e "isn't in the v0.1.0" -e '@main' -e 'binaries to download' -e 'docker build' -e 'próxima versión' -e 'no está en v0.1.0' -e 'binarios para descargar' README.md README.es.md docs/*.md
-   ```
-
-3. Try it on your computer with `make lint test release-check snapshot`. Docker has to be running, and nothing is published.
-4. Run `scripts/release-notes.sh v0.2.0` and read what it prints: that is what the release page will say.
-5. Merge, wait for CI on `main`, then tag that commit and push the tag.
-6. Check the release page, the cask in the tap and `docker buildx imagetools inspect ghcr.io/arielcr/costa-rica-mcp:v0.2.0`.
+1. Give the changelog its section for the release. Turn `## [Unreleased]` into `## [0.2.0] - ` followed by today's date, as `YYYY-MM-DD`, and start a new, empty `## [Unreleased]` over it. GitHub shows that section as the release notes, and a tag without one publishes nothing, a candidate's tag included. After a candidate, its section becomes the release's: change the version and the date, and take out what it says about being a candidate.
+2. Try it on your computer with `make lint test release-check snapshot`. Docker has to be running, and nothing is published.
+3. Run `scripts/release-notes.sh v0.2.0` and read what it prints: that is what the release page will say.
+4. Merge, wait for CI on `main`, then tag that commit and push the tag.
+5. Check the release page, the cask in the tap and `docker buildx imagetools inspect ghcr.io/arielcr/costa-rica-mcp:v0.2.0`.
 
 A tag with a suffix, such as `v0.2.0-rc1`, makes a prerelease: it moves neither the image's `latest` nor the cask.
 
 ### After the first release
 
-The candidate counts as the first release here. Open the package `costa-rica-mcp` in your GitHub packages. Check that it is linked to this repository and set its visibility to public. Then `docker pull` it while logged out of ghcr.io.
+The candidate counts as the first release here. A package that a workflow publishes takes its visibility from the repository, so the image is public from the start. Check it with `docker pull` while logged out of ghcr.io.
 
 ### When a release fails
 
