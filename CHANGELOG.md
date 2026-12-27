@@ -4,7 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-The first public version, v0.1.0.
+### Added
+
+- Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
+- The log warns once when a client's address can't be read from `X-Forwarded-For`, which means that the number of trusted proxies is wrong, that a proxy adds the port to the address, or that something else reaches the server.
+- Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
+- The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
+
+### Changed
+
+- When Hacienda refuses a request, only a CABYS search says that simpler words may work.
+- Three answers of 401 in a row pause that kind of request for 60 seconds, as three of 500 do. While requests to the BCCR are paused after either, the message still says to check `BCCR_TOKEN`.
+- A slow Hacienda no longer uses up the whole call when it is asked for today's rate. After 14 seconds in all, the next source is asked.
+
+## [0.1.0] - 2026-12-26
+
+The first public version.
 
 ### Added
 
@@ -21,14 +36,5 @@ The first public version, v0.1.0.
 
 Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answered 503 every time it was tried.
 
-### After v0.1.0
-
-Not part of v0.1.0.
-
-- Run your own remote server over Streamable HTTP with `costa-rica-mcp serve`. It has no sign-in, limits the requests of each address and of all of them, and runs as one instance only. It serves the BCCR's data only with `--bccr`.
-- The log warns once when a client's address can't be read from `X-Forwarded-For`, which means that the number of trusted proxies is wrong, that a proxy adds the port to the address, or that something else reaches the server.
-- Build a Docker image of the remote server from the source, with the [deployment guide](docs/deployment.md).
-- The log has a warning when a source answers with incomplete or unexpected data or with an unexpected 404, when it shows an exchange rate that is too old, or one of a future date and none for today, and when the BCCR has no rate for the last 7 days.
-- When Hacienda refuses a request, only a CABYS search says that simpler words may work.
-- Three answers of 401 in a row pause that kind of request for 60 seconds, as three of 500 do. While requests to the BCCR are paused after either, the message still says to check `BCCR_TOKEN`.
-- A slow Hacienda no longer uses up the whole call when it is asked for today's rate. After 14 seconds in all, the next source is asked.
+[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/arielcr/costa-rica-mcp/releases/tag/v0.1.0
