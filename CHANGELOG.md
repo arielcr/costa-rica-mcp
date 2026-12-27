@@ -4,9 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [0.2.0-rc1] - 2026-12-26
-
-A candidate, to try the release before 0.2.0. Homebrew and the image's `latest` tag come with 0.2.0.
+## [0.2.0] - 2026-12-26
 
 ### Added
 
@@ -41,6 +39,6 @@ The first public version.
 
 Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answered 503 every time it was tried.
 
-[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.0-rc1...HEAD
-[0.2.0-rc1]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...v0.2.0-rc1
+[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/arielcr/costa-rica-mcp/releases/tag/v0.1.0
