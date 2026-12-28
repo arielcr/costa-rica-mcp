@@ -110,7 +110,7 @@ Then run the checks in [Check a new deployment](#check-a-new-deployment). The nu
 ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.1
 ```
 
-This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second, and the requests that arrive then wait. To go back later, run it with the older version.
+This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second. The requests that arrive then wait, though one can still fail. To go back later, run it with the older version.
 
 When a release changes the files in `deploy/`, copy the three of them again before you update. If the `Caddyfile` changed, restart Caddy too: `ssh costa-rica-mcp sudo docker restart costa-rica-mcp-caddy-1`.
 
@@ -301,6 +301,12 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: other.example.com' http://127
 403
 ```
 
+With the files in `deploy/`, that port isn't open on the server. Ask from Caddy's container, and look for the same 403:
+
+```sh
+sudo docker exec costa-rica-mcp-caddy-1 wget -S -O /dev/null --header 'Host: other.example.com' http://server:8080/mcp
+```
+
 These don't show that the way out works. For that, connect a client and ask it for today's exchange rate.
 
 ### Check the number of proxies
@@ -314,7 +320,7 @@ codes "$URL/mcp?n=[1-100]"; sleep 1; codes -H 'X-Forwarded-For: 192.0.2.1, 192.0
 
 The first uses up your limit: expect about 40 of 405 and the rest of 429. The second claims to come through other addresses:
 
-- **Mostly 429:** the claim was ignored. Go on with the next check.
+- **Some 429:** the claim was ignored. Go on with the next check. Some 405 are normal, because the limit lets 10 more through each second.
 - **All 405:** the number is too high.
 
 Other codes mean that the requests don't arrive. A 403 is the server refusing the name: the one in `URL` isn't the public host, or the proxy replaces `Host`. A 502 is the proxy not reaching the server. If the first shows no 429 at all, more than one instance may be running, or your requests arrive too slowly to reach the limit.

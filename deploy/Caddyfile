@@ -29,8 +29,8 @@
 
 {$PUBLIC_HOST} {
 	reverse_proxy server:8080 {
-		# An update leaves no server for about a second. A request that arrives
-		# then waits, instead of failing.
+		# An update leaves no server for about a second. Almost every request
+		# that arrives then waits, instead of failing.
 		lb_try_duration 5s
 	}
 }
