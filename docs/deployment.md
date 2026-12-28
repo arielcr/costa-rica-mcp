@@ -61,13 +61,27 @@ Host costa-rica-mcp
   IdentitiesOnly yes
 ```
 
-The first time, SSH shows the fingerprint of the server's key. Compare it with the one that cloud-init prints in the server's console, on your provider's website. Then wait until the first start ends:
+The first time, SSH shows the fingerprint of the server's key, and you accept it. To know that it is your server and not another one in the way, show the fingerprint on the server's own screen:
+
+```sh
+ssh costa-rica-mcp 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | sudo tee /dev/tty1'
+```
+
+Then open the server's console on your provider's website, and compare. On DigitalOcean it is in Settings, "Recovery console". You don't need to log in there.
+
+Wait until the first start ends:
 
 ```sh
 ssh costa-rica-mcp cloud-init status --wait --long
 ```
 
-It has to say `status: done`, with no errors. With an error, the firewall may not be on: create the server again.
+It has to say `status: done`, with no errors. With an error, something is missing, and it can be the firewall: create the server again.
+
+The first start also updates Ubuntu, so the server may ask for a restart when you log in. Do it now, before anything runs there:
+
+```sh
+ssh costa-rica-mcp sudo reboot
+```
 
 **Can it reach Hacienda?** Check now, before the rest. Hacienda may refuse the addresses of some providers or regions:
 
