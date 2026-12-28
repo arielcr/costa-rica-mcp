@@ -24,7 +24,7 @@ You need:
 
 - A provider that takes cloud-init and has Ubuntu 24.04, with 1 GB of memory and an IPv4 address that only your server uses.
 - A domain whose DNS you manage.
-- An SSH key.
+- An SSH key, better one only for this server. The commands below use `~/.ssh/costa_rica_mcp`, which `ssh-keygen -t ed25519 -f ~/.ssh/costa_rica_mcp` creates.
 
 Run the commands from a clone of this repository, on the tag of the version you deploy. `mcp.example.com` and `203.0.113.10` stand for your name and your server's address.
 
@@ -33,8 +33,10 @@ Run the commands from a clone of this repository, on the tag of the version you 
 Put your public key in the cloud-init file. This prints the result, and leaves the file as it is:
 
 ```sh
-sed "s|SSH_PUBLIC_KEY|$(cat ~/.ssh/id_ed25519.pub)|" deploy/cloud-init.yaml
+sed "s|SSH_PUBLIC_KEY|$(cat ~/.ssh/costa_rica_mcp.pub)|" deploy/cloud-init.yaml
 ```
+
+Check that the line under `ssh_authorized_keys` has your whole key.
 
 Create the server with Ubuntu 24.04 and paste that as its user data. On DigitalOcean the box is in Additional Options, "Startup scripts". Don't turn on IPv6: Docker can hide the addresses of IPv6 clients, and then they'd all share one limit.
 
@@ -55,6 +57,8 @@ Add the server to `~/.ssh/config`:
 Host costa-rica-mcp
   HostName 203.0.113.10
   User deploy
+  IdentityFile ~/.ssh/costa_rica_mcp
+  IdentitiesOnly yes
 ```
 
 The first time, SSH shows the fingerprint of the server's key. Compare it with the one that cloud-init prints in the server's console, on your provider's website. Then wait until the first start ends:
