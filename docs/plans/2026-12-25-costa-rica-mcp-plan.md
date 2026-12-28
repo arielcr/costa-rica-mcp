@@ -803,7 +803,9 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 ### Task 23: The alert and the test from end to end
 
-- [ ] **Step 1: Propose the alert, and wait.** The recommendation is DigitalOcean Uptime on `https://costa-rica.mcp.arielorozco.com/healthz`. It is in the account already, one check a month is free, it asks from up to four regions, and it warns by email or Slack when the server is down or the certificate is about to expire. Before the author sets it up, confirm what it costs on their account: the free check may be in use already. The author sets it up, so nobody creates an API token. If they prefer another one, it has to be free, ask over HTTPS from outside and warn by email.
+- [ ] **Step 1: Propose the alert, and wait.** The recommendation is DigitalOcean Uptime on `https://costa-rica.mcp.arielorozco.com/healthz`. It is in the account already, it costs 1 USD a month for each check, it asks from up to four regions, and it warns by email or Slack when the server is down or the certificate is about to expire. The author sets it up, so nobody creates an API token.
+
+  Set up on 2026-12-28: the check `costa-rica-mcp`, over HTTPS from four regions, with two rules that send an email. `do.uptime.down_global` is 1 or more for 5 minutes, and `do.uptime.ssl_cert_expiry` is 14 days or less.
 
   It doesn't see whether Hacienda works: `/healthz` asks no source, on purpose. That shows in the server's log.
 - [ ] **Step 2: Try it.** Stop the server until the warning arrives, then start it.

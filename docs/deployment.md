@@ -102,7 +102,12 @@ ssh costa-rica-mcp "sed -i 's|^PUBLIC_HOST=.*|PUBLIC_HOST=mcp.example.com|' /opt
 ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.0
 ```
 
-Then run the checks in [Check a new deployment](#check-a-new-deployment). The number of proxies is 1 and is set already. Point an uptime monitor at `https://mcp.example.com/healthz`. It says that the server is up, not that Hacienda is.
+Then run the checks in [Check a new deployment](#check-a-new-deployment). The number of proxies is 1 and is set already.
+
+Point an uptime monitor at `https://mcp.example.com/healthz`. It says that the server is up, not that Hacienda is. The public server uses [DigitalOcean Uptime](https://docs.digitalocean.com/products/uptime/), which costs 1 USD a month for each check. It asks over HTTPS from four regions, and sends an email when:
+
+- the server has been down from every region for 5 minutes;
+- the certificate has 14 days or less left, so Caddy hasn't renewed it.
 
 ### Update, and go back
 
