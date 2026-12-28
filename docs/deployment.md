@@ -110,7 +110,7 @@ Then run the checks in [Check a new deployment](#check-a-new-deployment). The nu
 ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.1
 ```
 
-This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second. The requests that arrive then wait, though one can still fail. To go back later, run it with the older version.
+This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second. The requests that arrive then wait, but expect a few to fail with a 502: in the first real update, 1 of 53 did. To go back later, run it with the older version.
 
 When a release changes the files in `deploy/`, copy the three of them again before you update. If the `Caddyfile` changed, restart Caddy too: `ssh costa-rica-mcp sudo docker restart costa-rica-mcp-caddy-1`.
 
