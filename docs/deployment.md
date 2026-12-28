@@ -133,6 +133,8 @@ Cloudflare's proxy would stop it, but then Cloudflare reads every request, IDs i
 2. In the `Caddyfile`, Cloudflare's [ranges](https://www.cloudflare.com/ips/) in `trusted_proxies`, inside `servers`.
 3. In your provider's firewall, ports 80 and 443 open to those ranges only. The server's own firewall can't do it: Docker opens its ports around it.
 
+Cloudflare's free certificate [covers one level](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) under your domain: `mcp.example.com`, and not `costa-rica.mcp.example.com`. A deeper name needs a paid certificate there, or a shorter name.
+
 ## Run it
 
 The published image is for amd64 and arm64. `v0.2.0` below is a version: the [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has the newest one.

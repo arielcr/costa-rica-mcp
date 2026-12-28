@@ -398,7 +398,7 @@ The outbound IP should belong to this server alone. On a platform that shares ou
 **The platform is a small virtual server of its own, a DigitalOcean droplet with Ubuntu 24.04, chosen by the author.** Its IPv4 address is only this server's, and it runs one instance because nothing there starts another. It keeps no data, so it has no backups: it is created again from `deploy/`.
 
 - Caddy is in front, with the certificate, and it is the only one that publishes ports. Docker's go around the server's firewall. **(call)**
-- The name is on Cloudflare as DNS only. Its proxy would read every request, IDs included, and could stop Claude. The price is a public address with nothing in front of it.
+- The name is `costa-rica.mcp.arielorozco.com`, on Cloudflare as DNS only. Its proxy would read every request, IDs included, and could stop Claude. The price is a public address with nothing in front of it.
 - Neither log says who asked: Caddy has no access log, and what its errors would tell about a request is left out.
 - The image is deployed by digest, by hand, with one command that goes back by itself when the new version doesn't answer.
 

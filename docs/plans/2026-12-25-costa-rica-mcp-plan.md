@@ -702,7 +702,7 @@ func NewHTTPHandler(s *mcp.Server, c HTTPConfig) http.Handler // POST /mcp, GET 
 
 # Milestone 6: deployment
 
-**Goal:** a public server at `https://mcp.arielorozco.com/mcp` that anyone can add to Claude, and a guide to run another one.
+**Goal:** a public server at `https://costa-rica.mcp.arielorozco.com/mcp` that anyone can add to Claude, and a guide to run another one.
 
 **It starts after all of this, in order,** because v0.1.0 has no `serve` and the server runs the published image:
 
@@ -718,12 +718,12 @@ The work goes in a branch from `main`, `milestone-6-deployment`.
 The author's:
 
 - **Host:** a DigitalOcean Basic Droplet, 1 GB and 1 vCPU, Ubuntu 24.04 LTS, in Atlanta if it offers that size, otherwise in New York. Its IPv4 is its own, as 8.3 asks. No backups: the server keeps nothing, and it deploys again from the image.
-- **Name:** `mcp.arielorozco.com`, on Cloudflare as DNS only.
+- **Name:** `costa-rica.mcp.arielorozco.com`, on Cloudflare as DNS only. `mcp.arielorozco.com` stays free, for other MCP servers or a page that lists them.
 - **MCP registry:** only the remote server is listed, as `io.github.arielcr/costa-rica-mcp`. The Docker image isn't, so it needs no label.
 - **Setup:** a cloud-init file from this repository, which the author pastes as user data. Nobody needs SSH for it.
 - **Access:** Claude connects only through the author's SSH alias `costa-rica-mcp`, as the user `deploy`, and never opens `~/.ssh`. The droplet is disposable, keeps nothing and has nothing else of the author's, so Claude runs commands there without asking for each one. It asks before anything that changes the firewall, the SSH settings or the users, and before any request to Hacienda other than the one in Task 21. Each task ends with the list of every command that ran on the server.
 
-**DNS only is right, and the plan keeps it.** Proxied, Cloudflare would decrypt every request, IDs included, on a server that promises not to log them. Its bot protection could also answer Claude with a challenge page, which an MCP client can't solve. And it adds a second proxy: `--trusted-proxies 2`, Cloudflare's ranges in Caddy, and a firewall that lets in only those ranges. What it would give is protection from a flood, and a hidden IP. If a flood ever happens, turning it on is a change of those three settings, and the guide says so.
+**DNS only is right, and the plan keeps it.** Proxied, Cloudflare would decrypt every request, IDs included, on a server that promises not to log them. Its bot protection could also answer Claude with a challenge page, which an MCP client can't solve. And it adds a second proxy: `--trusted-proxies 2`, Cloudflare's ranges in Caddy, and a firewall that lets in only those ranges. What it would give is protection from a flood, and a hidden IP. If a flood ever happens, turning it on is a change of those three settings, and the guide says so. With this name it also needs a paid certificate: Cloudflare's free one covers one level under the domain, and this name has two.
 
 The builder's, open to change:
 
@@ -794,7 +794,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 ### Task 22: Deploy
 
-- [ ] **Step 1, the author:** create the A record for `mcp`, as DNS only. Then check from here that the name gives the droplet's address, that it has no AAAA, and that no CAA record forbids Let's Encrypt.
+- [ ] **Step 1, the author:** create the A record for `costa-rica.mcp`, as DNS only. Then check from here that the name gives the droplet's address, that it has no AAAA, and that no CAA record forbids Let's Encrypt.
 - [ ] **Step 2: First deployment.** Copy the files, set `PUBLIC_HOST` and run `update v0.2.0`.
 - [ ] **Step 3: Every check of the guide,** from outside. The one that counts proxies needs a second network, such as a phone's: the author runs that part.
 - [ ] **Step 4: Read both logs** after real calls. They have no IP, ID, name or parameter.
@@ -803,7 +803,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 ### Task 23: The alert and the test from end to end
 
-- [ ] **Step 1: Propose the alert, and wait.** The recommendation is DigitalOcean Uptime on `https://mcp.arielorozco.com/healthz`. It is in the account already, one check a month is free, it asks from up to four regions, and it warns by email or Slack when the server is down or the certificate is about to expire. Before the author sets it up, confirm what it costs on their account: the free check may be in use already. The author sets it up, so nobody creates an API token. If they prefer another one, it has to be free, ask over HTTPS from outside and warn by email.
+- [ ] **Step 1: Propose the alert, and wait.** The recommendation is DigitalOcean Uptime on `https://costa-rica.mcp.arielorozco.com/healthz`. It is in the account already, one check a month is free, it asks from up to four regions, and it warns by email or Slack when the server is down or the certificate is about to expire. Before the author sets it up, confirm what it costs on their account: the free check may be in use already. The author sets it up, so nobody creates an API token. If they prefer another one, it has to be free, ask over HTTPS from outside and warn by email.
 
   It doesn't see whether Hacienda works: `/healthz` asks no source, on purpose. That shows in the server's log.
 - [ ] **Step 2: Try it.** Stop the server until the warning arrives, then start it.
@@ -823,7 +823,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 - [ ] **Step 1: Record the GIF in claude.ai,** with the live connector and the question of the first GIF, for the remote connector section. First take, unedited. The sidebar is closed, and no frame shows a name, an email, a plan or another conversation. VHS only records terminals, so try the browser extension's recorder first. If it can't be read, the author records that part of the screen, and Claude converts it.
 - [ ] **Step 2: Both READMEs, in one commit:**
-  - The real URL instead of the placeholder, and no warning.
+  - The real URL, `https://costa-rica.mcp.arielorozco.com/mcp`, instead of the placeholder, and no warning.
   - "won't have" becomes "doesn't have", and the introduction and the roadmap stop saying that the connector is planned.
   - The command for Claude Code by URL.
   - One sentence that says the public server is free and may be down.
@@ -840,7 +840,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 The registry is in preview, and it can lose its data. A published version can't be changed. It can be hidden, and never removed. So this comes last, when the address has worked for some days.
 
-- [ ] **Step 1: `server.json`,** checked against the registry's schema. The name is `io.github.arielcr/costa-rica-mcp`, the version is the one deployed, and the only entry is the remote server. The description has 100 characters at most and starts with "Unofficial".
+- [ ] **Step 1: `server.json`,** checked against the registry's schema. The name is `io.github.arielcr/costa-rica-mcp`, the version is the one deployed, and the only entry is the remote server, `https://costa-rica.mcp.arielorozco.com/mcp`. The description has 100 characters at most and starts with "Unofficial".
 - [ ] **Step 2, the author:** sign in to the registry with GitHub, in the browser.
 - [ ] **Step 3: Publish,** after the author reads the file. Then ask the registry for the entry, and connect to the URL that it gives.
 - [ ] **Step 4:** "Releasing", in `CONTRIBUTING.md`, says when to publish a new version there.
