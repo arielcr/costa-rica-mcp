@@ -721,7 +721,7 @@ The author's:
 - **Name:** `mcp.arielorozco.com`, on Cloudflare as DNS only.
 - **MCP registry:** only the remote server is listed, as `io.github.arielcr/costa-rica-mcp`. The Docker image isn't, so it needs no label.
 - **Setup:** a cloud-init file from this repository, which the author pastes as user data. Nobody needs SSH for it.
-- **Access:** Claude connects only through the author's SSH alias `costa-rica-mcp`, as the user `deploy`, and never opens `~/.ssh`. The author approves every command on the server, one at a time.
+- **Access:** Claude connects only through the author's SSH alias `costa-rica-mcp`, as the user `deploy`, and never opens `~/.ssh`. The droplet is disposable, keeps nothing and has nothing else of the author's, so Claude runs commands there without asking for each one. It asks before anything that changes the firewall, the SSH settings or the users, and before any request to Hacienda other than the one in Task 21. Each task ends with the list of every command that ran on the server.
 
 **DNS only is right, and the plan keeps it.** Proxied, Cloudflare would decrypt every request, IDs included, on a server that promises not to log them. Its bot protection could also answer Claude with a challenge page, which an MCP client can't solve. And it adds a second proxy: `--trusted-proxies 2`, Cloudflare's ranges in Caddy, and a firewall that lets in only those ranges. What it would give is protection from a flood, and a hidden IP. If a flood ever happens, turning it on is a change of those three settings, and the guide says so.
 
@@ -729,7 +729,7 @@ The builder's, open to change:
 
 - **Only Caddy publishes ports (call).** Docker's published ports go around `ufw`, so the firewall wouldn't protect the server's. The server has none: Caddy reaches it inside Docker's network.
 - **TCP only, and IPv4 only (call).** The firewall opens 443 for TCP, so Caddy has HTTP/3 off. There is no AAAA record: Docker can hide the address of an IPv6 client, and then all of them would share one limit.
-- **`deploy` has `sudo` without a password, and isn't in the `docker` group (call).** Whoever is in that group is root anyway. This way each use of root shows in the command that the author approves. If the author's key is lost, nobody can get in, and the way back is a new droplet.
+- **`deploy` has `sudo` without a password, and isn't in the `docker` group (call).** Whoever is in that group is root anyway. This way each use of root shows in the list of commands. If the author's key is lost, nobody can get in, and the way back is a new droplet.
 - **Security updates restart the machine when they need to, at 3:00 in Costa Rica (call).** That is about a minute down. Without it, a fixed kernel waits for someone to remember.
 - **Caddy logs no request (call).** Its access log is off by default, but its errors carry the client's IP, so a filter removes the request from them.
 - **Images are pinned by digest,** Caddy's too. Dependabot proposes Caddy's updates. Each new version of the server is deployed by hand, with one command.
@@ -742,7 +742,9 @@ Each one waits for its own approval, when its turn comes. Approving this plan ap
 |---|---|
 | Create the droplet, with the cloud-init file | The author |
 | Create the DNS record | The author |
-| Every command on the server, copies included | Claude, after the author approves that command |
+| Commands on the server, copies included | Claude, who lists them at the end of each task |
+| Change the server's firewall, SSH settings or users | Claude, after the author approves it |
+| Ask Hacienda anything from the server, other than once in Task 21 | Claude, after the author approves it |
 | Set up the uptime check | The author, after choosing the option |
 | Add the connector in claude.ai, and use it there | The author, or Claude in the author's browser if they prefer |
 | Push, open the pull request, merge | Claude, after the author approves each one |
@@ -786,7 +788,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 
 - [ ] **Step 1, the author:** create the droplet with the file and their public key, in the project `costa-rica-mcp`. The copy with the key isn't committed.
 - [ ] **Step 2, the author:** point the alias at the new address, connect once and accept the server's key, after comparing it with the one that cloud-init prints in the droplet's console.
-- [ ] **Step 3: Make sure that every command asks.** Auto mode runs commands without asking, except those with an `ask` rule. So before Claude's first connection, `ssh`, `scp` and `rsync` get that rule in the author's own settings, which aren't committed. Claude says the exact rule and where it goes, and the author adds it: Claude doesn't edit the settings that limit it. Each prompt shows the whole command, and one approval is never for the next.
+- [ ] **Step 3: Check the alias.** Claude connects through it for the first time and changes nothing. The author decided against an `ask` rule for `ssh`: the access rules above say what still needs approval.
 - [ ] **Step 4: Can it reach Hacienda?** One request from the droplet for today's rate. **If Hacienda refuses that address, stop:** another region or another host is the author's decision, and it is cheaper before anything else exists.
 - [ ] **Step 5: Check the setup.** On the server, cloud-init ended without errors, and `sshd -T`, `ufw status`, the automatic updates and Docker are as in Task 20. From this computer, root and passwords are refused, and only 22, 80 and 443 answer.
 
