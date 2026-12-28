@@ -346,7 +346,7 @@ Stop the loop with Ctrl+C. Then look for [the warning](#count-the-proxies) in th
 
 Claude connects from Anthropic's servers, not from your computer, so the server needs a public HTTPS address on port 443. The URL ends in `/mcp`, such as `https://mcp.example.com/mcp`.
 
-On claude.ai, open [Customize > Connectors](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**, enter the URL and choose **No sign-in**. On Team and Enterprise plans an Owner adds it, and then each member connects. Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+On claude.ai, open [Customize > Connectors](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**, enter the URL and choose **No sign-in**. Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
 In Claude Code:
 

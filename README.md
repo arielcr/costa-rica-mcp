@@ -8,8 +8,8 @@
 [![License: MIT](https://img.shields.io/github/license/arielcr/costa-rica-mcp)](LICENSE)
 
   <p>
-    <a href="#installation">Install</a> ·
-    <a href="#quick-start">Quick start</a> ·
+    <a href="#use-it-without-installing-anything">Connect</a> ·
+    <a href="#install-it-on-your-computer">Install</a> ·
     <a href="#usage">Usage</a> ·
     <a href="#how-it-works">How it works</a> ·
     <a href="#safety">Safety</a> ·
@@ -25,7 +25,7 @@ costa-rica-mcp is an open-source [MCP](https://modelcontextprotocol.io) server, 
 
 When the server can't get the data from a source, the answer is an error and not a guess. It is an independent project, not affiliated with the BCCR (Banco Central de Costa Rica), the Ministerio de Hacienda or any government body.
 
-It runs on your computer, and your MCP client starts it over stdio. You can also [run it as an HTTP server](#run-the-server-yourself). A [public remote connector](#remote-connector), to use without installing anything, is planned and there is none yet.
+**You don't need to install anything:** [add the public server](#use-it-without-installing-anything) to Claude with its URL. You can also [install it on your computer](#install-it-on-your-computer), which adds the BCCR's indicators and past exchange rates with a free token, or [run a server of your own](#run-the-server-yourself) for others.
 
 ## What you can ask
 
@@ -33,22 +33,99 @@ One question for each tool. [Usage](#usage) has the tools and recorded answers.
 
 - "What is the dollar rate today?"
 - "What do these five dollar invoices add up to in colones?"
-- "What is the tasa básica pasiva today?" (an interest rate; needs a free [BCCR token](#bccr-token-optional))
+- "What is the tasa básica pasiva today?" (an interest rate; only with the server [on your computer](#install-it-on-your-computer) and a free BCCR token)
 - "What are the economic activities of cédula jurídica 4-000-042149?" (the ID of a company or an institution)
 - "Which CABYS code is web development?"
 - "What IVA does code 8314100000200 have?"
 - "Which districts does the canton of Barva have?"
 - "Is 4-000-042149 a valid cédula?"
 
+To try it in Claude Code, with nothing to install:
+
 ```sh
-# Once it is installed: see below.
-claude mcp add costa-rica -- costa-rica-mcp
+claude mcp add --transport http costa-rica https://costa-rica.mcp.arielorozco.com/mcp
 claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 ```
 
-## Installation
+With the server [on your computer](#install-it-on-your-computer), the first line is `claude mcp add costa-rica -- costa-rica-mcp`.
 
-Only `go install` needs Go.
+## Use it without installing anything
+
+**This is the recommended way.** The server is public, and it asks for no sign-in and no token. This is its URL:
+
+```text
+https://costa-rica.mcp.arielorozco.com/mcp
+```
+
+The public server is free, and it may be down. It doesn't have:
+
+- **The BCCR's indicators** (`get_indicator`).
+- **Past exchange rates**, while Hacienda's [history endpoint is down](#past-dates).
+
+To have both, [install the server](#install-it-on-your-computer) on your computer, create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set it as [`BCCR_TOKEN`](#bccr-token-optional).
+
+Its log says which tool was called, and never who called it or what they asked. It has one cache for all its users, so someone who tries can learn that an ID was looked up, and roughly when, never by whom: see [Logs and privacy](docs/deployment.md#logs-and-privacy).
+
+### In claude.ai
+
+1. Open [Customize > Connectors](https://claude.ai/customize/connectors).
+2. Select **Add**, then **Add custom connector**.
+3. Enter `https://costa-rica.mcp.arielorozco.com/mcp`, and a name if asked, and select **Continue**.
+4. Keep or choose **No sign-in**.
+5. Select **Add**, then **Connect** if it shows.
+
+Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+
+### In Claude Code
+
+```sh
+claude mcp add --transport http costa-rica https://costa-rica.mcp.arielorozco.com/mcp
+```
+
+This adds the server to the project in the current directory. Add `--scope user` after `add` to have it in all your projects.
+
+Then ask something, such as "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?).
+
+### Other MCP clients
+
+Any client that connects to remote MCP servers over Streamable HTTP can use the same URL, with no sign-in. These examples follow each client's documentation, and we haven't tested them with this server.
+
+**VS Code**, with Copilot, in `~/.copilot/mcp-config.json` ([documentation](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)):
+
+```json
+{
+  "mcpServers": {
+    "costa-rica": {
+      "type": "http",
+      "url": "https://costa-rica.mcp.arielorozco.com/mcp",
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+**Grok Build**, formerly Cursor, in `~/.cursor/mcp.json` ([documentation](https://docs.grok.com/build/agents-window/mcp)):
+
+```json
+{
+  "mcpServers": {
+    "costa-rica": {
+      "url": "https://costa-rica.mcp.arielorozco.com/mcp"
+    }
+  }
+}
+```
+
+**ChatGPT:** its [help page](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) has the steps, and says who can add a server.
+
+## Install it on your computer
+
+It takes a few more steps, and it adds:
+
+- **The BCCR's indicators and past exchange rates**, with a free [BCCR token](#bccr-token-optional).
+- **No public server in the middle.** Yours asks the sources directly, and works when the public one is down.
+
+First get the program, in one of these three ways, and then add it to [Claude Code](#add-it-to-claude-code) or [Claude Desktop](#add-it-to-claude-desktop), which starts it by itself. Only `go install` needs Go.
 
 ### With Go
 
@@ -94,27 +171,15 @@ Nobody has signed the binary, so macOS blocks one that came through a browser un
 xattr -dr com.apple.quarantine costa-rica-mcp
 ```
 
-### Docker image
-
-The image at `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64, runs the remote server:
-
-```sh
-docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 ghcr.io/arielcr/costa-rica-mcp:latest
-```
-
-Run one instance only. To put it on the internet, follow the [deployment guide](docs/deployment.md).
-
-## Quick start
-
-### Claude Code
+### Add it to Claude Code
 
 ```sh
 claude mcp add costa-rica -- costa-rica-mcp
 ```
 
-This adds the server to the project in the current directory. Add `--scope user` after `add` to have it in all your projects.
+If you added the public server with that name, run `claude mcp remove costa-rica` first. `--scope user` after `add` adds it to all your projects.
 
-### Claude Desktop
+### Add it to Claude Desktop
 
 Open the app's config file from Settings, Developer, Edit Config. It is `claude_desktop_config.json`, in `~/Library/Application Support/Claude/` on macOS and in `%APPDATA%\Claude\` on Windows. Add the server, then restart the app:
 
@@ -137,8 +202,6 @@ command -v costa-rica-mcp
 On Windows, `where.exe costa-rica-mcp` does the same. If nothing is printed, give the path where you put the file: `go install` puts it in `$(go env GOPATH)/bin`, unless `GOBIN` is set.
 
 On Windows the file is `costa-rica-mcp.exe`, and each `\` of its path is written `\\` in the JSON.
-
-Then ask something, such as "¿A cuánto está el dólar hoy en Costa Rica?" (what is the dollar rate in Costa Rica today?).
 
 ### BCCR token (optional)
 
@@ -342,37 +405,7 @@ With a [BCCR token](#bccr-token-optional), `get_indicator` gives four series of 
 - Answers are cached in memory: taxpayers for up to 12 hours, CABYS for 24, indicators for 6. A cached answer keeps its original retrieval time. A taxpayer's answer has no retrieval time, because the time would tell that someone else had looked up the same ID, and when. It says instead that it can be up to 12 hours old.
 - A failure has a kind, such as `not_found` (no such record came back) or `source_unavailable` (the source failed). A source that leaves days out of its answer without saying so can turn up as `not_found`. A call that doesn't match a tool's schema is rejected with a plain text message instead.
 
-## Remote server and connector
-
-`costa-rica-mcp serve` runs the server over HTTP.
-
-### Remote connector
-
-For people who don't want to install anything.
-
-> [!WARNING]
-> **There is no public server yet, so you can't add this today.** `https://SERVER-NOT-DEPLOYED-YET.example/mcp` below is a placeholder, not an address.
-
-A remote connector won't have:
-
-- **The BCCR's indicators** (`get_indicator`).
-- **Past exchange rates**, while Hacienda's [history endpoint is down](#past-dates).
-
-To have both, [install the server](#installation) on your computer, create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set it as [`BCCR_TOKEN`](#bccr-token-optional).
-
-A public server also has one cache for all its users. Someone who tries can learn that an ID was looked up, and roughly when, never by whom: see [Logs and privacy](docs/deployment.md#logs-and-privacy).
-
-The steps in Claude on the web, on a Free, Pro or Max plan:
-
-1. Open [Customize > Connectors](https://claude.ai/customize/connectors).
-2. Select **Add**, then **Add custom connector**.
-3. Enter `https://SERVER-NOT-DEPLOYED-YET.example/mcp` (the placeholder), and a name if asked, and select **Continue**.
-4. Keep or choose **No sign-in**.
-5. Select **Add**, then **Connect** if it shows.
-
-Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
-
-### Run the server yourself
+## Run the server yourself
 
 `costa-rica-mcp serve` serves the same tools over Streamable HTTP, at `POST /mcp`, without sessions. `GET /healthz` says that the process is up and asks no source.
 
@@ -382,7 +415,7 @@ Start the server. It runs until you stop it:
 costa-rica-mcp serve
 ```
 
-Then, in another terminal, connect a client to it. If you followed the [Quick start](#quick-start), run `claude mcp remove costa-rica` first, because that name exists already:
+Then, in another terminal, connect a client to it. If you have already added a server with the name `costa-rica`, run `claude mcp remove costa-rica` first:
 
 ```sh
 claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
@@ -404,7 +437,13 @@ A flag wins over its variable. Without `--bccr`, `BCCR_TOKEN` is ignored.
 
 It takes 10 requests per second from each address, with bursts of 40, and 50 per second in all, and answers 429 above that. Behind a proxy, set `--trusted-proxies`, or all clients count as one, and let nothing else reach the port. A request has up to 64 KB and 5 seconds to arrive, carries one message and ends within 25 seconds, or about 30 if the client doesn't read its answer. A request that a browser sends from another site is refused. On SIGTERM it lets the calls in flight finish.
 
-To run it in a container for others, follow the [deployment guide](docs/deployment.md).
+The image at `ghcr.io/arielcr/costa-rica-mcp`, for amd64 and arm64, runs this same server in a container:
+
+```sh
+docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 ghcr.io/arielcr/costa-rica-mcp:latest
+```
+
+To put it on the internet for others, follow the [deployment guide](docs/deployment.md). The public server follows it too.
 
 ## How it works
 
@@ -431,13 +470,9 @@ To run it in a container for others, follow the [deployment guide](docs/deployme
 - IDs with letters can't be looked up yet: Hacienda's lookup doesn't support them.
 - CABYS search results come in Hacienda's order, and the first one may not be the right one.
 - The territorial division is built into the binary. A later law needs a new version.
-- Past exchange rates need a BCCR token for now: see [Past dates](#past-dates).
+- Past exchange rates need a BCCR token for now, so the public server doesn't have them: see [Past dates](#past-dates).
 - Over stdio, each client session starts its own server, which sends Hacienda at most 2 requests per second, with bursts of 4. Several busy sessions on one network add up, and Hacienda blocks an IP for 10 minutes above 10 requests per second.
 - `get_indicator` has four series only. Another of the BCCR's indicators can't be asked for.
-
-## Roadmap
-
-- A public remote connector. It doesn't exist yet.
 
 ## Contributing
 
