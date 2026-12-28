@@ -68,13 +68,12 @@ Its log says which tool was called, and never who called it or what they asked. 
 
 ### In claude.ai
 
-1. Open [Customize > Connectors](https://claude.ai/customize/connectors).
+1. In [claude.ai](https://claude.ai), open **Plugins**, then **Connectors**.
 2. Select **Add**, then **Add custom connector**.
-3. Enter `https://costa-rica.mcp.arielorozco.com/mcp`, and a name if asked, and select **Continue**.
-4. Keep or choose **No sign-in**.
-5. Select **Add**, then **Connect** if it shows.
+3. Paste `https://costa-rica.mcp.arielorozco.com/mcp` and select **Continue**.
+4. The name, "Costa Rica public data (unofficial)", and the sign-in method, **No sign-in**, are detected automatically. Select **Add**.
 
-Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+It connects right away. Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
 ### In Claude Code
 
@@ -104,7 +103,7 @@ Any client that connects to remote MCP servers over Streamable HTTP can use the 
 }
 ```
 
-**Grok Build**, formerly Cursor, in `~/.cursor/mcp.json` ([documentation](https://docs.grok.com/build/agents-window/mcp)):
+**Grok Build (formerly Cursor)**, in `~/.cursor/mcp.json` ([documentation](https://docs.grok.com/build/agents-window/mcp)):
 
 ```json
 {

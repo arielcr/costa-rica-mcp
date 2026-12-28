@@ -68,13 +68,12 @@ Su registro dice qué herramienta se llamó, y nunca quién la llamó ni qué pr
 
 ### En claude.ai
 
-1. Abra [Customize > Connectors](https://claude.ai/customize/connectors).
-2. Seleccione **Add** y después **Add custom connector**.
-3. Escriba `https://costa-rica.mcp.arielorozco.com/mcp`, y un nombre si se lo pide, y seleccione **Continue**.
-4. Deje o escoja **No sign-in**.
-5. Seleccione **Add**, y después **Connect** si aparece.
+1. En [claude.ai](https://claude.ai), abra **Plugins** y después **Conectores**.
+2. Seleccione **Agregar** y después **Agregar conector personalizado**.
+3. Pegue `https://costa-rica.mcp.arielorozco.com/mcp` y seleccione **Continuar**.
+4. El nombre, "Costa Rica public data (unofficial)", y la forma de iniciar sesión, **Sin inicio de sesión**, se detectan automáticamente. Seleccione **Agregar**.
 
-La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
+Se conecta de inmediato. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
 
 ### En Claude Code
 
@@ -104,7 +103,7 @@ Cualquier cliente que se conecte a servidores MCP remotos por Streamable HTTP pu
 }
 ```
 
-**Grok Build**, antes Cursor, en `~/.cursor/mcp.json` ([documentación](https://docs.grok.com/build/agents-window/mcp), en inglés):
+**Grok Build (antes Cursor)**, en `~/.cursor/mcp.json` ([documentación](https://docs.grok.com/build/agents-window/mcp), en inglés):
 
 ```json
 {
