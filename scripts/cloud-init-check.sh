@@ -63,7 +63,9 @@ mkdir "$work/seed"
 sed "s|SSH_PUBLIC_KEY|$(cat "$work/user.pub")|" deploy/cloud-init.yaml >"$work/seed/user-data"
 printf 'instance-id: check\nlocal-hostname: check\npublic-keys:\n  - %s\n' "$(cat "$work/root.pub")" >"$work/seed/meta-data"
 
-docker run --detach --name "$name" --hostname check --privileged --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+# The key server is out of reach: a new server can't depend on it, because it
+# fails at times.
+docker run --detach --name "$name" --hostname check --add-host keyserver.ubuntu.com:127.0.0.1 --privileged --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	--volume /var/lib/docker --volume "$work/seed:/var/lib/cloud/seed/nocloud:ro" \
 	--publish 127.0.0.1::22 "$name" >/dev/null
 
@@ -109,6 +111,9 @@ expect "the firewall" \
 	"$(inside ufw status verbose | grep -E '^(Status|Default)|ALLOW' | grep -v '(v6)' | sed 's/, [a-z]* (routed)//' | tr -s ' ' | sed 's/ $//' | paste -s -d '|' -)" \
 	"Status: active|Default: deny (incoming), allow (outgoing)|22/tcp ALLOW IN Anywhere|80/tcp ALLOW IN Anywhere|443/tcp ALLOW IN Anywhere"
 
+expect "Docker's packages are signed with the key that it publishes" \
+	"$(inside gpg --show-keys --with-colons /etc/apt/cloud-init.gpg.d/docker.gpg | awk -F: '$1 == "fpr" { print $10; exit }')" \
+	"9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
 expect "Docker runs, with live-restore" "$(inside docker info --format '{{.LiveRestoreEnabled}}')" "true"
 inside docker compose version >/dev/null || fail "there is no Docker Compose"
 echo "ok: Docker Compose"
