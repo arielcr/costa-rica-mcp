@@ -75,6 +75,10 @@ Its log says which tool was called, and never who called it or what they asked. 
 
 It connects right away. Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
+<img src="docs/demo-claude-ai.gif" width="640" alt="In claude.ai, Claude is asked, in Spanish, for the CABYS code of web page development. It uses the connector Costa Rica MCP (unofficial), and answers 8314100000200, with 13% IVA and its source">
+
+<sub>A real claude.ai session with this connector, recorded on December 28, 2026. Only its start and end are trimmed, and the frame is cropped to the conversation. The question is "What is the CABYS code for web page development?" The paragraph about clients abroad is Claude's own, and not from the source.</sub>
+
 ### In Claude Code
 
 ```sh

@@ -75,6 +75,10 @@ Su registro dice qué herramienta se llamó, y nunca quién la llamó ni qué pr
 
 Se conecta de inmediato. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
 
+<img src="docs/demo-claude-ai.gif" width="640" alt="En claude.ai se le pide a Claude el código CABYS para desarrollo de páginas web. Usa el conector Costa Rica MCP (unofficial) y responde 8314100000200, con IVA del 13% y su fuente">
+
+<sub>Una sesión real de claude.ai con este conector, grabada el 28 de diciembre de 2026. Solo se recortaron el principio y el final, y el encuadre se ajustó a la conversación. El párrafo sobre los clientes en el extranjero es de Claude, y no viene de la fuente.</sub>
+
 ### En Claude Code
 
 ```sh
