@@ -71,7 +71,7 @@ Its log says which tool was called, and never who called it or what they asked. 
 1. In [claude.ai](https://claude.ai), open **Plugins**, then **Connectors**.
 2. Select **Add**, then **Add custom connector**.
 3. Paste `https://costa-rica.mcp.arielorozco.com/mcp` and select **Continue**.
-4. The name, "Costa Rica public data (unofficial)", and the sign-in method, **No sign-in**, are detected automatically. Select **Add**.
+4. The name, "Costa Rica MCP (unofficial)", and the sign-in method, **No sign-in**, are detected automatically. Select **Add**.
 
 It connects right away. Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 

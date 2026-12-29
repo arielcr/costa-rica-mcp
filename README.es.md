@@ -71,7 +71,7 @@ Su registro dice qué herramienta se llamó, y nunca quién la llamó ni qué pr
 1. En [claude.ai](https://claude.ai), abra **Plugins** y después **Conectores**.
 2. Seleccione **Agregar** y después **Agregar conector personalizado**.
 3. Pegue `https://costa-rica.mcp.arielorozco.com/mcp` y seleccione **Continuar**.
-4. El nombre, "Costa Rica public data (unofficial)", y la forma de iniciar sesión, **Sin inicio de sesión**, se detectan automáticamente. Seleccione **Agregar**.
+4. El nombre, "Costa Rica MCP (unofficial)", y la forma de iniciar sesión, **Sin inicio de sesión**, se detectan automáticamente. Seleccione **Agregar**.
 
 Se conecta de inmediato. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
 
