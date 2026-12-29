@@ -808,7 +808,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
   Set up on 2026-12-28: the check `costa-rica-mcp`, over HTTPS from four regions, with two rules that send an email. `do.uptime.down_global` is 1 or more for 5 minutes, and `do.uptime.ssl_cert_expiry` is 14 days or less.
 
   It doesn't see whether Hacienda works: `/healthz` asks no source, on purpose. That shows in the server's log.
-- [ ] **Step 2: Try it.** Stop the server until the warning arrives, then start it.
+- [ ] **Step 2: Try it.** Stop the server until the warning arrives, then start it. Done on 2026-12-28: stopped at 17:57:43, email at 18:06, started at 18:10.
 - [ ] **Step 3: In claude.ai,** with web search and every other connector off, and then **in Claude Code** by URL, with no other tool. The same questions in both:
 
 | Question | Expected |

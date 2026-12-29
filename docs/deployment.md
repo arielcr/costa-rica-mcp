@@ -109,6 +109,8 @@ Point an uptime monitor at `https://mcp.example.com/healthz`. It says that the s
 - the server has been down from every region for 5 minutes;
 - the certificate has 14 days or less left, so Caddy hasn't renewed it.
 
+To try the first one, stop only the server with `ssh costa-rica-mcp sudo docker stop costa-rica-mcp-server-1`, wait for the email, and start it with `docker start` in the same way. Caddy stays up and answers 502, which counts as down. On 2026-12-28 the server was stopped at 17:57:43 and the email came at 18:06, about 8.5 minutes later.
+
 ### Update, and go back
 
 ```sh
