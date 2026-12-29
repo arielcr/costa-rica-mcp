@@ -64,7 +64,7 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 	var records []dayRecord
 	q := url.Values{"d": {from.String()}, "h": {to.String()}}
 	if err := c.get(ctx, "rate-history", "/indicadores/tc/dolar/historico", q, &records); err != nil {
-		return nil, err
+		return nil, historyFailure(err)
 	}
 	// No rates is an empty list. A null is not one.
 	if records == nil {
@@ -89,6 +89,23 @@ func (c *Client) History(ctx context.Context, from, to domain.Date) ([]domain.Qu
 		return nil, c.incomplete(ctx, "rate-history")
 	}
 	return quotes, nil
+}
+
+// historyFailure replaces the message and the time to try again, which are for
+// a source that fails now and then. This endpoint has never answered, and a
+// model that is told when to try again does it, at two requests each time. What
+// failed is in the log.
+func historyFailure(err error) error {
+	if domain.KindOf(err) != domain.KindSourceUnavailable {
+		return err
+	}
+	return &domain.Error{
+		Kind: domain.KindSourceUnavailable,
+		Message: domain.Hacienda + "'s exchange rate history isn't available right now. " +
+			"The source failed, so this doesn't mean that the date has no rate. " +
+			"Asking again soon, or for the same date another way, such as a range, would most likely fail too",
+		Source: domain.Hacienda,
+	}
 }
 
 // historyDate reads a date alone or at midnight. With another time of day it

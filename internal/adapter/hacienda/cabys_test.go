@@ -198,8 +198,7 @@ func TestOnlyARefusedSearchSaysThatSimplerWordsMayWork(t *testing.T) {
 	_, _, code := f.CabysItem(ctx, "8314100000200")
 	_, taxpayer := f.Taxpayer(ctx, bccr)
 	_, today := f.Today(ctx)
-	_, history := f.History(ctx, domain.Date{Year: 2026, Month: 3, Day: 14}, domain.Date{Year: 2026, Month: 3, Day: 18})
-	for _, err := range []error{code, taxpayer, today, history} {
+	for _, err := range []error{code, taxpayer, today} {
 		assert.EqualError(t, err, refused)
 	}
 }

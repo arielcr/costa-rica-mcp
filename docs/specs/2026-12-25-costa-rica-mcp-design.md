@@ -190,6 +190,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 
 - The next source is tried after `source_unavailable` or `busy`, when a source has no rate for a past date, and when the latest rate it shows is older than today (5.2).
 - When every source fails, the result is `source_unavailable` and names each one. If Hacienda is the only source and it is `busy`, the result is `busy`, with its retry time. The remote server says that historical rates also work locally with a free BCCR token.
+- When Hacienda's history fails, the error says that the source failed and not the date, and that asking again soon, or for the same date as a range, would most likely fail too. It gives no time to try again. With v0.2.0 the model repeated the request, and each repeat costs Hacienda two that fail.
 - The response names the source that answered. The two are never mixed within one rate.
 - Each source gets up to 14 seconds of the call's 20, waiting included (7.1). A source that hangs takes 8, or 13 after the longest wait for a turn, so there is time left for the next one.
 - Today's rate and history are separate operations, because Hacienda serves them from different endpoints and one can fail alone. In a batch, today's items still work when history is down.
@@ -278,7 +279,7 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 These are done before this section is final:
 
 1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-28 at 18:06. The weekly test keeps asking (11).
-2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
+2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing. A failed history would also get the usual error, with a time to try again (5.1).
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
 

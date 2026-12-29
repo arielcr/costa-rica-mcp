@@ -88,6 +88,7 @@ var brokenSides = map[string]string{
 const (
 	incompleteData = "incomplete or unexpected data"
 	unusableAnswer = "didn't give a usable answer"
+	historyDown    = "'s exchange rate history isn't available right now"
 )
 
 func TestTodayFailures(t *testing.T) {
@@ -185,11 +186,11 @@ func TestHistoryFailures(t *testing.T) {
 		"midnight with a zone": {list(day("2026-03-16 00:00:00Z", "501", "511")), incompleteData},
 		"a day not asked for":  {list(good, day("2026-03-19", "501", "511")), incompleteData},
 		"two rates for a day":  {list(good, day("2026-03-16", "501", "512")), incompleteData},
-		"an object":            {ok(`{}`), unusableAnswer},
-		"an envelope in a 200": {ok(`{"code":503,"status":"Service unavailable"}`), unusableAnswer},
-		"the endpoint is down": {reply{status: 503}, unusableAnswer},
-		"a JSON 404":           {reply{404, `{"error":"Not found"}`}, "unexpected status (404)"},
-		"a server error":       {reply{status: 500}, "unexpected status (500)"},
+		"an object":            {ok(`{}`), historyDown},
+		"an envelope in a 200": {ok(`{"code":503,"status":"Service unavailable"}`), historyDown},
+		"the endpoint is down": {reply{status: 503}, historyDown},
+		"a JSON 404":           {reply{404, `{"error":"Not found"}`}, historyDown},
+		"a server error":       {reply{status: 500}, historyDown},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -199,6 +200,47 @@ func TestHistoryFailures(t *testing.T) {
 			assertFailure(t, err, domain.KindSourceUnavailable, tt.message)
 		})
 	}
+}
+
+// A model reads "try again" as an invitation, and each repeat of this request
+// costs Hacienda two that fail. The message doesn't blame the date either.
+func TestAFailedHistoryDoesntInviteToRepeatIt(t *testing.T) {
+	tests := map[string]struct {
+		reply reply
+		calls int
+	}{
+		"down":    {reply{status: 503}, 1},
+		"paused":  {reply{status: 503}, 4},
+		"refused": {reply{status: 403}, 1},
+		"moved":   {reply{status: 404}, 1},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := always(t, tt.reply)
+			var err error
+			for range tt.calls {
+				_, err = f.History(context.Background(), march(16), march(16))
+			}
+
+			assertFailure(t, err, domain.KindSourceUnavailable, historyDown)
+			assert.ErrorContains(t, err, "this doesn't mean that the date has no rate")
+			assert.ErrorContains(t, err, "Asking again soon, or for the same date another way, such as a range, would most likely fail too")
+			assert.NotContains(t, strings.ToLower(err.Error()), "try again")
+			var e *domain.Error
+			require.ErrorAs(t, err, &e)
+			assert.Zero(t, e.RetryAfter)
+		})
+	}
+}
+
+// A caller that gives up says nothing about the source.
+func TestHistoryOfACallerThatGaveUp(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := always(t, ok(`[]`)).History(ctx, march(14), march(18))
+
+	assert.ErrorIs(t, err, context.Canceled)
 }
 
 // Today's rate and the history fail apart, so each has its own pauses.
