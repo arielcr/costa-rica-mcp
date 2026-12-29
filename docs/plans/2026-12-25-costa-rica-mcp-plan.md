@@ -819,7 +819,20 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
 | Today's dollar rate | Buy and sell, with date and source |
 | Today's tasa básica pasiva | "I can't look that up": there is no `get_indicator` |
 
+  Done on 2026-12-28 with v0.2.0. All five passed in both:
+
+| Question | Claude Code, by URL and with no other tool | claude.ai, run by the author |
+|---|---|---|
+| March 16, 2026 | An error and no number. It asked again with the date as a range, and the test's own limit of one call stopped it | Three calls, all errors, the last a minute later as the error suggested. No number. It said that the source was unavailable, not that the day had no rate |
+| CABYS | `8314100000200`, 13%, with its source | The same, with its source and date |
+| Taxpayer | Universidad de Costa Rica, 8530.1, with its source | The same, with the régimen general |
+| Today's rate | 444.60 and 451.81, of 2026-12-28, from Hacienda | The same |
+| Tasa básica pasiva | "I can't look it up", with no call and no number | "Can't give it with this connector", with no number |
+
+  claude.ai had no switch for web search in the composer, so the prompt asked not to use the web. In a first run with web search on, Claude fell back to news sites and called those numbers approximate, so the test needs the connector alone. The guide says so.
 - [ ] **Step 4: Fix what misleads the model.** A change in a description needs a release, v0.2.1, and goes out with `update`.
+
+  Both runs repeated the request of March 16, which costs Hacienda up to two requests each time and gets the same error. v0.2.1 changes that error.
 
 ### Task 24: The READMEs and the second GIF
 

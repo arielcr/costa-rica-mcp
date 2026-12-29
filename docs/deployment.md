@@ -361,6 +361,8 @@ In Claude Code:
 claude mcp add --transport http costa-rica https://mcp.example.com/mcp
 ```
 
+To test it from end to end, make this connector the only source of the conversation. Turn off web search and every other connector, or ask in the question not to use the web. With web search on, Claude can answer from other sites when the server gives an error, and then the answer says nothing about the server.
+
 ## Memory
 
 **Give it 256 MiB.** With every cache full and 10,000 client addresses, under 50 requests per second, the most it takes, the container used 158 MiB. This was measured on arm64 with `docker stats`, against a stand-in for Hacienda with made-up answers of a realistic size, without `--bccr`. Empty, it uses far less, and the cache fills as people ask.
