@@ -832,7 +832,7 @@ Nothing here needs a secret on the server. The BCCR's token never goes there.
   claude.ai had no switch for web search in the composer, so the prompt asked not to use the web. In a first run with web search on, Claude fell back to news sites and called those numbers approximate, so the test needs the connector alone. The guide says so.
 - [ ] **Step 4: Fix what misleads the model.** A change in a description needs a release, v0.2.1, and goes out with `update`.
 
-  Both runs repeated the request of March 16, which costs Hacienda up to two requests each time and gets the same error. v0.2.1 changes that error.
+  Both runs repeated the request of March 16, which costs Hacienda up to two requests each time and gets the same error. v0.2.1 changes that error. Released and running on the public server since 2026-12-28.
 
 ### Task 24: The READMEs and the second GIF
 

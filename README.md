@@ -371,7 +371,7 @@ Both work offline. `find_territory` takes a name or an official code and returns
 
 ### Past dates
 
-Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-28. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. So far this has only been checked on a holiday.
+Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-28. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. On Monday, December 28, 2026, it hadn't moved at 19:43. Later in the evening it has only been checked on a holiday.
 
 With a token, the server asks the BCCR for those dates. On 2026-12-26 the BCCR had a rate for each of the last 368 days, weekends and holidays included.
 
