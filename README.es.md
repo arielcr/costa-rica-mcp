@@ -365,7 +365,7 @@ Las dos funcionan sin conexión. `find_territory` recibe un nombre o un código 
 
 ### Fechas pasadas
 
-El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 26 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. Hasta ahora esto solo se ha revisado en un feriado.
+El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 28 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. Hasta ahora esto solo se ha revisado en un feriado.
 
 Con un token, el servidor le pregunta al BCCR por esas fechas. El 26 de diciembre de 2026, el BCCR tenía un tipo de cambio para cada uno de los últimos 368 días, fines de semana y feriados incluidos.
 

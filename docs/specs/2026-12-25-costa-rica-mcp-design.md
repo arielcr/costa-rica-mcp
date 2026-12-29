@@ -277,7 +277,7 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 
 These are done before this section is final:
 
-1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-26 at 15:41. The weekly test keeps asking (11).
+1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-28 at 18:06. The weekly test keeps asking (11).
 2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
