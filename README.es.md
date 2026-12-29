@@ -75,6 +75,10 @@ Su registro dice qué herramienta se llamó, y nunca quién la llamó ni qué pr
 
 Se conecta de inmediato. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
 
+<img src="docs/demo-claude-ai.gif" width="640" alt="En claude.ai se le pide a Claude el código CABYS para desarrollo de páginas web. Usa el conector Costa Rica MCP (unofficial) y responde 8314100000200, con IVA del 13% y su fuente">
+
+<sub>Una sesión real de claude.ai con este conector, grabada el 28 de diciembre de 2026. Solo se recortaron el principio y el final, y el encuadre se ajustó a la conversación. El párrafo sobre los clientes en el extranjero es de Claude, y no viene de la fuente.</sub>
+
 ### En Claude Code
 
 ```sh
@@ -365,7 +369,7 @@ Las dos funcionan sin conexión. `find_territory` recibe un nombre o un código 
 
 ### Fechas pasadas
 
-El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 28 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. Hasta ahora esto solo se ha revisado en un feriado.
+El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 28 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. El único día hábil revisado, el lunes 28 de diciembre de 2026, no había cambiado a las 19:43 ni a las 23:29.
 
 Con un token, el servidor le pregunta al BCCR por esas fechas. El 26 de diciembre de 2026, el BCCR tenía un tipo de cambio para cada uno de los últimos 368 días, fines de semana y feriados incluidos.
 

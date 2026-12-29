@@ -75,6 +75,10 @@ Its log says which tool was called, and never who called it or what they asked. 
 
 It connects right away. Claude's [help page](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
+<img src="docs/demo-claude-ai.gif" width="640" alt="In claude.ai, Claude is asked, in Spanish, for the CABYS code of web page development. It uses the connector Costa Rica MCP (unofficial), and answers 8314100000200, with 13% IVA and its source">
+
+<sub>A real claude.ai session with this connector, recorded on December 28, 2026. Only its start and end are trimmed, and the frame is cropped to the conversation. The question is "What is the CABYS code for web page development?" The paragraph about clients abroad is Claude's own, and not from the source.</sub>
+
 ### In Claude Code
 
 ```sh
@@ -371,7 +375,7 @@ Both work offline. `find_territory` takes a name or an official code and returns
 
 ### Past dates
 
-Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-28. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. So far this has only been checked on a holiday.
+Hacienda's endpoint for historical rates has answered 503 every time it was tried, last on 2026-12-28. Until it works, a past date returns an error without a [BCCR token](#bccr-token-optional). Today's rate works, with one possible exception. The BCCR publishes the next day's rate in the afternoon: if Hacienda's current rate moves to it before midnight, today's rate fails until midnight without a token, unless the server already had it in memory. On the only business day checked, Monday, December 28, 2026, it hadn't moved at 19:43 or at 23:29.
 
 With a token, the server asks the BCCR for those dates. On 2026-12-26 the BCCR had a rate for each of the last 368 days, weekends and holidays included.
 
