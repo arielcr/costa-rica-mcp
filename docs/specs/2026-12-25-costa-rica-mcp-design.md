@@ -190,6 +190,7 @@ Formats come from Anexos y Estructuras v4.4 (log updated 2026-04-22), checked af
 
 - The next source is tried after `source_unavailable` or `busy`, when a source has no rate for a past date, and when the latest rate it shows is older than today (5.2).
 - When every source fails, the result is `source_unavailable` and names each one. If Hacienda is the only source and it is `busy`, the result is `busy`, with its retry time. The remote server says that historical rates also work locally with a free BCCR token.
+- When Hacienda's history fails, the error says that the source failed and not the date, and that asking again soon, or for the same date as a range, would most likely fail too. It gives no time to try again. With v0.2.0 the model repeated the request, and each repeat costs Hacienda two that fail.
 - The response names the source that answered. The two are never mixed within one rate.
 - Each source gets up to 14 seconds of the call's 20, waiting included (7.1). A source that hangs takes 8, or 13 after the longest wait for a turn, so there is time left for the next one.
 - Today's rate and history are separate operations, because Hacienda serves them from different endpoints and one can fail alone. In a batch, today's items still work when history is down.
@@ -277,8 +278,8 @@ They come from `GET /indicadoresEconomicos/{code}/series`, with the parameters o
 
 These are done before this section is final:
 
-1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-26 at 15:41. The weekly test keeps asking (11).
-2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing.
+1. Whether Hacienda's history endpoint recovers. It returned 503 in every try up to 2026-12-28 at 18:06. The weekly test keeps asking (11).
+2. If it does: the shape of its response, whether it includes weekends, holidays, yesterday and today, and the longest range it accepts. If it has no rate for yesterday, every question about the last 7 days makes a request, because its window reaches yesterday. Then the margins would be asked for only when a date is missing. A failed history would also get the usual error, with a time to try again (5.1).
 3. Whether Hacienda's current rate changes to tomorrow's in the evening of a business day, as the BCCR's does. On the evening of 2026-12-25, a holiday, it didn't.
 4. Done on 2026-12-26, with the author's token and 8 requests: the BCCR publishes a rate for holidays (5.2), answers a range of 369 days whole, and the codes are in 5.6.
 
@@ -395,7 +396,12 @@ Nothing in the process can detect this, so the documentation has to prevent it. 
 
 The outbound IP should belong to this server alone. On a platform that shares outbound addresses, another tenant's traffic to Hacienda counts against the same limit, and this design can't prevent that.
 
-The platform is chosen before the deployment, with the author's approval.
+**The platform is a small virtual server of its own, a DigitalOcean droplet with Ubuntu 24.04, chosen by the author.** Its IPv4 address is only this server's, and it runs one instance because nothing there starts another. It keeps no data, so it has no backups: it is created again from `deploy/`.
+
+- Caddy is in front, with the certificate, and it is the only one that publishes ports. Docker's go around the server's firewall. **(call)**
+- The name is `costa-rica.mcp.arielorozco.com`, on Cloudflare as DNS only. Its proxy would read every request, IDs included, and could stop Claude. The price is a public address with nothing in front of it.
+- Neither log says who asked: Caddy has no access log, and what its errors would tell about a request is left out.
+- The image is deployed by digest, by hand, with one command that goes back by itself when the new version doesn't answer.
 
 ### 8.4 Privacy
 
@@ -474,10 +480,11 @@ type IndicatorSource interface {
 
 ## 10. README
 
-`README.md` is in English and `README.es.md` is the same document in Spanish, with the same facts. A change to one goes to the other in the same commit. Besides the usual content (header, quick start for Claude Code, Claude Desktop and the remote connector, tools table, example conversations, sources and dates, license), it must have:
+`README.md` is in English and `README.es.md` is the same document in Spanish, with the same facts. A change to one goes to the other in the same commit. Besides the usual content (header, steps for the remote connector, Claude Code and Claude Desktop, tools table, example conversations, sources and dates, license), it must have:
 
 - **What you can ask:** right after the introduction, one question for each tool, with no answers. They are the questions of the tools table.
-- **Why**, after the quick start: the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
+- **The public server first**, as the recommended way, with its URL. Installing it comes second, and starts with what it adds.
+- **Why**, after both: the three questions from the original test, before and after. The "after" is copied from real runs of the server. If Hacienda's history is still down by then, the March 16, 2026 rate is answered locally with a BCCR token, and the README says that it was.
 - **What the remote connector doesn't have**, stated before the instructions to add it: BCCR indicators, and historical rates while Hacienda's endpoint is down. Next to it, how to get both locally: create a free token on the [BCCR indicators site](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (My profile, Generate token) and set `BCCR_TOKEN`.
 - **Limitations:** ID checks are format only, a cédula jurídica with a digit too many can pass as a DIMEX, IDs with letters can't be looked up yet, CABYS results follow Hacienda's order, the date of the territorial data, and USD and CRC only.
 - **Independence:** not affiliated with the BCCR, Hacienda or any government body.
@@ -502,6 +509,7 @@ Each milestone ends with a stop for review. A milestone that adds tools first tr
 3. **Exchange rates.** Money, date rule, chain, `get_exchange_rate`, `convert_currency`, BCCR adapter, `get_indicator`. **Tag v0.1.0**, installable with `go install`, once the stdio server is complete.
 4. **Remote.** HTTP transport, inbound limits, Docker image, deployment guide.
 5. **Release.** README with real results, GoReleaser, Homebrew.
+6. **Deployment.** The public server, its guide, the test from end to end in Claude, and the MCP registry.
 
 Creating the GitHub repository, pushing, tagging, deploying, creating tokens and publishing to the MCP registry each need the author's approval first.
 

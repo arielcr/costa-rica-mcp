@@ -6,7 +6,7 @@ Issues and pull requests are welcome. The [design](docs/specs/2026-12-25-costa-r
 
 - [Go](https://go.dev/dl/) 1.26 or later.
 - [golangci-lint](https://golangci-lint.run) 2.x, for `make lint`. CI uses 2.14.0.
-- Docker, to build the image and for `make snapshot`. `scripts/image-check.sh` also needs `curl` and `jq`.
+- Docker, to build the image, for `make snapshot` and to check the deployment. `scripts/image-check.sh` and `scripts/deploy-check.sh` also need `curl` and `jq`.
 - `pdftotext`, from poppler, only to regenerate the territorial data.
 - Chrome, and VHS, only for [the README's pictures](#the-readmes-pictures).
 
@@ -21,6 +21,8 @@ No token or account is needed to build or test.
 | `make lint` | Runs golangci-lint, which also checks the formatting and which package imports which |
 | `make integration` | Runs the tests that call the real APIs |
 | `make image` | Builds the Docker image of the remote server. Then `scripts/image-check.sh` checks it |
+| `make deploy-check` | Tries the files of `deploy/` on your computer: the server behind Caddy, and the update command |
+| `make cloud-init-check` | Runs a new server's first start in a privileged container. It downloads Docker's packages |
 | `make release-check` | Checks `.goreleaser.yaml`. It installs GoReleaser into `bin/` first |
 | `make snapshot` | Builds everything a release does, into `dist/` and Docker, and publishes nothing. It needs Docker |
 | `make data` | Regenerates the territorial division |
@@ -114,6 +116,7 @@ The commands below release 0.2.0: change the number to yours.
 3. Run `scripts/release-notes.sh v0.2.0` and read what it prints: that is what the release page will say.
 4. Merge, wait for CI on `main`, then tag that commit and push the tag.
 5. Check the release page, the cask in the tap and `docker buildx imagetools inspect ghcr.io/arielcr/costa-rica-mcp:v0.2.0`.
+6. Deploy it to the public server, as [the deployment guide](docs/deployment.md#update-and-go-back) says. Nothing does it by itself.
 
 A tag with a suffix, such as `v0.2.0-rc1`, makes a prerelease: it moves neither the image's `latest` nor the cask.
 

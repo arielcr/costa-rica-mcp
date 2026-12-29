@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+### Added
+
+- Use the public server, at `https://costa-rica.mcp.arielorozco.com/mcp`, with nothing to install. It is free, and it may be down. The [README](https://github.com/arielcr/costa-rica-mcp#use-it-without-installing-anything) has the steps.
+- Put a server of your own on the internet with the files in [`deploy/`](https://github.com/arielcr/costa-rica-mcp/tree/main/deploy). The [deployment guide](https://github.com/arielcr/costa-rica-mcp/blob/main/docs/deployment.md) goes step by step.
+
+### Changed
+
+- Clients show the server as "Costa Rica MCP (unofficial)".
+- When Hacienda's history of exchange rates fails, the error says that the source failed and not the date, and that asking again soon, or for the same date as a range, would most likely fail too. It no longer gives a time to try again, because models repeated the request.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
@@ -39,6 +51,7 @@ The first public version.
 
 Past exchange rates need `BCCR_TOKEN` for now: Hacienda's history endpoint answered 503 every time it was tried.
 
-[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/arielcr/costa-rica-mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/arielcr/costa-rica-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/arielcr/costa-rica-mcp/releases/tag/v0.1.0

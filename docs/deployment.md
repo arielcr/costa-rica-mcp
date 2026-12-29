@@ -16,6 +16,132 @@ The limits towards the sources, their pauses and the cache live in the process's
 
 Answers stay correct. Only the protection is lost, and the server can't detect it. A rolling deploy that overlaps the old and the new instance for a moment is safe: that is 4 per second.
 
+## A server of your own, step by step
+
+The files in [`deploy/`](../deploy) set up one small server: [Caddy](https://caddyserver.com), which gets the certificate by itself, in front of one instance. To run the image somewhere else, go to [Run it](#run-it).
+
+You need:
+
+- A provider that takes cloud-init and has Ubuntu 24.04, with 1 GB of memory and an IPv4 address that only your server uses.
+- A domain whose DNS you manage.
+- An SSH key, better one only for this server. The commands below use `~/.ssh/costa_rica_mcp`, which `ssh-keygen -t ed25519 -f ~/.ssh/costa_rica_mcp` creates.
+
+Run the commands from a clone of this repository, on the tag of the version you deploy. `mcp.example.com` and `203.0.113.10` stand for your name and your server's address.
+
+### 1. Create the server
+
+Put your public key in the cloud-init file. This prints the result, and leaves the file as it is:
+
+```sh
+sed "s|SSH_PUBLIC_KEY|$(cat ~/.ssh/costa_rica_mcp.pub)|" deploy/cloud-init.yaml
+```
+
+Check that the line under `ssh_authorized_keys` has your whole key.
+
+Create the server with Ubuntu 24.04 and paste that as its user data. On DigitalOcean the box is in Additional Options, "Startup scripts". Don't turn on IPv6: Docker can hide the addresses of IPv6 clients, and then they'd all share one limit.
+
+At its first start, the server:
+
+- Creates the user `deploy`, which logs in with your key and can use `sudo` without a password. Nobody logs in as root or with a password.
+- Closes every port except 22, 80 and 443.
+- Installs Docker.
+- Turns on automatic security updates, Docker's included. When one needs it, the server restarts at 3:00 in Costa Rica.
+
+**Keep the key.** If you lose it, nobody can get in, and the way back is a new server. That loses nothing: the server keeps no data.
+
+### 2. Connect
+
+Add the server to `~/.ssh/config`:
+
+```text
+Host costa-rica-mcp
+  HostName 203.0.113.10
+  User deploy
+  IdentityFile ~/.ssh/costa_rica_mcp
+  IdentitiesOnly yes
+```
+
+The first time, SSH shows the fingerprint of the server's key, and you accept it. To know that it is your server and not another one in the way, show the fingerprint on the server's own screen:
+
+```sh
+ssh costa-rica-mcp 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | sudo tee /dev/tty1'
+```
+
+Then open the server's console on your provider's website, and compare. On DigitalOcean it is in Settings, "Recovery console". You don't need to log in there.
+
+Wait until the first start ends:
+
+```sh
+ssh costa-rica-mcp cloud-init status --wait --long
+```
+
+It has to say `status: done`, with no errors. With an error, something is missing, and it can be the firewall: create the server again.
+
+The first start also updates Ubuntu, so the server may ask for a restart when you log in. Do it now, before anything runs there:
+
+```sh
+ssh costa-rica-mcp sudo reboot
+```
+
+**Can it reach Hacienda?** Check now, before the rest. Hacienda may refuse the addresses of some providers or regions:
+
+```sh
+ssh costa-rica-mcp curl -sS --max-time 20 https://api.hacienda.go.cr/indicadores/tc/dolar
+```
+
+### 3. Point the name to it
+
+Create an A record from `mcp.example.com` to the server's IPv4 address, and no AAAA. On Cloudflare, set it to "DNS only": [In a flood](#in-a-flood) says why. Wait until `dig +short mcp.example.com` shows the address, because Caddy asks for the certificate at its first start.
+
+### 4. Deploy
+
+```sh
+scp deploy/compose.yaml deploy/Caddyfile deploy/update costa-rica-mcp:/opt/costa-rica-mcp/
+scp deploy/deploy.env.example costa-rica-mcp:/opt/costa-rica-mcp/deploy.env
+ssh costa-rica-mcp "sed -i 's|^PUBLIC_HOST=.*|PUBLIC_HOST=mcp.example.com|' /opt/costa-rica-mcp/deploy.env"
+ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.0
+```
+
+Then run the checks in [Check a new deployment](#check-a-new-deployment). The number of proxies is 1 and is set already.
+
+Point an uptime monitor at `https://mcp.example.com/healthz`. It says that the server is up, not that Hacienda is. The public server uses [DigitalOcean Uptime](https://docs.digitalocean.com/products/uptime/), which costs 1 USD a month for each check. It asks over HTTPS from four regions, and sends an email when:
+
+- the server has been down from every region for 5 minutes;
+- the certificate has 14 days or less left, so Caddy hasn't renewed it.
+
+To try the first one, stop only the server with `ssh costa-rica-mcp sudo docker stop costa-rica-mcp-server-1`, wait for the email, and start it with `docker start` in the same way. Caddy stays up and answers 502, which counts as down. On 2026-12-28 the server was stopped at 17:57:43 and the email came at 18:06, about 8.5 minutes later.
+
+### Update, and go back
+
+```sh
+ssh costa-rica-mcp sudo /opt/costa-rica-mcp/update v0.2.1
+```
+
+This downloads that version, writes its digest in `deploy.env` and starts it. If the public address doesn't answer with that version within a minute, it puts the one before it back and ends with an error. The server is gone for about a second. The requests that arrive then wait, but expect a few to fail with a 502: in the first real update, 1 of 53 did. To go back later, run it with the older version.
+
+When a release changes the files in `deploy/`, copy the three of them again before you update. If the `Caddyfile` changed, restart Caddy too: `ssh costa-rica-mcp sudo docker restart costa-rica-mcp-caddy-1`.
+
+### Read the logs
+
+```sh
+ssh costa-rica-mcp sudo docker logs --tail 50 costa-rica-mcp-server-1
+ssh costa-rica-mcp sudo docker logs --tail 50 costa-rica-mcp-caddy-1
+```
+
+Neither says who asked or for what. Caddy keeps no access log, and its messages about failed requests are off, because they'd have the client's address. So when the server doesn't answer, look at the server's log.
+
+### In a flood
+
+With "DNS only", the server's address is public and nothing stands in front of it. The [limits](#count-the-proxies) stop a client that asks too much, not one that fills the connection.
+
+Cloudflare's proxy would stop it, but then Cloudflare reads every request, IDs included, and its protection against bots can stop Claude. It's for an emergency, and it takes three changes together:
+
+1. In `compose.yaml`, 2 trusted proxies instead of 1.
+2. In the `Caddyfile`, Cloudflare's [ranges](https://www.cloudflare.com/ips/) in `trusted_proxies`, inside `servers`.
+3. In your provider's firewall, ports 80 and 443 open to those ranges only. The server's own firewall can't do it: Docker opens its ports around it.
+
+Cloudflare's free certificate [covers one level](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) under your domain: `mcp.example.com`, and not `costa-rica.mcp.example.com`. A deeper name needs a paid certificate there, or a shorter name.
+
 ## Run it
 
 The published image is for amd64 and arm64. `v0.2.0` below is a version: the [releases page](https://github.com/arielcr/costa-rica-mcp/releases) has the newest one.
@@ -182,6 +308,12 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: other.example.com' http://127
 403
 ```
 
+With the files in `deploy/`, that port isn't open on the server. Ask from Caddy's container, and look for the same 403:
+
+```sh
+sudo docker exec costa-rica-mcp-caddy-1 wget -S -O /dev/null --header 'Host: other.example.com' http://server:8080/mcp
+```
+
 These don't show that the way out works. For that, connect a client and ask it for today's exchange rate.
 
 ### Check the number of proxies
@@ -195,7 +327,7 @@ codes "$URL/mcp?n=[1-100]"; sleep 1; codes -H 'X-Forwarded-For: 192.0.2.1, 192.0
 
 The first uses up your limit: expect about 40 of 405 and the rest of 429. The second claims to come through other addresses:
 
-- **Mostly 429:** the claim was ignored. Go on with the next check.
+- **Some 429:** the claim was ignored. Go on with the next check. Some 405 are normal, because the limit lets 10 more through each second.
 - **All 405:** the number is too high.
 
 Other codes mean that the requests don't arrive. A 403 is the server refusing the name: the one in `URL` isn't the public host, or the proxy replaces `Host`. A 502 is the proxy not reaching the server. If the first shows no 429 at all, more than one instance may be running, or your requests arrive too slowly to reach the limit.
@@ -221,13 +353,15 @@ Stop the loop with Ctrl+C. Then look for [the warning](#count-the-proxies) in th
 
 Claude connects from Anthropic's servers, not from your computer, so the server needs a public HTTPS address on port 443. The URL ends in `/mcp`, such as `https://mcp.example.com/mcp`.
 
-On claude.ai, open [Customize > Connectors](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**, enter the URL and choose **No sign-in**. On Team and Enterprise plans an Owner adds it, and then each member connects. Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
+On claude.ai, open **Plugins**, then **Connectors**, select **Add**, then **Add custom connector**, paste the URL, and select **Continue** and **Add**. The name and the sign-in method are detected automatically. Anthropic's [guide](https://claude.com/docs/connectors/custom/add-unlisted) has the current steps.
 
 In Claude Code:
 
 ```sh
 claude mcp add --transport http costa-rica https://mcp.example.com/mcp
 ```
+
+To test it from end to end, make this connector the only source of the conversation. Turn off web search and every other connector, or ask in the question not to use the web. With web search on, Claude can answer from other sites when the server gives an error, and then the answer says nothing about the server.
 
 ## Memory
 

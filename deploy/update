@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Deploys a version of the server, by digest. If the public address doesn't
+# answer with that version in a minute, it puts the one before it back.
+#
+#   sudo ./update v0.2.0
+#
+# To go back later, give it the older version.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+wait="${UPDATE_WAIT:-60}"
+
+fail() {
+	echo "update: $*" >&2
+	exit 1
+}
+
+version="${1:-}"
+if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+	echo "usage: $0 vX.Y.Z" >&2
+	exit 2
+fi
+
+value() {
+	sed -n "s/^$1=//p" deploy.env
+}
+host="$(value PUBLIC_HOST)"
+before="$(value IMAGE)"
+[[ -n "$host" && -n "$before" ]] || fail "deploy.env needs PUBLIC_HOST and IMAGE"
+
+# before is a repository, and after the first deployment also :version@digest.
+# The registry can have a port, so only what follows the last slash has a tag.
+name="${before%%@*}"
+last="${name##*/}"
+repository="${name%"$last"}${last%%:*}"
+before_version=""
+[[ "$last" == *:* ]] && before_version="${last##*:}"
+
+compose() {
+	docker compose --env-file deploy.env "$@"
+}
+
+# run puts an image in deploy.env, in one step, and starts it.
+run() {
+	sed "s|^IMAGE=.*|IMAGE=$1|" deploy.env >deploy.env.new
+	mv deploy.env.new deploy.env
+	compose up --detach --remove-orphans
+}
+
+# answers waits until the public address says that it is a version. It goes
+# through Caddy, with the certificate checked, and needs no DNS.
+answers() {
+	local address answer deadline=$((SECONDS + wait))
+	while ((SECONDS < deadline)); do
+		address="$(compose port caddy 443 2>/dev/null)" &&
+			answer="$(curl --silent --fail --max-time 5 \
+				--connect-to "$host:443:127.0.0.1:${address##*:}" \
+				--header 'Content-Type: application/json' \
+				--header 'Accept: application/json, text/event-stream' \
+				--data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"update","version":"1"}}}' \
+				"https://$host/mcp")" &&
+			[[ "$answer" == *"\"version\":\"$1\""* ]] && return
+		sleep 1
+	done
+	return 1
+}
+
+docker pull --quiet "$repository:$version" >/dev/null || fail "can't download $repository:$version. Nothing changed."
+digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repository:$version" |
+	sed -n "s|^$repository@||p" | head -n 1)"
+[[ "$digest" == sha256:* ]] || fail "$repository:$version has no digest. Nothing changed."
+after="$repository:$version@$digest"
+
+# back runs when anything fails from here on, Ctrl+C included.
+back() {
+	trap - EXIT
+	if [[ -z "$before_version" ]]; then
+		fail "$version doesn't answer at https://$host, and there is no version before it. See: docker compose --env-file deploy.env logs"
+	fi
+	echo "update: $version doesn't answer at https://$host. Going back to $before_version." >&2
+	run "$before"
+	answers "$before_version" || fail "$before_version doesn't answer either"
+	fail "$before_version is back"
+}
+trap back EXIT
+
+run "$after"
+answers "$version"
+
+trap - EXIT
+echo "before: $before"
+echo "now:    $after"

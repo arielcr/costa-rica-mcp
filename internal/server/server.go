@@ -19,7 +19,7 @@ const instructions = "Unofficial server for Costa Rican public data, answered fr
 // New returns a server with the tools, ready to be connected to a transport.
 func New(version string, log *slog.Logger, served ...tools.Tool) *mcp.Server {
 	s := mcp.NewServer(
-		&mcp.Implementation{Name: "costa-rica-mcp", Title: "Costa Rica public data (unofficial)", Version: version},
+		&mcp.Implementation{Name: "costa-rica-mcp", Title: "Costa Rica MCP (unofficial)", Version: version},
 		// Without this the server would offer to send log messages, and it has none,
 		// and to say when the tools change, which they never do.
 		&mcp.ServerOptions{Instructions: instructions, Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}},

@@ -1,0 +1,48 @@
+# The public server: Caddy, which has the certificate and the ports, and behind
+# it one instance of costa-rica-mcp. Never more than one: its limits live in
+# its memory. docs/deployment.md says how to use this.
+name: costa-rica-mcp
+
+x-common: &common
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  caddy:
+    <<: *common
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    # The program asks for it by itself, and doesn't start without it.
+    cap_add: [NET_BIND_SERVICE]
+    # Docker opens these around the firewall. No UDP: HTTP/3 is off.
+    ports: ["80:80", "443:443"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set it in deploy.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate. Without it, each start would ask for a new one, and
+      # Let's Encrypt gives only a few a week.
+      - caddy:/data
+    # The image declares a volume here, and nothing is kept in it.
+    tmpfs: [/config]
+
+  server:
+    <<: *common
+    image: ${IMAGE:?set it in deploy.env}
+    # No ports: Docker's go around the firewall, and a client that reached this
+    # one could invent its address.
+    environment:
+      COSTA_RICA_MCP_PUBLIC_HOST: ${PUBLIC_HOST}
+      COSTA_RICA_MCP_TRUSTED_PROXIES: "1"
+    # It gives the calls in flight up to 25 seconds.
+    stop_grace_period: 30s
+
+volumes:
+  caddy:

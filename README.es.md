@@ -8,8 +8,8 @@
 [![Licencia: MIT](https://img.shields.io/github/license/arielcr/costa-rica-mcp)](LICENSE)
 
   <p>
-    <a href="#instalación">Instalación</a> ·
-    <a href="#inicio-rápido">Inicio rápido</a> ·
+    <a href="#úselo-sin-instalar-nada">Conectar</a> ·
+    <a href="#instálelo-en-su-computadora">Instalar</a> ·
     <a href="#uso">Uso</a> ·
     <a href="#cómo-funciona">Cómo funciona</a> ·
     <a href="#seguridad">Seguridad</a> ·
@@ -25,7 +25,7 @@ costa-rica-mcp es un servidor [MCP](https://modelcontextprotocol.io) de código 
 
 Cuando el servidor no puede obtener el dato de una fuente, la respuesta es un error y no una suposición. Es un proyecto independiente, sin relación con el BCCR (Banco Central de Costa Rica), el Ministerio de Hacienda ni ninguna institución del Gobierno.
 
-Funciona en su computadora, y su cliente MCP lo inicia por stdio. También puede [correrlo como servidor HTTP](#correr-el-servidor-por-su-cuenta). Un [conector remoto público](#conector-remoto), para usarlo sin instalar nada, está en los planes y todavía no existe.
+**No hay que instalar nada:** [agregue el servidor público](#úselo-sin-instalar-nada) a Claude con su URL. También puede [instalarlo en su computadora](#instálelo-en-su-computadora), lo que agrega los indicadores del BCCR y el tipo de cambio de fechas pasadas con un token gratuito, o [correr un servidor propio](#correr-el-servidor-por-su-cuenta) para otras personas.
 
 ## Qué le puede preguntar
 
@@ -33,22 +33,98 @@ Una pregunta por cada herramienta. En [Uso](#uso) están las herramientas y las 
 
 - "¿A cuánto está el dólar hoy?"
 - "¿Cuánto suman en colones estas cinco facturas en dólares?"
-- "¿Cuál es la tasa básica pasiva hoy?" (necesita un [token gratuito del BCCR](#token-del-bccr-opcional))
+- "¿Cuál es la tasa básica pasiva hoy?" (solo con el servidor [en su computadora](#instálelo-en-su-computadora) y un token gratuito del BCCR)
 - "¿Qué actividades económicas tiene la cédula jurídica 4-000-042149?"
 - "¿Qué código CABYS es el desarrollo web?"
 - "¿Qué IVA tiene el código 8314100000200?"
 - "¿Qué distritos tiene el cantón de Barva?"
 - "¿Es válida la cédula 4-000-042149?"
 
+Para probarlo en Claude Code, sin instalar nada:
+
 ```sh
-# Una vez instalado: vea más abajo.
-claude mcp add costa-rica -- costa-rica-mcp
+claude mcp add --transport http costa-rica https://costa-rica.mcp.arielorozco.com/mcp
 claude "¿Cuál es el código CABYS para desarrollo de páginas web?"
 ```
 
-## Instalación
+Con el servidor [en su computadora](#instálelo-en-su-computadora), la primera línea es `claude mcp add costa-rica -- costa-rica-mcp`.
 
-Solo `go install` necesita Go.
+## Úselo sin instalar nada
+
+**Es la forma recomendada.** El servidor es público, y no pide iniciar sesión ni token. Esta es su URL:
+
+```text
+https://costa-rica.mcp.arielorozco.com/mcp
+```
+
+El servidor público es gratuito y puede estar caído. No tiene:
+
+- **Los indicadores del BCCR** (`get_indicator`).
+- **El tipo de cambio de fechas pasadas**, mientras el [histórico de Hacienda esté caído](#fechas-pasadas).
+
+Para tener ambos, [instale el servidor](#instálelo-en-su-computadora) en su computadora, genere un token gratuito en el [sitio de indicadores del BCCR](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (Mi perfil, Generar token) y defínalo como [`BCCR_TOKEN`](#token-del-bccr-opcional).
+
+Su registro dice qué herramienta se llamó, y nunca quién la llamó ni qué preguntó. Tiene una sola memoria caché para todos sus usuarios, así que quien se lo proponga puede averiguar que se buscó una cédula, y más o menos cuándo, pero nunca quién la buscó: vea [Logs and privacy](docs/deployment.md#logs-and-privacy) (en inglés).
+
+### En claude.ai
+
+1. En [claude.ai](https://claude.ai), abra **Plugins** y después **Conectores**.
+2. Seleccione **Agregar** y después **Agregar conector personalizado**.
+3. Pegue `https://costa-rica.mcp.arielorozco.com/mcp` y seleccione **Continuar**.
+4. El nombre, "Costa Rica MCP (unofficial)", y la forma de iniciar sesión, **Sin inicio de sesión**, se detectan automáticamente. Seleccione **Agregar**.
+
+Se conecta de inmediato. La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
+
+### En Claude Code
+
+```sh
+claude mcp add --transport http costa-rica https://costa-rica.mcp.arielorozco.com/mcp
+```
+
+Esto agrega el servidor al proyecto del directorio actual. Agregue `--scope user` después de `add` para tenerlo en todos sus proyectos.
+
+Después pregunte algo, como "¿A cuánto está el dólar hoy en Costa Rica?".
+
+### Otros clientes MCP
+
+Cualquier cliente que se conecte a servidores MCP remotos por Streamable HTTP puede usar la misma URL, sin iniciar sesión. Estos ejemplos siguen la documentación de cada cliente, y no los hemos probado con este servidor.
+
+**VS Code**, con Copilot, en `~/.copilot/mcp-config.json` ([documentación](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), en inglés):
+
+```json
+{
+  "mcpServers": {
+    "costa-rica": {
+      "type": "http",
+      "url": "https://costa-rica.mcp.arielorozco.com/mcp",
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+**Grok Build (antes Cursor)**, en `~/.cursor/mcp.json` ([documentación](https://docs.grok.com/build/agents-window/mcp), en inglés):
+
+```json
+{
+  "mcpServers": {
+    "costa-rica": {
+      "url": "https://costa-rica.mcp.arielorozco.com/mcp"
+    }
+  }
+}
+```
+
+**ChatGPT:** su [página de ayuda](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) (en inglés) tiene los pasos y dice quién puede agregar un servidor.
+
+## Instálelo en su computadora
+
+Lleva algunos pasos más, y agrega:
+
+- **Los indicadores del BCCR y el tipo de cambio de fechas pasadas**, con un [token gratuito del BCCR](#token-del-bccr-opcional).
+- **Ningún servidor público de por medio.** El suyo les pregunta directamente a las fuentes, y funciona aunque el público esté caído.
+
+Primero obtenga el programa, de una de estas tres formas, y después agréguelo a [Claude Code](#agréguelo-a-claude-code) o a [Claude Desktop](#agréguelo-a-claude-desktop), que lo inicia por su cuenta. Solo `go install` necesita Go.
 
 ### Con Go
 
@@ -94,27 +170,15 @@ El binario no está firmado, así que macOS bloquea el que se bajó con un naveg
 xattr -dr com.apple.quarantine costa-rica-mcp
 ```
 
-### Imagen de Docker
-
-La imagen `ghcr.io/arielcr/costa-rica-mcp`, para amd64 y arm64, corre el servidor remoto:
-
-```sh
-docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 ghcr.io/arielcr/costa-rica-mcp:latest
-```
-
-Corra una sola instancia. Para ponerla en internet, siga la [guía de despliegue](docs/deployment.md) (en inglés).
-
-## Inicio rápido
-
-### Claude Code
+### Agréguelo a Claude Code
 
 ```sh
 claude mcp add costa-rica -- costa-rica-mcp
 ```
 
-Esto agrega el servidor al proyecto del directorio actual. Agregue `--scope user` después de `add` para tenerlo en todos sus proyectos.
+Si agregó el servidor público con ese nombre, primero ejecute `claude mcp remove costa-rica`. Con `--scope user` después de `add`, queda en todos sus proyectos.
 
-### Claude Desktop
+### Agréguelo a Claude Desktop
 
 Abra el archivo de configuración de la aplicación desde Settings, Developer, Edit Config. Se llama `claude_desktop_config.json` y está en `~/Library/Application Support/Claude/` en macOS y en `%APPDATA%\Claude\` en Windows. Agregue el servidor y reinicie la aplicación:
 
@@ -137,8 +201,6 @@ command -v costa-rica-mcp
 En Windows, `where.exe costa-rica-mcp` hace lo mismo. Si no aparece nada, escriba la ruta donde dejó el archivo: `go install` lo pone en `$(go env GOPATH)/bin`, salvo que `GOBIN` esté definida.
 
 En Windows el archivo es `costa-rica-mcp.exe`, y cada `\` de la ruta se escribe `\\` en el JSON.
-
-Después pregunte algo, como "¿A cuánto está el dólar hoy en Costa Rica?".
 
 ### Token del BCCR (opcional)
 
@@ -303,7 +365,7 @@ Las dos funcionan sin conexión. `find_territory` recibe un nombre o un código 
 
 ### Fechas pasadas
 
-El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 26 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. Hasta ahora esto solo se ha revisado en un feriado.
+El servicio de Hacienda para el tipo de cambio histórico ha respondido 503 todas las veces que se probó, la última el 28 de diciembre de 2026. Mientras no funcione, una fecha pasada devuelve un error si no hay un [token del BCCR](#token-del-bccr-opcional). El de hoy funciona, con una posible excepción. El BCCR publica por la tarde el tipo de cambio del día siguiente: si Hacienda empieza a mostrar ese antes de la medianoche, el de hoy falla hasta la medianoche cuando no hay token, salvo que el servidor ya lo tuviera en memoria. Hasta ahora esto solo se ha revisado en un feriado.
 
 Con un token, el servidor le pregunta al BCCR por esas fechas. El 26 de diciembre de 2026, el BCCR tenía un tipo de cambio para cada uno de los últimos 368 días, fines de semana y feriados incluidos.
 
@@ -336,37 +398,7 @@ Con un [token del BCCR](#token-del-bccr-opcional), `get_indicator` da cuatro ser
 - Las respuestas se guardan en memoria: los contribuyentes hasta 12 horas, el CABYS 24 y los indicadores 6. Una respuesta guardada conserva su hora de consulta original. La de un contribuyente no lleva hora de consulta, porque la hora revelaría que otra persona había buscado la misma cédula, y cuándo. En su lugar, dice que puede tener hasta 12 horas de antigüedad.
 - Un fallo tiene un tipo, como `not_found` (no apareció ese registro) o `source_unavailable` (falló la fuente). Una fuente que omite días en su respuesta sin decirlo puede terminar en un `not_found`. Una llamada que no cumple con el esquema de la herramienta se rechaza, en cambio, con un mensaje de texto simple.
 
-## Servidor y conector remotos
-
-`costa-rica-mcp serve` corre el servidor por HTTP.
-
-### Conector remoto
-
-Para quien no quiere instalar nada.
-
-> [!WARNING]
-> **Todavía no hay un servidor público, así que hoy no puede agregarlo.** La dirección `https://SERVER-NOT-DEPLOYED-YET.example/mcp`, más abajo, es solo un ejemplo y no existe.
-
-Un conector remoto no va a tener:
-
-- **Los indicadores del BCCR** (`get_indicator`).
-- **El tipo de cambio de fechas pasadas**, mientras el [histórico de Hacienda esté caído](#fechas-pasadas).
-
-Para tener ambos, [instale el servidor](#instalación) en su computadora, genere un token gratuito en el [sitio de indicadores del BCCR](https://sdd.bccr.fi.cr/es/IndicadoresEconomicos/) (Mi perfil, Generar token) y defínalo como [`BCCR_TOKEN`](#token-del-bccr-opcional).
-
-Un servidor público, además, tiene una sola memoria caché para todos sus usuarios. Quien se lo proponga puede averiguar que se buscó una cédula, y más o menos cuándo, pero nunca quién la buscó: vea [Logs and privacy](docs/deployment.md#logs-and-privacy) (en inglés).
-
-Los pasos en Claude en la web, con un plan Free, Pro o Max:
-
-1. Abra [Customize > Connectors](https://claude.ai/customize/connectors).
-2. Seleccione **Add** y después **Add custom connector**.
-3. Escriba `https://SERVER-NOT-DEPLOYED-YET.example/mcp` (la dirección de ejemplo), y un nombre si se lo pide, y seleccione **Continue**.
-4. Deje o escoja **No sign-in**.
-5. Seleccione **Add**, y después **Connect** si aparece.
-
-La [página de ayuda](https://claude.com/docs/connectors/custom/add-unlisted) de Claude tiene los pasos actuales.
-
-### Correr el servidor por su cuenta
+## Correr el servidor por su cuenta
 
 `costa-rica-mcp serve` ofrece las mismas herramientas por Streamable HTTP, en `POST /mcp`, sin sesiones. `GET /healthz` dice que el proceso está activo y no consulta ninguna fuente.
 
@@ -376,7 +408,7 @@ Inicie el servidor. Corre hasta que usted lo detenga:
 costa-rica-mcp serve
 ```
 
-Después, en otra terminal, conéctele un cliente. Si siguió el [Inicio rápido](#inicio-rápido), primero ejecute `claude mcp remove costa-rica`, porque ese nombre ya existe:
+Después, en otra terminal, conéctele un cliente. Si ya agregó un servidor con el nombre `costa-rica`, primero ejecute `claude mcp remove costa-rica`:
 
 ```sh
 claude mcp add --transport http costa-rica http://127.0.0.1:8080/mcp
@@ -398,7 +430,13 @@ Una opción tiene prioridad sobre su variable. Sin `--bccr`, `BCCR_TOKEN` se ign
 
 Acepta 10 solicitudes por segundo de cada dirección, con ráfagas de 40, y 50 por segundo en total, y por encima de eso responde 429. Detrás de un proxy, defina `--trusted-proxies`, o todos los clientes cuentan como uno, y no deje que nada más llegue al puerto. Una solicitud puede tener hasta 64 KB y tardar hasta 5 segundos en llegar, lleva un solo mensaje y termina en 25 segundos como máximo, o en unos 30 si el cliente no lee la respuesta. Una solicitud que un navegador envía desde otro sitio se rechaza. Al recibir SIGTERM, deja terminar las llamadas en curso.
 
-Para correrlo en un contenedor para otras personas, siga la [guía de despliegue](docs/deployment.md) (en inglés).
+La imagen `ghcr.io/arielcr/costa-rica-mcp`, para amd64 y arm64, corre este mismo servidor en un contenedor:
+
+```sh
+docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 ghcr.io/arielcr/costa-rica-mcp:latest
+```
+
+Para ponerlo en internet para otras personas, siga la [guía de despliegue](docs/deployment.md) (en inglés). El servidor público también la sigue.
 
 ## Cómo funciona
 
@@ -425,13 +463,9 @@ Para correrlo en un contenedor para otras personas, siga la [guía de despliegue
 - Las identificaciones con letras todavía no se pueden consultar: la consulta de Hacienda no las admite.
 - Los resultados de una búsqueda en el CABYS vienen en el orden de Hacienda, y el primero puede no ser el correcto.
 - La división territorial viene incluida en el binario. Una ley posterior necesita una versión nueva.
-- El tipo de cambio de fechas pasadas necesita por ahora un token del BCCR: vea [Fechas pasadas](#fechas-pasadas).
+- El tipo de cambio de fechas pasadas necesita por ahora un token del BCCR, así que el servidor público no lo tiene: vea [Fechas pasadas](#fechas-pasadas).
 - Por stdio, cada sesión de un cliente inicia su propio servidor, que le envía a Hacienda 2 solicitudes por segundo como máximo, con ráfagas de 4. Varias sesiones activas en una misma red se suman, y Hacienda bloquea una IP por 10 minutos si pasa de 10 solicitudes por segundo.
 - `get_indicator` tiene solo cuatro series. No se puede pedir otro indicador del BCCR.
-
-## Próximos pasos
-
-- Un conector remoto público. Todavía no existe.
 
 ## Cómo contribuir
 
